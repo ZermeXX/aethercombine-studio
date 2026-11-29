@@ -240,6 +240,21 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
   };
 
   const [workingText, setWorkingText] = useState<string>(() => sourceText);
+  const [editorFind, setEditorFind] = useState('');
+  const [editorReplacement, setEditorReplacement] = useState('');
+  const editorResultRef = useRef<HTMLTextAreaElement | null>(null);
+  const editorMatchCount = editorFind ? workingText.split(editorFind).length - 1 : 0;
+  const findNextEditorMatch = () => {
+    const field = editorResultRef.current;
+    if (!field || !editorFind) return;
+    let index = workingText.indexOf(editorFind, field.selectionEnd);
+    if (index < 0) index = workingText.indexOf(editorFind);
+    if (index >= 0) {
+      field.focus();
+      field.setSelectionRange(index, index + editorFind.length);
+    }
+  };
+
 
   useEffect(() => {
     setWorkingText(sourceText);
@@ -1611,7 +1626,17 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                         <span>Копировать</span>
                       </button>
                     </div>
+                    <div role="group" aria-label="Nexus Script find and replace" className="grid min-w-0 gap-2 rounded-lg border border-indigo-400/20 p-2">
+                      <input aria-label="Find in working text" value={editorFind} onChange={e => setEditorFind(e.target.value)} placeholder="Найти текст" className="min-w-0 w-full rounded bg-[#090D16] p-2 text-sm text-slate-100" />
+                      <input aria-label="Replacement text" value={editorReplacement} onChange={e => setEditorReplacement(e.target.value)} placeholder="Заменить на" className="min-w-0 w-full rounded bg-[#090D16] p-2 text-sm text-slate-100" />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span role="status" className="text-xs text-slate-300">Совпадений: {editorMatchCount}</span>
+                        <button type="button" disabled={!editorMatchCount} onClick={findNextEditorMatch} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs text-indigo-200 disabled:opacity-40">Найти далее</button>
+                        <button type="button" disabled={!editorMatchCount} onClick={() => { if (editorFind && window.confirm('Заменить все совпадения в рабочем тексте?')) setWorkingText(text => text.split(editorFind).join(editorReplacement)); }} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs text-indigo-200 disabled:opacity-40">Заменить всё</button>
+                      </div>
+                    </div>
                     <textarea
+                      ref={editorResultRef}
                       rows={16}
                       aria-label="Nexus Script working text"
                       value={workingText}
