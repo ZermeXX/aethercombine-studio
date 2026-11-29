@@ -488,3 +488,16 @@
  .nexus-preview fieldset[aria-label="Scoped Loop settings"] [class~="sm:grid-cols-5"] {grid-template-columns:minmax(0,1fr);}
  .nexus-preview fieldset[aria-label="Scoped Loop settings"] button {max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px;}
 }
+
+/* Nexus Cover: responsive editing panels without changing preview overlays. */
+.nexus-preview fieldset[aria-label="Native Thumbnail Studio"] {container-type:inline-size;container-name:nexus-cover;}
+@container nexus-cover (max-width:900px){
+ .nexus-preview fieldset[aria-label="Native Thumbnail Studio"] :is([class~="lg:grid-cols-12"],[class~="lg:grid-cols-2"]) {grid-template-columns:minmax(0,1fr);}
+ .nexus-preview fieldset[aria-label="Native Thumbnail Studio"] :is([class~="lg:grid-cols-12"],[class~="lg:grid-cols-2"]) > * {grid-column:1/-1;min-width:0;}
+}
+@container nexus-cover (max-width:480px){
+ .nexus-preview fieldset[aria-label="Native Thumbnail Studio"] :is([class~="sm:grid-cols-2"],[class~="md:grid-cols-3"]) {grid-template-columns:minmax(0,1fr);}
+ .nexus-preview fieldset[aria-label="Native Thumbnail Studio"] [class~="sm:grid-cols-4"] {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .nexus-preview fieldset[aria-label="Native Thumbnail Studio"] [class~="sm:flex-row"] {flex-direction:column;align-items:stretch;}
+ .nexus-preview fieldset[aria-label="Native Thumbnail Studio"] button[class~="flex-1"] {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+}
