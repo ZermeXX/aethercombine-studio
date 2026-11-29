@@ -452,3 +452,15 @@
  .nexus-preview fieldset[aria-label="Native Voice Studio"] :is([class~="md:grid-cols-2"],[class~="sm:grid-cols-2"]) {grid-template-columns:minmax(0,1fr);}
  .nexus-preview fieldset[aria-label="Native Voice Studio"] button {max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px;}
 }
+
+/* Nexus Art: keep preview and controls usable within the isolated editor. */
+.nexus-preview fieldset[aria-label="Native Image Art Editor"] {container-type:inline-size;container-name:nexus-art;}
+@container nexus-art (max-width:900px){
+ .nexus-preview fieldset[aria-label="Native Image Art Editor"] [class~="lg:grid-cols-12"] {grid-template-columns:minmax(0,1fr);}
+ .nexus-preview fieldset[aria-label="Native Image Art Editor"] [class~="lg:grid-cols-12"] > * {grid-column:1/-1;min-width:0;}
+}
+@container nexus-art (max-width:480px){
+ .nexus-preview fieldset[aria-label="Native Image Art Editor"] :is([class~="sm:grid-cols-2"],[class~="sm:grid-cols-3"]) {grid-template-columns:minmax(0,1fr);}
+ .nexus-preview fieldset[aria-label="Native Image Art Editor"] [class~="sm:grid-cols-4"] {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .nexus-preview fieldset[aria-label="Native Image Art Editor"] button {max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px;}
+}
