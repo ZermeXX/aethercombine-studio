@@ -441,3 +441,14 @@
  .nexus-preview fieldset[aria-label="Native VerbaFlow"] [class~="xl:grid-cols-4"] {grid-template-columns:minmax(0,1fr);}
  .nexus-preview fieldset[aria-label="Native VerbaFlow"] button {max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px;}
 }
+
+/* Nexus Voice: adapt controls to the actual module width. */
+.nexus-preview fieldset[aria-label="Native Voice Studio"] {container-type:inline-size;container-name:nexus-voice;}
+@container nexus-voice (max-width:850px){
+ .nexus-preview fieldset[aria-label="Native Voice Studio"] :is([class~="lg:grid-cols-3"],[class~="lg:grid-cols-2"]) {grid-template-columns:minmax(0,1fr);}
+ .nexus-preview fieldset[aria-label="Native Voice Studio"] :is([class~="lg:grid-cols-3"],[class~="lg:grid-cols-2"]) > * {grid-column:1/-1;min-width:0;}
+}
+@container nexus-voice (max-width:480px){
+ .nexus-preview fieldset[aria-label="Native Voice Studio"] :is([class~="md:grid-cols-2"],[class~="sm:grid-cols-2"]) {grid-template-columns:minmax(0,1fr);}
+ .nexus-preview fieldset[aria-label="Native Voice Studio"] button {max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px;}
+}
