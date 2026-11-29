@@ -988,11 +988,12 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
   return (
     <div className="rounded-2xl bg-[#090D16]/90 backdrop-blur-xl border border-white/[0.08] shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85)] p-3.5 sm:p-6 space-y-5 sm:space-y-6">
       {/* ШАПКА ВКЛАДКИ + ПЕРЕКЛЮЧАТЕЛЬ ЯЗЫКА RU / EN (US) + КНОПКИ СКВОЗНОГО КОНВЕЙЕРА */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
-        <div className="space-y-1.5">
+      <div className="flex min-w-0 flex-col gap-4 rounded-xl border border-indigo-400/20 bg-gradient-to-br from-indigo-950/40 to-[#090D16] p-3 sm:p-5">
+        <div className="min-w-0 space-y-1.5">
+          <div className="text-[10px] font-bold uppercase tracking-widest text-indigo-300">Story Nexus Studio · V9</div>
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-50 [text-wrap:balance]">
-              📝 VerbaFlow • Сценарии &amp; Текст
+              Nexus Script
             </h2>
 
             {/* ПЕРЕКЛЮЧАТЕЛЬ ЯЗЫКА ГЕНЕРАЦИИ RU / EN (US NATIVE) */}
@@ -1038,7 +1039,7 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
         </div>
 
         {/* БЫСТРЫЕ КНОПКИ СКВОЗНОГО КОНВЕЙЕРА AETHER COMBINE */}
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4 [&>button]:min-w-0 [&>button]:whitespace-normal [&>button]:text-left [&>button>span]:break-words">
           <motion.button
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.97 }}
@@ -1094,7 +1095,7 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              🧬 Человечность (Анти-ИИ)
+              Ритмика текста (эвристика)
             </span>
             <span
               className={`text-lg font-mono font-extrabold tabular-nums ${
@@ -1174,7 +1175,7 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
               <Gem className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-              💎 Уникальность
+              Лексическое разнообразие
             </span>
             <span
               className={`text-lg font-mono font-extrabold tabular-nums ${
