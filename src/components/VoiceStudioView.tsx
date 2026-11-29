@@ -600,6 +600,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const [renderedUniversalVoices, setRenderedUniversalVoices] = useState<StudioVoiceItem[]>([]);
 
   const [playingDemoId, setPlayingDemoId] = useState<string | null>(null);
+  const [demoPaused, setDemoPaused] = useState(false);
+  const [demoTime, setDemoTime] = useState(0);
+  const [demoDuration, setDemoDuration] = useState(0);
+  const [demoName, setDemoName] = useState('');
   const [isGeneratingMaster, setIsGeneratingMaster] = useState<boolean>(false);
   const [generatedAudioUrl, setGeneratedAudioUrl] = useState<string>('');
   const [generatedDurationSec, setGeneratedDurationSec] = useState<number>(0);
@@ -959,6 +963,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     const audio = audioPlayerRef.current;
     audioPlayerRef.current = null;
     if (audio) {
+      audio.ontimeupdate = null;
+      audio.ondurationchange = null;
+      audio.onplay = null;
+      audio.onpause = null;
       audio.onended = null;
       audio.onerror = null;
       audio.pause();
@@ -966,6 +974,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       audio.load();
     }
     setPlayingDemoId(null);
+    setDemoPaused(false);
+    setDemoTime(0);
+    setDemoDuration(0);
+    setDemoName('');
   }, []);
 
   useEffect(() => {
@@ -973,9 +985,21 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     return stopVoiceDemo;
   }, [activeKeySlot, activeElevenLabsKey, provider, isolatedEditing, stopVoiceDemo]);
 
+  const toggleDemoPause = () => {
+    const audio = audioPlayerRef.current;
+    if (!audio) return;
+    if (!audio.paused) { audio.pause(); return; }
+    void audio.play().catch(() => {
+      if (audioPlayerRef.current !== audio) return;
+      stopVoiceDemo();
+      onNotify('Не удалось возобновить оригинальное демо', 'error');
+    });
+  };
+  const formatDemoTime = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
+
   const handlePlayVoiceDemo = (voice: StudioVoiceItem) => {
     if (isolatedEditing) return;
-    if (playingDemoId === voice.id) { stopVoiceDemo(); return; }
+    if (playingDemoId === voice.id && audioPlayerRef.current) { toggleDemoPause(); return; }
     stopVoiceDemo();
     if (provider !== 'elevenlabs' || !catalogVerified || !elevenLabsVoices.some(v => v.id === voice.id && v.previewUrl === voice.previewUrl)) {
       onNotify('Оригинальное демо недоступно для этого голоса', 'info');
@@ -992,6 +1016,11 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     const audio = new Audio(url.href);
     audioPlayerRef.current = audio;
     setPlayingDemoId(voice.id);
+    setDemoName(voice.name);
+    audio.ontimeupdate = () => { if (audioPlayerRef.current === audio) setDemoTime(Number.isFinite(audio.currentTime) ? audio.currentTime : 0); };
+    audio.ondurationchange = () => { if (audioPlayerRef.current === audio) setDemoDuration(Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0); };
+    audio.onplay = () => { if (audioPlayerRef.current === audio) setDemoPaused(false); };
+    audio.onpause = () => { if (audioPlayerRef.current === audio) setDemoPaused(true); };
     const fail = () => {
       if (audioPlayerRef.current !== audio) return;
       stopVoiceDemo();
@@ -1660,7 +1689,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {favoriteVoicesList.filter(matchesVoiceSearch).map(v => {
                   const isSelected = selectedVoiceId === v.id;
-                  const isPlaying = playingDemoId === v.id;
+                  const isPlaying = playingDemoId === v.id && !demoPaused;
                   return (
                     <div
                       key={`fav-${v.id}`}
@@ -1691,7 +1720,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                           title={!v.previewUrl ? 'Оригинальное демо отсутствует' : 'Оригинальное демо ElevenLabs'}
                           className="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                         >
-                          {isPlaying ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                          {isPlaying ? <span aria-hidden="true">Ⅱ</span> : <Play className="w-3 h-3" />}
                           Демо
                         </button>
                         <button
@@ -1713,6 +1742,18 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
             </div>
           )}
 
+          {playingDemoId && catalogVerified && (
+            <section aria-label="Original voice preview player" className="rounded-xl border border-indigo-500/30 bg-slate-900 p-3 space-y-2">
+              <div className="text-xs text-indigo-300">Original ElevenLabs Preview</div>
+              <div className="text-sm font-bold text-slate-100">{demoName}</div>
+              <progress aria-label="Preview progress" className="w-full accent-indigo-500" max={demoDuration || 1} value={Math.min(demoTime, demoDuration || 1)} />
+              <div className="flex justify-between text-xs text-slate-400"><span>{formatDemoTime(demoTime)}</span><span>{demoDuration ? formatDemoTime(demoDuration) : '--:--'}</span></div>
+              <div className="flex gap-2">
+                <button type="button" onClick={toggleDemoPause} className="rounded bg-indigo-600 px-3 py-1 text-xs text-white">{demoPaused ? 'Play' : 'Pause'}</button>
+                <button type="button" onClick={stopVoiceDemo} className="rounded bg-slate-700 px-3 py-1 text-xs text-white">Stop</button>
+              </div>
+            </section>
+          )}
           <div role="status" aria-label="Matching voice count" className="text-xs text-slate-300">Подходящих голосов: {visibleCount}</div>
           {!loadingVoices && visibleCount === 0 && <div className="rounded-xl border border-slate-700 p-4 text-sm text-slate-400" role="status">{visibleCatalog ? 'Подходящих голосов нет. Измените фильтры или поисковый запрос.' : 'Каталог активного аккаунта не подтверждён. Подключите аккаунт или обновите каталог.'}</div>}
           {/* Основной список отфильтрованных голосов по языку и полу */}
@@ -1722,7 +1763,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                 {visiblePrimary.map(voice => {
                   const isFav = favoriteVoiceIds.includes(voice.id);
                   const isSelected = selectedVoiceId === voice.id;
-                  const isPlaying = playingDemoId === voice.id;
+                  const isPlaying = playingDemoId === voice.id && !demoPaused;
 
                   return (
                     <div
@@ -1776,7 +1817,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                         >
                           {isPlaying ? (
                             <>
-                              <Square className="w-3 h-3 fill-current" /> Стоп
+                              <span aria-hidden="true">Ⅱ</span> Пауза
                             </>
                           ) : (
                             <>
@@ -1802,7 +1843,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                   {visibleUniversal.map(voice => {
                     const isFav = favoriteVoiceIds.includes(voice.id);
                     const isSelected = selectedVoiceId === voice.id;
-                    const isPlaying = playingDemoId === voice.id;
+                    const isPlaying = playingDemoId === voice.id && !demoPaused;
 
                     return (
                       <div
@@ -1859,7 +1900,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                           >
                             {isPlaying ? (
                               <>
-                                <Square className="w-3 h-3 fill-current" /> Стоп
+                                <span aria-hidden="true">Ⅱ</span> Пауза
                               </>
                             ) : (
                               <>
