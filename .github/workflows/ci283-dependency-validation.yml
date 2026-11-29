@@ -1,0 +1,46 @@
+name: CI283 LAME Dependency Validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/v9-workspace-isolation]
+    paths: ['.github/workflows/ci283-dependency-validation.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/feature/v9-workspace-isolation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Validate baseline
+        run: bun install --frozen-lockfile
+      - name: Resolve exact encoder dependency
+        run: bun add --exact --ignore-scripts @breezystack/lamejs
+      - name: Verify frozen lockfile
+        run: |
+          sha256sum package.json bun.lock > /tmp/ci283-checksums
+          bun install --frozen-lockfile --ignore-scripts
+          sha256sum -c /tmp/ci283-checksums
+      - name: Verify actual encoder
+        run: |
+          bun -e 'import { Mp3Encoder } from "@breezystack/lamejs"; import {writeFileSync} from "node:fs"; const e = new Mp3Encoder(1,44100,128); const pcm = Int16Array.from({length:44100},(_,i)=>Math.round(12000*Math.sin(2*Math.PI*440*i/44100))); const chunks=[]; for(let i=0;i<pcm.length;i+=1152) chunks.push(Buffer.from(e.encodeBuffer(pcm.subarray(i,i+1152)))); chunks.push(Buffer.from(e.flush())); const b=Buffer.concat(chunks); if(!b.length) throw Error("Empty MP3"); writeFileSync("/tmp/ci283-tone.mp3",b);'
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ffmpeg -v error -xerror -i /tmp/ci283-tone.mp3 -f null -
+          ffprobe -v error -show_format -show_streams /tmp/ci283-tone.mp3
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run build
+      - name: Export verified dependency files
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci283-lame-verified-lockfile
+          path: |
+            package.json
+            bun.lock
+          if-no-files-found: error
+          retention-days: 7
