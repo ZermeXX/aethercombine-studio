@@ -241,6 +241,11 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
 
   const [editorHistory, setEditorHistory] = useState<{past: string[]; present: string; future: string[]}>(() => ({past: [], present: sourceText, future: []}));
   const workingText = editorHistory.present;
+  const [editorNarrationWpm, setEditorNarrationWpm] = useState(130);
+  const editorNarrationWords = extractWordTokens(workingText).length;
+  const editorNarrationSeconds = Math.round(editorNarrationWords * 60 / editorNarrationWpm);
+  const editorNarrationFormatted = [Math.floor(editorNarrationSeconds / 60), editorNarrationSeconds % 60].map(n => String(n).padStart(2, '0')).join(':');
+
   const setWorkingText = (value: string | ((previous: string) => string)) => {
     setEditorHistory(history => {
       const next = typeof value === 'function' ? value(history.present) : value;
@@ -1645,6 +1650,17 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                         )}
                         <span>Копировать</span>
                       </button>
+                    </div>
+                    <div role="group" aria-label="Nexus Script narration estimate" className="min-w-0 rounded-lg border border-indigo-400/20 p-2 space-y-2">
+                      <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-300">
+                        <label htmlFor="nexus-editor-wpm">Темп диктора: {editorNarrationWpm} слов/мин</label>
+                        <span aria-live="polite">~{editorNarrationFormatted} · {editorNarrationWords} слов</span>
+                      </div>
+                      <input id="nexus-editor-wpm" aria-label="Narration words per minute" type="range" min={80} max={200} step={5} value={editorNarrationWpm} onChange={e => setEditorNarrationWpm(Number(e.target.value))} className="w-full accent-indigo-400" />
+                      <div className="flex flex-wrap gap-2">
+                        {[100, 130, 160].map(wpm => <button key={wpm} type="button" aria-pressed={editorNarrationWpm === wpm} onClick={() => setEditorNarrationWpm(wpm)} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs text-indigo-200">{wpm}</button>)}
+                      </div>
+                      <p className="text-xs text-slate-400">Оценка рабочего текста без пауз; не изменяет длительность сцен или настройки озвучки.</p>
                     </div>
                     <button type="button" onClick={() => setEditorFocusMode(true)} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs text-indigo-200">Полноэкранный редактор</button>
                     <dialog ref={editorFocusRef} aria-label="Nexus Script focus editor" onClose={() => setEditorFocusMode(false)} className="fixed inset-0 m-auto h-[95dvh] w-[96vw] max-w-none max-h-none rounded-xl border border-indigo-400/30 bg-[#090D16] p-3 text-slate-100 backdrop:bg-black/80">
