@@ -476,3 +476,15 @@
  .nexus-preview fieldset[aria-label="Native Montage Combine"] :is([class~="sm:grid-cols-2"],[class~="sm:grid-cols-3"]) {grid-template-columns:minmax(0,1fr);}
  .nexus-preview fieldset[aria-label="Native Montage Combine"] [class~="sm:grid-cols-4"] {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
+
+/* Nexus Ambient: adapt duration presets and header to available module width. */
+.nexus-preview fieldset[aria-label="Scoped Loop settings"] {container-type:inline-size;container-name:nexus-ambient;}
+@container nexus-ambient (max-width:760px){
+ .nexus-preview fieldset[aria-label="Scoped Loop settings"] [class~="sm:grid-cols-5"] {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .nexus-preview fieldset[aria-label="Scoped Loop settings"] [class~="sm:min-w-[260px]"] {min-width:0;}
+ .nexus-preview fieldset[aria-label="Scoped Loop settings"] > label {min-width:0;overflow-wrap:anywhere;}
+}
+@container nexus-ambient (max-width:360px){
+ .nexus-preview fieldset[aria-label="Scoped Loop settings"] [class~="sm:grid-cols-5"] {grid-template-columns:minmax(0,1fr);}
+ .nexus-preview fieldset[aria-label="Scoped Loop settings"] button {max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px;}
+}
