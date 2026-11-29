@@ -524,3 +524,12 @@
 @container nexus-script (max-width:420px){
  .nexus-preview fieldset[aria-label="Native VerbaFlow"] [class~="xl:grid-cols-4"] {grid-template-columns:minmax(0,1fr);}
 }
+
+/* CI251: allow narrow Montage controls to wrap; retain scene table scrolling. */
+@container nexus-montage (max-width:480px){
+ .nexus-preview fieldset[aria-label="Native Montage Combine"] .flex:not(.overflow-x-auto):not(.overflow-x-auto *) {min-width:0;}
+ .nexus-preview fieldset[aria-label="Native Montage Combine"] .flex.items-center:not(.overflow-x-auto *) {flex-wrap:wrap;}
+ .nexus-preview fieldset[aria-label="Native Montage Combine"] .grid > :not(.overflow-x-auto *) {min-width:0;}
+ .nexus-preview fieldset[aria-label="Native Montage Combine"] button:not(.overflow-x-auto *) {max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+ .nexus-preview fieldset[aria-label="Native Montage Combine"] [class~="min-w-[100px]"]:not(.overflow-x-auto *) {min-width:0;}
+}
