@@ -88,7 +88,7 @@ const LANGUAGE_TO_PREFIX_MAP: Record<Exclude<VoiceLanguage, 'all'>, string> = {
   Français: 'fr'
 };
 
-function classifyVoiceLanguage(labels: Record<string, string>): StudioVoiceItem['language'] {
+export function classifyVoiceLanguage(labels: Record<string, string>): StudioVoiceItem['language'] {
   const lang = typeof labels.language === 'string' ? labels.language.trim().toLowerCase().replace(/_/g, '-') : '';
   const accent = typeof labels.accent === 'string' ? labels.accent.trim().toLowerCase() : '';
   if (['en-us','english us'].includes(lang)) return 'English US';
@@ -105,7 +105,7 @@ function classifyVoiceLanguage(labels: Record<string, string>): StudioVoiceItem[
   return 'unknown';
 }
 
-function matchesStrictVoice(v: StudioVoiceItem, lang: VoiceLanguage, gender: VoiceGenderFilter) {
+export function matchesStrictVoice(v: StudioVoiceItem, lang: VoiceLanguage, gender: VoiceGenderFilter) {
   return (lang === 'all' || v.language === lang || v.verifiedLanguages?.includes(lang)) && (gender === 'all' || v.gender === gender);
 }
 
