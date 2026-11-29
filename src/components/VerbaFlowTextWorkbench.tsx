@@ -1704,9 +1704,9 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                         <span>Копировать</span>
                       </button>
                     </div>
-                    <div role="group" aria-label="Nexus Script import export" className="flex flex-wrap items-center gap-2 rounded-lg border border-indigo-400/20 p-2">
-                      <label className="text-xs text-slate-300">Импорт TXT / MD / JSON
-                        <input aria-label="Import working script" type="file" accept=".txt,.md,.json" className="block max-w-full text-xs" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) void importEditorFile(file); }} />
+                    <div role="group" aria-label="Nexus Script import export" className="flex w-full min-w-0 flex-wrap items-center gap-2 rounded-lg border border-indigo-400/20 p-2">
+                      <label className="block w-full min-w-0 text-xs text-slate-300">Импорт TXT / MD / JSON
+                        <input aria-label="Import working script" type="file" accept=".txt,.md,.json" className="block w-full min-w-0 max-w-full text-xs" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) void importEditorFile(file); }} />
                       </label>
                       {(['txt', 'md', 'json'] as const).map(format => <button key={format} type="button" onClick={() => exportEditorFile(format)} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs">Экспорт {format.toUpperCase()}</button>)}
                       <button type="button" onClick={() => exportEditorFile('txt', true)} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs">Исходник TXT</button>
