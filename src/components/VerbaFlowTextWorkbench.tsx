@@ -1233,18 +1233,19 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
       </div>
 
       {/* ОСНОВНАЯ РАБОЧАЯ СЕТКА: ПЕРЕКЛЮЧАТЕЛЬ 5 ПОДМОДУЛЕЙ СЛЕВА + СЦЕНА МОДУЛЯ СПРАВА */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid min-w-0 grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-5 items-start">
         {/* ЛЕВЫЙ ПЕРЕКЛЮЧАТЕЛЬ ПОДМОДУЛЕЙ (горизонтальный свайп на <1024px, вертикальный на lg+) */}
-        <aside className="lg:col-span-3 space-y-2.5 min-w-0">
-          <div className="rounded-xl bg-[#131B2E]/75 border border-white/[0.08] p-2 flex lg:flex-col overflow-x-auto lg:overflow-visible no-scrollbar gap-1.5 lg:gap-0 lg:space-y-1">
+        <aside className="xl:col-span-3 space-y-2.5 min-w-0">
+          <div className="rounded-xl bg-[#131B2E]/75 border border-indigo-400/20 p-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-1.5" role="group" aria-label="Nexus Script tools">
             {SUBMODULES.map(mod => {
               const isActive = activeSubmodule === mod.id;
               return (
                 <button
                   key={mod.id}
                   type="button"
+                  aria-pressed={isActive}
                   onClick={() => setActiveSubmodule(mod.id)}
-                  className={`relative shrink-0 lg:shrink lg:w-full min-h-[44px] text-left rounded-lg px-3 py-2.5 flex items-center lg:items-start gap-2.5 cursor-pointer transition-colors overflow-hidden ${
+                  className={`relative min-w-0 w-full min-h-[44px] text-left rounded-lg px-3 py-2.5 flex items-center lg:items-start gap-2.5 cursor-pointer transition-colors overflow-hidden ${
                     isActive
                       ? 'text-slate-50'
                       : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
@@ -1254,14 +1255,14 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                     <motion.div
                       layoutId="verbaFlowActiveSubmodule"
                       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-lg bg-gradient-to-r from-amber-500/20 via-orange-500/10 to-transparent border border-amber-400/40"
+                      className="absolute inset-0 rounded-lg bg-gradient-to-r from-indigo-500/25 via-violet-500/10 to-transparent border border-indigo-400/40"
                     />
                   )}
                   <span className="relative z-10 text-base leading-none lg:mt-0.5 select-none">
                     {mod.emoji}
                   </span>
                   <div className="relative z-10 min-w-0">
-                    <div className="text-xs font-bold leading-snug whitespace-nowrap lg:whitespace-normal">{mod.title}</div>
+                    <div className="text-xs font-bold leading-snug break-words">{mod.title}</div>
                     <div className="text-[11px] text-slate-400 truncate hidden lg:block">{mod.subtitle}</div>
                   </div>
                 </button>
@@ -1313,7 +1314,7 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
         </aside>
 
         {/* ПРАВАЯ РАБОЧАЯ ЗОНА АКТИВНОГО ПОДМОДУЛЯ */}
-        <div className="lg:col-span-9 space-y-5">
+        <div className="min-w-0 xl:col-span-9 space-y-5">
           <AnimatePresence mode="wait">
             {/* =================================================================
                 ПОДМОДУЛЬ 1: 🔄 РЕРАЙТИНГ & АНТИ-ИИ
