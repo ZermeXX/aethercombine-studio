@@ -955,67 +955,51 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   ];
 
   // Прослушивание демо-фразы голоса («▶ Прослушать демо»)
+  const stopVoiceDemo = useCallback(() => {
+    const audio = audioPlayerRef.current;
+    audioPlayerRef.current = null;
+    if (audio) {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+    }
+    setPlayingDemoId(null);
+  }, []);
+
+  useEffect(() => {
+    stopVoiceDemo();
+    return stopVoiceDemo;
+  }, [activeKeySlot, activeElevenLabsKey, provider, isolatedEditing, stopVoiceDemo]);
+
   const handlePlayVoiceDemo = (voice: StudioVoiceItem) => {
     if (isolatedEditing) return;
-    if (playingDemoId === voice.id) {
-      window.speechSynthesis?.cancel();
-      if (audioPlayerRef.current) {
-        audioPlayerRef.current.pause();
-      }
-      setPlayingDemoId(null);
+    if (playingDemoId === voice.id) { stopVoiceDemo(); return; }
+    stopVoiceDemo();
+    if (provider !== 'elevenlabs' || !catalogVerified || !elevenLabsVoices.some(v => v.id === voice.id && v.previewUrl === voice.previewUrl)) {
+      onNotify('Оригинальное демо недоступно для этого голоса', 'info');
       return;
     }
-
+    let url: URL;
+    try {
+      url = new URL(voice.previewUrl || '');
+      if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid preview URL');
+    } catch {
+      onNotify('Оригинальное демо отсутствует или недоступно', 'info');
+      return;
+    }
+    const audio = new Audio(url.href);
+    audioPlayerRef.current = audio;
     setPlayingDemoId(voice.id);
-
-    if (voice.previewUrl) {
-      const audio = new Audio(voice.previewUrl);
-      audioPlayerRef.current = audio;
-      audio.onended = () => setPlayingDemoId(null);
-      audio.onerror = () => setPlayingDemoId(null);
-      void audio.play();
-      return;
-    }
-
-    if (voice.language === 'unknown') { setPlayingDemoId(null); return; }
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const demoSampleByLang: Record<Exclude<VoiceLanguage, 'all'>, string> = {
-        'English US':
-          'At the fourteen-second mark of the master reel, an unexplained low-frequency signal emerges.',
-        'English UK':
-          'Within twenty-four hours, the entire high-altitude outpost was sealed under strict quarantine.',
-        Русский:
-          'На четырнадцатой секунде архивной плёнки отчётливо слышен сигнал, из-за которого станцию закрыли за сутки.',
-        Українська:
-          'На чотирнадцятій секунді архівного запису чути сигнал, через який станцію закрили за одну добу.',
-        Español:
-          'En el segundo catorce de la cinta maestra, surge una señal acústica que obligó a cerrar la estación.',
-        Deutsch:
-          'In der vierzehnten Sekunde des Masterbandes ist ein Signal zu hören, das die Station sofort verstummen ließ.',
-        Français:
-          'À la quatorzième seconde de la bande magnétique, un signal inexplicable apparaît dans la salle de contrôle.'
-      };
-
-      const utter = new SpeechSynthesisUtterance(demoSampleByLang[voice.language]);
-      const langCodeMap: Record<Exclude<VoiceLanguage, 'all'>, string> = {
-        'English US': 'en-US',
-        'English UK': 'en-GB',
-        Русский: 'ru-RU',
-        Українська: 'uk-UA',
-        Español: 'es-ES',
-        Deutsch: 'de-DE',
-        Français: 'fr-FR'
-      };
-      utter.lang = langCodeMap[voice.language];
-      utter.pitch = voice.gender === 'male' ? 0.88 : voice.gender === 'female' ? 1.08 : 0.98;
-      utter.rate = 0.96;
-      utter.onend = () => setPlayingDemoId(null);
-      utter.onerror = () => setPlayingDemoId(null);
-      window.speechSynthesis.speak(utter);
-    } else {
-      setTimeout(() => setPlayingDemoId(null), 1500);
-    }
+    const fail = () => {
+      if (audioPlayerRef.current !== audio) return;
+      stopVoiceDemo();
+      onNotify('Не удалось воспроизвести оригинальное демо', 'error');
+    };
+    audio.onended = () => { if (audioPlayerRef.current === audio) stopVoiceDemo(); };
+    audio.onerror = fail;
+    void audio.play().catch(fail);
   };
 
   // Автоматический перевод чисел и дат в слова прописью + расстановка пауз и буквы «ё»
@@ -1703,6 +1687,8 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                             e.stopPropagation();
                             handlePlayVoiceDemo(v);
                           }}
+                          disabled={isolatedEditing || !catalogVerified || !v.previewUrl}
+                          title={!v.previewUrl ? 'Оригинальное демо отсутствует' : 'Оригинальное демо ElevenLabs'}
                           className="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                         >
                           {isPlaying ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
@@ -1784,6 +1770,8 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                             e.stopPropagation();
                             handlePlayVoiceDemo(voice);
                           }}
+                          disabled={isolatedEditing || !catalogVerified || !voice.previewUrl}
+                          title={!voice.previewUrl ? 'Оригинальное демо отсутствует' : 'Оригинальное демо ElevenLabs'}
                           className="bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition"
                         >
                           {isPlaying ? (
