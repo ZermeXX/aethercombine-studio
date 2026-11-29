@@ -242,6 +242,12 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
   const [editorHistory, setEditorHistory] = useState<{past: string[]; present: string; future: string[]}>(() => ({past: [], present: sourceText, future: []}));
   const workingText = editorHistory.present;
   const [editorNarrationWpm, setEditorNarrationWpm] = useState(130);
+  const [editorSelection, setEditorSelection] = useState({start: 0, end: 0});
+  const selectedEditorText = workingText.slice(editorSelection.start, editorSelection.end);
+  const selectedEditorWords = extractWordTokens(selectedEditorText).length;
+  const selectedEditorSeconds = Math.round(selectedEditorWords * 60 / editorNarrationWpm);
+  const updateEditorSelection = (field: HTMLTextAreaElement) => setEditorSelection({start: field.selectionStart, end: field.selectionEnd});
+  useEffect(() => { setEditorSelection({start: 0, end: 0}); }, [sourceText, workingText]);
   const editorNarrationWords = extractWordTokens(workingText).length;
   const editorNarrationSeconds = Math.round(editorNarrationWords * 60 / editorNarrationWpm);
   const editorNarrationFormatted = [Math.floor(editorNarrationSeconds / 60), editorNarrationSeconds % 60].map(n => String(n).padStart(2, '0')).join(':');
@@ -277,6 +283,7 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
     if (index >= 0) {
       field.focus();
       field.setSelectionRange(index, index + editorFind.length);
+      updateEditorSelection(field);
     }
   };
 
@@ -1651,6 +1658,11 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                         <span>Копировать</span>
                       </button>
                     </div>
+                    <div role="status" aria-label="Nexus Script selection analytics" className="flex flex-wrap gap-2 text-xs text-slate-300">
+                      <span>Выделено: {selectedEditorWords} слов</span>
+                      <span>{Array.from(selectedEditorText).length} симв.</span>
+                      <span>~{Math.floor(selectedEditorSeconds / 60)}:{String(selectedEditorSeconds % 60).padStart(2, '0')}</span>
+                    </div>
                     <div role="group" aria-label="Nexus Script narration estimate" className="min-w-0 rounded-lg border border-indigo-400/20 p-2 space-y-2">
                       <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-300">
                         <label htmlFor="nexus-editor-wpm">Темп диктора: {editorNarrationWpm} слов/мин</label>
@@ -1673,7 +1685,8 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                             <button type="button" onClick={() => setEditorFocusMode(false)} className="min-h-[44px] rounded border border-indigo-400/30 px-3">Закрыть</button>
                           </div>
                         </div>
-                        <textarea aria-label="Nexus Script focus working text" value={workingText} onChange={e => setWorkingText(e.target.value)} className="min-h-0 w-full flex-1 resize-none rounded-lg border border-white/10 bg-[#131B2E] p-4 text-base leading-relaxed outline-none" />
+                        <div role="status" className="text-xs text-slate-300">Выделено: {selectedEditorWords} слов · {Array.from(selectedEditorText).length} симв. · ~{selectedEditorSeconds} сек</div>
+                        <textarea aria-label="Nexus Script focus working text" onSelect={e => updateEditorSelection(e.currentTarget)} value={workingText} onChange={e => setWorkingText(e.target.value)} className="min-h-0 w-full flex-1 resize-none rounded-lg border border-white/10 bg-[#131B2E] p-4 text-base leading-relaxed outline-none" />
                       </div>
                     </dialog>
                     <div role="group" aria-label="Nexus Script editor history" className="flex flex-wrap gap-2">
@@ -1693,6 +1706,7 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                       ref={editorResultRef}
                       rows={16}
                       aria-label="Nexus Script working text"
+                      onSelect={e => updateEditorSelection(e.currentTarget)}
                       value={workingText}
                       onChange={e => setWorkingText(e.target.value)}
                       spellCheck={true}
