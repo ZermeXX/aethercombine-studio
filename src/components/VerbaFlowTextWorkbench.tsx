@@ -239,7 +239,20 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
     );
   };
 
-  const [workingText, setWorkingText] = useState<string>(() => sourceText);
+  const [editorHistory, setEditorHistory] = useState<{past: string[]; present: string; future: string[]}>(() => ({past: [], present: sourceText, future: []}));
+  const workingText = editorHistory.present;
+  const setWorkingText = (value: string | ((previous: string) => string)) => {
+    setEditorHistory(history => {
+      const next = typeof value === 'function' ? value(history.present) : value;
+      return next === history.present ? history : {past: [...history.past, history.present].slice(-30), present: next, future: []};
+    });
+  };
+  const undoEditorChange = () => setEditorHistory(history => history.past.length ? {
+    past: history.past.slice(0, -1), present: history.past[history.past.length - 1], future: [history.present, ...history.future]
+  } : history);
+  const redoEditorChange = () => setEditorHistory(history => history.future.length ? {
+    past: [...history.past, history.present].slice(-30), present: history.future[0], future: history.future.slice(1)
+  } : history);
   const [editorFind, setEditorFind] = useState('');
   const [editorReplacement, setEditorReplacement] = useState('');
   const editorResultRef = useRef<HTMLTextAreaElement | null>(null);
@@ -257,7 +270,7 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
 
 
   useEffect(() => {
-    setWorkingText(sourceText);
+    setEditorHistory({past: [], present: sourceText, future: []});
     if (sourceText.trim()) {
       setSceneCards(localSliceToScenes(sourceText, tone, outputLanguage));
       setHookCards(localGenerateHooks(sourceText, tone, outputLanguage).hooks);
@@ -1625,6 +1638,10 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                         )}
                         <span>Копировать</span>
                       </button>
+                    </div>
+                    <div role="group" aria-label="Nexus Script editor history" className="flex flex-wrap gap-2">
+                      <button type="button" aria-label="Undo working text" disabled={!editorHistory.past.length} onClick={undoEditorChange} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs text-indigo-200 disabled:opacity-40">↶ Отменить</button>
+                      <button type="button" aria-label="Redo working text" disabled={!editorHistory.future.length} onClick={redoEditorChange} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs text-indigo-200 disabled:opacity-40">↷ Повторить</button>
                     </div>
                     <div role="group" aria-label="Nexus Script find and replace" className="grid min-w-0 gap-2 rounded-lg border border-indigo-400/20 p-2">
                       <input aria-label="Find in working text" value={editorFind} onChange={e => setEditorFind(e.target.value)} placeholder="Найти текст" className="min-w-0 w-full rounded bg-[#090D16] p-2 text-sm text-slate-100" />
