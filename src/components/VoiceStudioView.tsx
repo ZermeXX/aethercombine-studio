@@ -438,53 +438,6 @@ function numberToRussianWordsSimple(n: number): string {
   return map[n] || numberToEnglishWords(n);
 }
 
-function createSynthesizedVoiceoverBlob(durationSec: number): Blob {
-  const sampleRate = 22050;
-  const numSamples = Math.max(
-    sampleRate * 2,
-    Math.min(sampleRate * 30, Math.floor(sampleRate * durationSec))
-  );
-  const buffer = new ArrayBuffer(44 + numSamples * 2);
-  const view = new DataView(buffer);
-
-  const writeStr = (offset: number, str: string) => {
-    for (let i = 0; i < str.length; i++) {
-      view.setUint8(offset + i, str.charCodeAt(i));
-    }
-  };
-
-  writeStr(0, 'RIFF');
-  view.setUint32(4, 36 + numSamples * 2, true);
-  writeStr(8, 'WAVE');
-  writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeStr(36, 'data');
-  view.setUint32(40, numSamples * 2, true);
-
-  for (let i = 0; i < numSamples; i++) {
-    const t = i / sampleRate;
-    const cadence = Math.sin(t * 3.2) > -0.35 ? 1 : 0.05;
-    const envelope = Math.min(1, t / 0.15) * Math.min(1, (numSamples / sampleRate - t) / 0.25);
-    const wave =
-      (Math.sin(2 * Math.PI * 135 * t) * 0.55 +
-        Math.sin(2 * Math.PI * 270 * t) * 0.25 +
-        Math.sin(2 * Math.PI * 405 * t) * 0.12) *
-      cadence *
-      envelope *
-      0.22;
-    const sample = Math.max(-1, Math.min(1, wave));
-    view.setInt16(44 + i * 2, sample * 32767, true);
-  }
-
-  return new Blob([buffer], { type: 'audio/mpeg' });
-}
-
 /**
  * Чтение настроек дикторского цеха из localStorage ('aether_voice_settings' и 'config_voice_studio')
  */
@@ -1100,60 +1053,34 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
 
     setIsGeneratingMaster(true);
     try {
-      const wordCount = cleanScript.split(/\s+/).filter(Boolean).length;
-      const estimatedDurationSec = Math.max(12, Math.round((wordCount / 2.4) * 10) / 10);
-
-      if (provider === 'elevenlabs' && activeElevenLabsKey) {
-        const cleanForTts = cleanScript.replace(/\[[^\]]*\]/g, ' ... ').slice(0, 4000);
-        const res = await fetch(
-          `https://api.elevenlabs.io/v1/text-to-speech/${selectedVoiceId}`,
-          {
-            method: 'POST',
-            headers: {
-              'xi-api-key': activeElevenLabsKey,
-              'Content-Type': 'application/json',
-              Accept: 'audio/mpeg'
-            },
-            body: JSON.stringify({
-              text: cleanForTts,
-              model_id: 'eleven_multilingual_v2',
-              voice_settings: {
-                stability: 0.55,
-                similarity_boost: 0.78
-              }
-            })
-          }
-        );
-
-        if (res.ok) {
-          const blob = await res.blob();
-          const file = new File([blob], 'master_voiceover.mp3', { type: 'audio/mpeg' });
-          if (generatedAudioUrl) URL.revokeObjectURL(generatedAudioUrl);
-          const url = URL.createObjectURL(blob);
-          setGeneratedAudioUrl(url);
-          setGeneratedDurationSec(estimatedDurationSec);
-          onMasterVoiceoverReady('master_voiceover.mp3', file, estimatedDurationSec);
-          onNotify(
-            `🎙 ElevenLabs сгенерировал master_voiceover.mp3 (${estimatedDurationSec} сек) — автоматически подставлено в манифест монтажа!`,
-            'success'
-          );
-          setIsGeneratingMaster(false);
-          return;
-        }
-      }
-
-      const wavBlob = createSynthesizedVoiceoverBlob(estimatedDurationSec);
-      const file = new File([wavBlob], 'master_voiceover.mp3', { type: 'audio/mpeg' });
-      if (generatedAudioUrl) URL.revokeObjectURL(generatedAudioUrl);
-      const url = URL.createObjectURL(wavBlob);
-      setGeneratedAudioUrl(url);
-      setGeneratedDurationSec(estimatedDurationSec);
-      onMasterVoiceoverReady('master_voiceover.mp3', file, estimatedDurationSec);
-
-      onNotify(
-        `🎙 Готово! Дорожка master_voiceover.mp3 (${selectedVoiceId}, ~${estimatedDurationSec}с) создана и автоматически подставлена в манифест монтажа!`,
-        'success'
+      if (provider !== 'elevenlabs') throw new Error('Edge TTS: реальный движок генерации пока не подключён.');
+      if (!activeElevenLabsKey) throw new Error('Укажите API-ключ ElevenLabs.');
+      if (!allSelectableVoices.some(v => v.id === selectedVoiceId && v.provider === provider)) throw new Error('Выберите доступный голос.');
+      const cleanForTts = cleanScript.replace(/\[[^\]]*\]/g, ' ... ').trim();
+      if (!cleanForTts || !/[\p{L}\p{N}]/u.test(cleanForTts)) throw new Error('Нет текста для озвучки.');
+      if (cleanForTts.length > 4000) throw new Error('Сценарий превышает 4000 символов. Сегментация пока не подключена; текст не обрезан.');
+      const res = await fetch(
+        `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(selectedVoiceId)}`,
+        { method: 'POST', headers: { 'xi-api-key': activeElevenLabsKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+          body: JSON.stringify({ text: cleanForTts, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.55, similarity_boost: 0.78 } }) }
       );
+      if (!res.ok) throw new Error(`ElevenLabs HTTP ${res.status}`);
+      const blob = await res.blob();
+      if (!blob.size || !/^audio\/(mpeg|mp3)(?:;|$)/i.test(blob.type)) throw new Error('API не вернул MP3.');
+      const bytes = new Uint8Array(await blob.slice(0, 3).arrayBuffer());
+      if (!(bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) && !(bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) throw new Error('Некорректная сигнатура MP3.');
+      const context = new AudioContext();
+      let duration: number;
+      try { duration = (await context.decodeAudioData(await blob.arrayBuffer())).duration; }
+      finally { await context.close(); }
+      if (!Number.isFinite(duration) || duration <= 0) throw new Error('Некорректная длительность аудио.');
+      const file = new File([blob], 'master_voiceover.mp3', { type: 'audio/mpeg' });
+      const url = URL.createObjectURL(blob);
+      if (generatedAudioUrl) URL.revokeObjectURL(generatedAudioUrl);
+      setGeneratedAudioUrl(url);
+      setGeneratedDurationSec(duration);
+      onMasterVoiceoverReady(file.name, file, duration);
+      onNotify(`ElevenLabs: master_voiceover.mp3 (${duration.toFixed(1)} сек) готов.`, 'success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       onNotify(`Ошибка генерации озвучки: ${msg}`, 'error');
@@ -1181,7 +1108,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
             <span>🎙 Дикторский цех (Voice Studio • ElevenLabs Multi-Key &amp; Microsoft Edge TTS)</span>
           </h2>
           <p className="text-xs text-slate-400">
-            Два API-ключа ElevenLabs с контролем лимита символов, безлимитный Microsoft Edge TTS, мгновенный фильтр голосов, ⭐ Избранное и сохранение <code className="text-amber-300">aether_voice_settings</code>
+            Два API-ключа ElevenLabs с контролем лимита символов, каталог Microsoft Edge TTS (без генерации), мгновенный фильтр голосов, ⭐ Избранное и сохранение <code className="text-amber-300">aether_voice_settings</code>
           </p>
         </div>
 
@@ -1219,7 +1146,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              ⚡ Microsoft Edge TTS (100% Бесплатно / Безлимитно)
+              ⚡ Microsoft Edge TTS (генерация не подключена)
             </button>
           </div>
 
