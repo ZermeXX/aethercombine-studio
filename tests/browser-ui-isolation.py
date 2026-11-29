@@ -860,6 +860,42 @@ with sync_playwright() as p:
     page.evaluate("""() => {window.__auditEnabled=false;localStorage.setItem('aether_voice_settings','voice-fixture');localStorage.setItem('favorite_voices','favorites-fixture');localStorage.setItem('aether_thumb_abc_slots_v2','thumb-fixture');window.__auditEnabled=true;}""")
     page.get_by_role("button",name="Open native Voice Studio").click()
     expect(page.get_by_role("group",name="Native Voice Studio")).to_be_visible()
+    # Premium Voice UI: exercise navigation, live statistics and isolated generation.
+    voice=page.get_by_role("group",name="Native Voice Studio")
+    expect(voice.get_by_role("heading",name="Nexus Voice",exact=True)).to_be_visible()
+    voice_nav=voice.get_by_role("navigation",name="Nexus Voice navigation")
+    expect(voice_nav.get_by_role("button")).to_have_count(5)
+    for label,target in [
+        ("Обзор / Overview","overview"),
+        ("Аккаунты / Accounts","accounts"),
+        ("Дикторы / Voice Library","library"),
+        ("Сценарий / Script","script"),
+        ("Генерация и аудио / Generation & Audio","generation"),
+    ]:
+        voice_nav.get_by_role("button",name=label,exact=True).click()
+        expect(voice.locator("#nexus-voice-"+target)).to_be_focused()
+    center=voice.get_by_role("region",name="Nexus Voice Control Center")
+    expect(center).to_be_visible()
+    expect(center.locator("li").filter(has_text="Generation mode")).to_contain_text("Не готово")
+    expect(center.locator("li").filter(has_text="Key entered")).to_contain_text("Не готово")
+    narration=voice.get_by_label("Nexus Voice narration script")
+    original_narration=narration.input_value()
+    stats=voice.get_by_role("group",name="Nexus Voice script statistics")
+    narration.fill("")
+    expect(center.locator("li").filter(has_text="Script (до 4000)")).to_contain_text("Не готово")
+    narration.fill("Rome Troy")
+    expect(stats.locator("div").filter(has_text="Слова / Words")).to_have_text("Слова / Words2")
+    expect(stats.locator("div").filter(has_text="Символы / Characters")).to_have_text("Символы / Characters9")
+    expect(center.locator("li").filter(has_text="Script (до 4000)")).to_contain_text("OK")
+    narration.fill("a"*4001)
+    expect(center.locator("li").filter(has_text="Script (до 4000)")).to_contain_text("Не готово")
+    narration.fill(original_narration)
+    output=voice.get_by_role("region",name="Voice generation and audio output")
+    expect(output.get_by_text("Аудио ещё не создано / No audio generated yet.",exact=True)).to_be_visible()
+    output.get_by_role("button",name="Сгенерировать master_voiceover.mp3",exact=False).click()
+    expect(output.locator("audio")).to_have_count(0)
+    expect(output.get_by_text("Аудио ещё не создано / No audio generated yet.",exact=True)).to_be_visible()
+    print("NEXUS_VOICE_PREMIUM_UI_PASS")
     expect(page.get_by_placeholder("sk_... (введите ElevenLabs API Key #1)")).to_be_disabled()
     expect(page.get_by_placeholder("sk_... (введите ElevenLabs API Key #2)")).to_be_disabled()
     page.locator("#voice_lang_select").select_option("English UK")
