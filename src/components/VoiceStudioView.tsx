@@ -938,6 +938,23 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     [renderedPrimaryVoices, renderedUniversalVoices]
   );
 
+  const controlVoice = allSelectableVoices.find(v => v.id === selectedVoiceId && v.provider === provider);
+  const controlText = scriptText.trim().replace(/\[[^\]]*\]/g, ' ... ').trim();
+  const controlChecks = [
+    { label: 'Режим генерации / Generation mode', ok: !isolatedEditing && provider === 'elevenlabs' },
+    { label: 'API-ключ указан / Key entered', ok: Boolean(activeElevenLabsKey) },
+    { label: 'Диктор выбран / Voice selected', ok: Boolean(controlVoice) },
+    { label: 'Текст / Script (до 4000)', ok: /[\p{L}\p{N}]/u.test(controlText) && controlText.length <= 4000 },
+  ];
+  const controlCards = [
+    ['Провайдер / Provider', provider === 'elevenlabs' ? 'ElevenLabs' : 'Edge TTS · каталог'],
+    ['Аккаунт / Account', provider === 'elevenlabs' ? `#${activeKeySlot} · ${activeElevenLabsKey ? 'Ключ указан' : 'Нет ключа'}` : '—'],
+    ['Баланс / Balance', 'См. панель аккаунтов / See accounts'],
+    ['Диктор / Voice', controlVoice?.name || 'Не выбран'],
+    ['Язык фильтра / Language', selectedLanguage],
+    ['Аудио / Audio', isGeneratingMaster ? 'Генерация…' : generatedAudioUrl ? `Файл создан · ${generatedDurationSec.toFixed(1)} с` : 'Нет файла'],
+  ];
+
   // Прослушивание демо-фразы голоса («▶ Прослушать демо»)
   const handlePlayVoiceDemo = (voice: StudioVoiceItem) => {
     if (isolatedEditing) return;
@@ -1178,6 +1195,28 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           <button key={id} type="button" onClick={() => { const target = document.getElementById(`nexus-voice-${id}`); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: "start" }); }} className="min-w-0 break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-left text-xs text-slate-200 hover:border-indigo-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400">{label}</button>
         ))}
       </nav>
+
+      <section aria-label="Nexus Voice Control Center" className="min-w-0 rounded-2xl border border-indigo-400/20 bg-[#0b0f17] p-3 sm:p-5 space-y-3">
+        <h3 className="text-sm font-semibold text-indigo-300">Центр управления / Voice Control Center</h3>
+        <dl className="grid min-w-0 grid-cols-2 lg:grid-cols-3 gap-2">
+          {controlCards.map(([label, value]) => (
+            <div key={label} className="min-w-0 rounded-lg border border-slate-800 bg-slate-900 p-3">
+              <dt className="text-xs text-slate-400">{label}</dt>
+              <dd className="break-words text-sm font-semibold text-slate-100">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <h4 className="text-xs font-semibold text-slate-200">Предварительная проверка / Preflight</h4>
+        <ul className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-2">
+          {controlChecks.map(({label, ok}) => (
+            <li key={label} className="flex min-w-0 items-start gap-2 text-xs text-slate-300">
+              {ok ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" /> : <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />}
+              <span className="break-words">{label} · {ok ? 'OK' : 'Не готово'}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-slate-400">Локальная проверка: действительность ключа, доступность голоса и квота подтверждаются только API.</p>
+      </section>
 
       {/* 1. МУЛЬТИ-АККАУНТ ELEVENLABS (2 API-КЛЮЧА С РАДИОКНОПКАМИ И БАЛАНСОМ СИМВОЛОВ) */}
       <div id="nexus-voice-accounts" tabIndex={-1} role="region" aria-label="Voice accounts" className="scroll-mt-4 bg-[#0b0f17] border border-amber-500/30 rounded-2xl p-5 space-y-4">
