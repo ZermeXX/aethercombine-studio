@@ -1558,8 +1558,8 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                 </div>
 
                 {/* ДВУХКОЛОНОЧНЫЙ РЕДАКТОР: ИСХОДНИК / РЕЗУЛЬТАТ */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="rounded-xl bg-[#131B2E]/70 border border-white/[0.08] p-4 space-y-2.5">
+                <div className="grid min-w-0 grid-cols-1 2xl:grid-cols-2 gap-3 sm:gap-4">
+                  <div className="min-w-0 rounded-xl bg-[#131B2E]/70 border border-white/[0.08] p-4 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-slate-200">
                         Исходный текст / Черновик (RU или EN)
@@ -1578,15 +1578,17 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                       </button>
                     </div>
                     <textarea
-                      rows={13}
+                      rows={16}
+                      aria-label="Nexus Script source text"
                       value={sourceText}
                       onChange={e => onSourceTextChange(e.target.value)}
+                      spellCheck={true}
                       placeholder="Загрузите документ (.pdf, .txt, .md) кнопкой выше или вставьте длинный текст сценария..."
-                      className="w-full bg-[#090D16] border border-white/[0.08] focus:border-amber-400/60 rounded-xl p-3.5 text-sm text-slate-100 leading-relaxed outline-none custom-scrollbar"
+                      className="block w-full min-w-0 resize-y bg-[#090D16] border border-white/[0.08] focus:border-amber-400/60 rounded-xl p-3.5 text-sm text-slate-100 leading-relaxed outline-none custom-scrollbar"
                     />
                   </div>
 
-                  <div className="rounded-xl bg-[#131B2E]/70 border border-emerald-400/25 p-4 space-y-2.5">
+                  <div className="min-w-0 rounded-xl bg-[#131B2E]/70 border border-emerald-400/25 p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <label className="text-xs font-bold text-emerald-300">
                         Готовый результат ({outputLanguage === 'en' ? '🇺🇸 US English' : '🇷🇺 Русский'})
@@ -1607,11 +1609,13 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                       </button>
                     </div>
                     <textarea
-                      rows={13}
+                      rows={16}
+                      aria-label="Nexus Script working text"
                       value={workingText}
                       onChange={e => setWorkingText(e.target.value)}
+                      spellCheck={true}
                       placeholder="Здесь появится переработанный сценарий..."
-                      className="w-full bg-[#090D16] border border-white/[0.08] focus:border-emerald-400/60 rounded-xl p-3.5 text-sm text-slate-100 leading-relaxed outline-none custom-scrollbar"
+                      className="block w-full min-w-0 resize-y bg-[#090D16] border border-white/[0.08] focus:border-emerald-400/60 rounded-xl p-3.5 text-sm text-slate-100 leading-relaxed outline-none custom-scrollbar"
                     />
                   </div>
                 </div>
