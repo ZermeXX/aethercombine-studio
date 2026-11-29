@@ -860,11 +860,20 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   );
 
   // Подгрузка каталога голосов ElevenLabs через GET https://api.elevenlabs.io/v1/voices
+  const catalogRequestVersion = useRef(0);
+  const notifyCatalogRef = useRef(onNotify);
+  notifyCatalogRef.current = onNotify;
   const fetchElevenLabsVoicesCatalog = useCallback(async () => {
+    const version = ++catalogRequestVersion.current;
+    const current = () => catalogRequestVersion.current === version;
     if (isolatedEditing) return;
+    setElevenLabsVoices([]);
+    setRenderedPrimaryVoices([]);
+    setRenderedUniversalVoices([]);
+    setLoadingVoices(false);
     if (!activeElevenLabsKey) {
       setVoicesFetchError(
-        'API-ключ ElevenLabs не указан в активном слоте. Отображены встроенные студийные пресеты ElevenLabs.'
+        'API-ключ ElevenLabs не указан в активном слоте. Подключите аккаунт для загрузки голосов.'
       );
       return;
     }
@@ -888,8 +897,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
         }>;
       };
 
-      if (Array.isArray(data.voices) && data.voices.length > 0) {
-        const mapped: StudioVoiceItem[] = data.voices.map(v => {
+      if (!current()) return;
+      if (!Array.isArray(data.voices)) throw new Error('Invalid voice catalog response');
+      {
+        const mapped: StudioVoiceItem[] = data.voices.filter(v => v && typeof v.voice_id === 'string' && typeof v.name === 'string').map(v => {
           const labelsObj = v.labels || {};
           const genderLabel = (labelsObj.gender || '').toLowerCase();
           const accentLabel = (labelsObj.accent || '').toLowerCase();
@@ -921,25 +932,26 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           };
         });
         setElevenLabsVoices(mapped);
-        renderFilteredVoices('elevenlabs', selectedLanguage, genderFilter, mapped);
-        onNotify(`Загружено ${mapped.length} голосов из каталога ElevenLabs API!`, 'success');
+        notifyCatalogRef.current(`Загружено ${mapped.length} голосов из каталога ElevenLabs API!`, 'success');
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      if (!current()) return;
+      const msg = err instanceof Error ? err.message : 'Network error';
       setVoicesFetchError(
-        `Не удалось загрузить каталог из сети ElevenLabs (${msg}). Показаны резервные студийные пресеты.`
+        `Не удалось загрузить каталог из сети ElevenLabs (${msg}). Каталог недоступен.`
       );
-      onNotify(`Ошибка сети ElevenLabs (${msg}) — показаны резервные голоса`, 'info');
+      notifyCatalogRef.current(`Ошибка сети ElevenLabs (${msg})`, 'info');
     } finally {
-      setLoadingVoices(false);
+      if (current()) setLoadingVoices(false);
     }
-  }, [activeElevenLabsKey, selectedLanguage, genderFilter, renderFilteredVoices, onNotify]);
+  }, [activeElevenLabsKey, activeKeySlot, isolatedEditing]);
 
   useEffect(() => {
-    if (provider === 'elevenlabs' && activeElevenLabsKey) {
+    if (provider === 'elevenlabs' && !isolatedEditing) {
       void fetchElevenLabsVoicesCatalog();
     }
-  }, [provider, activeElevenLabsKey, fetchElevenLabsVoicesCatalog]);
+    return () => { ++catalogRequestVersion.current; };
+  }, [provider, isolatedEditing, fetchElevenLabsVoicesCatalog]);
 
   const toggleFavoriteVoice = (voiceId: string) => {
     setFavoriteVoiceIds(prev =>
