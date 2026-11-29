@@ -920,13 +920,14 @@ with sync_playwright() as p:
     expect(voice.get_by_role("status",name="Matching voice count")).to_have_text("Подходящих голосов: 0")
     expect(voice.get_by_text("Подходящих голосов нет. Измените фильтры или поисковый запрос.",exact=True)).to_be_visible()
     print("NEXUS_VOICE_STRICT_FILTER_UI_PASS")
+    expect(voice.get_by_title("Добавить / убрать из Избранного")).to_have_count(0)
     expect(voice.get_by_role("region",name="Original voice preview player")).to_have_count(0)
     search.fill("")
     demo_buttons=voice.locator('button[title="Оригинальное демо отсутствует"], button[title="Оригинальное демо ElevenLabs"]')
+    assert demo_buttons.count() > 0, 'Preview isolation requires at least one demo button'
     for demo_index in range(demo_buttons.count()):
         expect(demo_buttons.nth(demo_index)).to_be_disabled()
     print("NEXUS_VOICE_PREVIEW_ISOLATION_PASS")
-    expect(voice.get_by_title("Добавить / убрать из Избранного")).to_have_count(0)
     search.fill("")
     favorites=voice.get_by_role("checkbox",name="Только избранное")
     favorites.check()
