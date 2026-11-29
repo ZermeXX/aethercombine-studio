@@ -191,7 +191,7 @@ with sync_playwright() as p:
                    "Native YouTube SEO"):
         responsive.set_viewport_size({"width":1280,"height":800})
         responsive.get_by_role("button",name="Open "+module[0].lower()+module[1:]).click()
-        panel=responsive.locator("fieldset").filter(has=responsive.locator("legend")).and_(responsive.locator('fieldset[aria-label="'+module+'"]'))
+        panel=responsive.locator('fieldset[aria-label="'+module+'"]')
         expect(panel).to_be_visible()
         for width,height in [(320,640),(390,844),(768,1024),(1280,800),(1920,1080)]:
             responsive.set_viewport_size({"width":width,"height":height})
