@@ -525,15 +525,23 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const [apiKey2, setApiKey2] = useState<string>(
     () => isolatedEditing ? '' : readVoiceCredential(2)
   );
-  const [activeKeySlot, setActiveKeySlot] = useState<1 | 2>(() => {
+  const [apiKey3, setApiKey3] = useState(() => isolatedEditing ? '' : readVoiceCredential(3));
+  const [apiKey4, setApiKey4] = useState(() => isolatedEditing ? '' : readVoiceCredential(4));
+  const [activeKeySlot, setActiveKeySlot] = useState<1 | 2 | 3 | 4>(() => {
+    if (initialSavedConfig.activeAccount === '3') return 3;
+    if (initialSavedConfig.activeAccount === '4') return 4;
     if (initialSavedConfig.activeAccount === '2') return 2;
     if (initialSavedConfig.activeAccount === '1') return 1;
     if (isolatedEditing) return 1;
-    return localStorage.getItem('elevenlabs_active_slot') === '2' ? 2 : 1;
+    const saved = Number(localStorage.getItem('elevenlabs_active_slot'));
+    return saved === 2 || saved === 3 || saved === 4 ? saved : 1;
   });
 
   const [subInfo1, setSubInfo1] = useState<ElevenLabsSubscriptionInfo | null>(null);
   const [subInfo2, setSubInfo2] = useState<ElevenLabsSubscriptionInfo | null>(null);
+
+  const [subInfo3, setSubInfo3] = useState<ElevenLabsSubscriptionInfo | null>(null);
+  const [subInfo4, setSubInfo4] = useState<ElevenLabsSubscriptionInfo | null>(null);
 
   // Выбранный движок (ElevenLabs или Edge TTS)
   const [provider, setProvider] = useState<VoiceProvider>(
@@ -595,6 +603,15 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
 
   useEffect(() => {
     if (isolatedEditing) return;
+    if (!writeVoiceCredential(3, apiKey3)) onNotify('ElevenLabs session storage unavailable', 'error');
+  }, [apiKey3]);
+  useEffect(() => {
+    if (isolatedEditing) return;
+    if (!writeVoiceCredential(4, apiKey4)) onNotify('ElevenLabs session storage unavailable', 'error');
+  }, [apiKey4]);
+
+  useEffect(() => {
+    if (isolatedEditing) return;
     localStorage.setItem('elevenlabs_active_slot', String(activeKeySlot));
   }, [activeKeySlot]);
 
@@ -607,7 +624,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     if (isolatedEditing) onPreferencesChange?.({activeAccount:String(activeKeySlot),activeEngine:provider,selectedLang:selectedLanguage,selectedGender:genderFilter,selectedVoiceId,favorites:favoriteVoiceIds});
   }, [isolatedEditing,onPreferencesChange,activeKeySlot,provider,selectedLanguage,genderFilter,selectedVoiceId,favoriteVoiceIds]);
 
-  const activeElevenLabsKey = activeKeySlot === 1 ? apiKey1.trim() : apiKey2.trim();
+  const activeElevenLabsKey = ([apiKey1, apiKey2, apiKey3, apiKey4][activeKeySlot - 1]).trim();
 
   // ============================================================================
   // КНОПКА «💾 СОХРАНИТЬ НАСТРОЙКИ» (saveVoiceStudioSettings -> aether_voice_settings + config_voice_studio)
@@ -641,6 +658,8 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     if (!writeVoiceCredential(1, apiKey1)) onNotify('ElevenLabs session storage unavailable', 'error');
     if (!writeVoiceCredential(2, apiKey2)) onNotify('ElevenLabs session storage unavailable', 'error');
     localStorage.setItem('elevenlabs_active_slot', String(activeKeySlot));
+    if (!writeVoiceCredential(3, apiKey3)) onNotify('ElevenLabs session storage unavailable', 'error');
+    if (!writeVoiceCredential(4, apiKey4)) onNotify('ElevenLabs session storage unavailable', 'error');
     localStorage.setItem('favorite_voices', JSON.stringify(favoriteVoiceIds));
 
     onNotify('💾 Настройки дикторского цеха сохранены!', 'success');
@@ -650,6 +669,8 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     activeKeySlot,
     apiKey1,
     apiKey2,
+    apiKey3,
+    apiKey4,
     provider,
     selectedLanguage,
     genderFilter,
@@ -790,16 +811,11 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
 
   // Проверка баланса символов через GET https://api.elevenlabs.io/v1/user/subscription
   const fetchSubscriptionBalance = useCallback(
-    async (slot: 1 | 2, keyValue: string) => {
+    async (slot: 1 | 2 | 3 | 4, keyValue: string) => {
       if (isolatedEditing) return;
       const cleanKey = keyValue.trim();
-      if (!cleanKey) {
-        if (slot === 1) setSubInfo1(null);
-        else setSubInfo2(null);
-        return;
-      }
-
-      const setTarget = slot === 1 ? setSubInfo1 : setSubInfo2;
+      const setTarget = [setSubInfo1, setSubInfo2, setSubInfo3, setSubInfo4][slot - 1];
+      if (!cleanKey) { setTarget(null); return; }
       setTarget({ character_count: 0, character_limit: 10000, loading: true });
 
       try {
@@ -1343,7 +1359,121 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                 )
               ) : (
                 <span className="text-slate-500">
-                  Быстрое переключение на Account 2 при исчерпании квоты
+                  Нажмите «Проверить баланс»
+                </span>
+              )}
+            </div>
+          </div>
+          {/* ElevenLabs API Key #3 (#eleven_key_3) */}
+          <div
+            className={`rounded-xl border p-4 space-y-3 transition ${
+              activeKeySlot === 3
+                ? 'bg-amber-500/10 border-amber-400/60'
+                : 'bg-slate-900/70 border-slate-800'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-2 text-xs font-bold text-amber-300 cursor-pointer">
+                <input
+                  type="radio"
+                  name="eleven_account"
+                  value="3"
+                  checked={activeKeySlot === 3}
+                  onChange={() => setActiveKeySlot(3)}
+                  className="accent-amber-500 w-4 h-4"
+                />
+                <span>ElevenLabs Account 3 (Резервный API-ключ)</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => fetchSubscriptionBalance(3, apiKey3)}
+                className="text-[11px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${subInfo3?.loading ? 'animate-spin' : ''}`} />
+                Проверить баланс
+              </button>
+            </div>
+
+            <input
+              id="eleven_key_3"
+              type="password"
+              value={apiKey3}
+              disabled={isolatedEditing} onChange={e => setApiKey3(e.target.value)}
+              placeholder="sk_... (введите ElevenLabs API Key #3)"
+              className="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none"
+            />
+
+            <div className="flex items-center justify-between text-[11px] font-mono">
+              {subInfo3 ? (
+                subInfo3.error ? (
+                  <span className="text-rose-400">{subInfo3.error}</span>
+                ) : (
+                  <span className="text-emerald-300">
+                    Использовано: <strong>{subInfo3.character_count.toLocaleString()}</strong> /{' '}
+                    <strong>{subInfo3.character_limit.toLocaleString()}</strong> симв. (Остаток:{' '}
+                    {Math.max(0, subInfo3.character_limit - subInfo3.character_count).toLocaleString()})
+                  </span>
+                )
+              ) : (
+                <span className="text-slate-500">
+                  Нажмите «Проверить баланс»
+                </span>
+              )}
+            </div>
+          </div>
+          {/* ElevenLabs API Key #4 (#eleven_key_4) */}
+          <div
+            className={`rounded-xl border p-4 space-y-3 transition ${
+              activeKeySlot === 4
+                ? 'bg-amber-500/10 border-amber-400/60'
+                : 'bg-slate-900/70 border-slate-800'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-2 text-xs font-bold text-amber-300 cursor-pointer">
+                <input
+                  type="radio"
+                  name="eleven_account"
+                  value="4"
+                  checked={activeKeySlot === 4}
+                  onChange={() => setActiveKeySlot(4)}
+                  className="accent-amber-500 w-4 h-4"
+                />
+                <span>ElevenLabs Account 4 (Резервный API-ключ)</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => fetchSubscriptionBalance(4, apiKey4)}
+                className="text-[11px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${subInfo4?.loading ? 'animate-spin' : ''}`} />
+                Проверить баланс
+              </button>
+            </div>
+
+            <input
+              id="eleven_key_4"
+              type="password"
+              value={apiKey4}
+              disabled={isolatedEditing} onChange={e => setApiKey4(e.target.value)}
+              placeholder="sk_... (введите ElevenLabs API Key #4)"
+              className="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none"
+            />
+
+            <div className="flex items-center justify-between text-[11px] font-mono">
+              {subInfo4 ? (
+                subInfo4.error ? (
+                  <span className="text-rose-400">{subInfo4.error}</span>
+                ) : (
+                  <span className="text-emerald-300">
+                    Использовано: <strong>{subInfo4.character_count.toLocaleString()}</strong> /{' '}
+                    <strong>{subInfo4.character_limit.toLocaleString()}</strong> симв. (Остаток:{' '}
+                    {Math.max(0, subInfo4.character_limit - subInfo4.character_count).toLocaleString()})
+                  </span>
+                )
+              ) : (
+                <span className="text-slate-500">
+                  Нажмите «Проверить баланс»
                 </span>
               )}
             </div>
