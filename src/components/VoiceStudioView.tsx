@@ -1101,16 +1101,21 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   return (
     <div className="bg-[#111622] border border-slate-800 rounded-2xl p-6 space-y-6">
       {/* ШАПКА ДИКТОРСКОГО ЦЕХА (VOICE STUDIO) + КНОПКА «💾 СОХРАНИТЬ НАСТРОЙКИ» */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-        <div className="space-y-1">
-          <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2.5">
-            <Mic className="text-amber-400 w-5 h-5 drop-shadow-[0_0_8px_rgba(251,191,36,0.8)]" />
-            <span>🎙 Дикторский цех (Voice Studio • ElevenLabs Multi-Key &amp; Microsoft Edge TTS)</span>
-          </h2>
-          <p className="text-xs text-slate-400">
-            Два API-ключа ElevenLabs с контролем лимита символов, каталог Microsoft Edge TTS (без генерации), мгновенный фильтр голосов, ⭐ Избранное и сохранение <code className="text-amber-300">aether_voice_settings</code>
-          </p>
+      <header aria-label="Nexus Voice premium header" className="min-w-0 rounded-2xl border border-indigo-400/25 bg-gradient-to-br from-[#111a30] via-[#0b101c] to-[#111622] p-3 sm:p-5 space-y-4">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="shrink-0 rounded-xl border border-indigo-400/30 bg-indigo-500/15 p-2.5">
+              <Mic aria-hidden="true" className="h-6 w-6 text-indigo-300" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold tracking-wider text-indigo-300">STORY NEXUS STUDIO · V9.0</p>
+              <h2 className="text-xl font-bold text-slate-100 sm:text-2xl">Nexus Voice</h2>
+              <p className="text-xs text-slate-400">Студия озвучки / Narration Studio</p>
+            </div>
+          </div>
+          <span role="status" className="max-w-full break-words rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2 text-xs text-slate-200">{provider === 'elevenlabs' ? 'ElevenLabs · API' : 'Edge TTS · Только каталог'}</span>
         </div>
+        <p className="text-xs leading-relaxed text-slate-400">Управление дикторами, аккаунтами и подготовкой звуковой дорожки. Генерация доступна через ElevenLabs при наличии действующего ключа.</p>
 
         <div className="flex flex-wrap items-center gap-3">
           {/* Скрытый/синхронизированный селектор движка #voice_engine_select + кнопки */}
@@ -1160,7 +1165,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
             <span>💾 Сохранить настройки</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {/* 1. МУЛЬТИ-АККАУНТ ELEVENLABS (2 API-КЛЮЧА С РАДИОКНОПКАМИ И БАЛАНСОМ СИМВОЛОВ) */}
       <div className="bg-[#0b0f17] border border-amber-500/30 rounded-2xl p-5 space-y-4">
