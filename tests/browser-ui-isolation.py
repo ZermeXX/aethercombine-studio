@@ -176,6 +176,32 @@ with sync_playwright() as p:
                   [...el.querySelectorAll('button')].every(b=>{const q=b.getBoundingClientRect();return q.left>=r.left-1 && q.right<=r.right+1 && q.width>0 && q.height>0;});
             }"""), f"Header overflow at {width}x{height} {lang}"
             print(f"NEXUS_HEADER_LAYOUT_PASS {width}x{height} {lang}")
+    # Geometry checks for all existing modules, with no external API calls.
+    responsive.route("https://**/*", lambda route: route.abort())
+    responsive.set_viewport_size({"width":1280,"height":800})
+    if rh.get_by_role("button",name="Help language").inner_text() != "EN":
+        rh.get_by_role("button",name="Help language").click()
+    responsive.get_by_label("Isolated workspace").select_option("the_whisker_trio")
+    expect(responsive.get_by_label("New project name")).to_be_enabled()
+    responsive.get_by_label("Project format").select_option("ambient")
+    responsive.get_by_label("New project name").fill("Adaptive module fixture")
+    responsive.get_by_role("button",name="Create isolated project").click()
+    for module in ("Native VerbaFlow", "Native Voice Studio", "Native Image Art Editor",
+                   "Native Montage Combine", "Scoped Loop settings", "Native Thumbnail Studio",
+                   "Native YouTube SEO"):
+        responsive.set_viewport_size({"width":1280,"height":800})
+        responsive.get_by_role("button",name="Open "+module[0].lower()+module[1:]).click()
+        panel=responsive.locator("fieldset").filter(has=responsive.locator("legend")).and_(responsive.locator('fieldset[aria-label="'+module+'"]'))
+        expect(panel).to_be_visible()
+        for width,height in [(320,640),(390,844),(768,1024),(1280,800),(1920,1080)]:
+            responsive.set_viewport_size({"width":width,"height":height})
+            responsive.evaluate("() => document.fonts.ready")
+            geometry=panel.evaluate("""el => {const r=el.getBoundingClientRect();return {left:r.left,right:r.right,viewport:innerWidth,client:el.clientWidth,scroll:el.scrollWidth}}""")
+            print("NEXUS_MODULE_GEOMETRY",module,width,geometry,flush=True)
+            assert geometry["left"]>=-1 and geometry["right"]<=width+1 and geometry["scroll"]<=geometry["client"]+1, f"Module overflow: {module} {width} {geometry}"
+        responsive.set_viewport_size({"width":1280,"height":800})
+        responsive.get_by_role("button",name="Close native module").click()
+    print("NEXUS_ADAPTIVE_MODULE_MATRIX_PASS")
     responsive.close()
     print("NEXUS_SHELL_LANGUAGE_HELP_NAV_PASS")
     name.fill("History UI")
