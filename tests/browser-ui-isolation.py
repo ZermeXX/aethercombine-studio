@@ -906,6 +906,14 @@ with sync_playwright() as p:
     radios=voice.locator('input[name="eleven_account"]')
     expect(radios).to_have_count(4)
     print("NEXUS_VOICE_FOUR_SLOT_ISOLATION_PASS")
+    balance_buttons=voice.get_by_role("button",name="Проверить баланс",exact=True)
+    expect(balance_buttons).to_have_count(4)
+    for slot in range(4):
+        expect(balance_buttons.nth(slot)).to_be_disabled()
+    expect(voice.locator("progress")).to_have_count(0)
+    expect(voice.get_by_text("10,000",exact=False)).to_have_count(0)
+    print("NEXUS_VOICE_CREDIT_MONITOR_ISOLATION_PASS")
+
     page.locator("#voice_lang_select").select_option("English UK")
     page.locator("#voice_gender_select").select_option("female")
     page.get_by_role("button",name="Save project").click()
