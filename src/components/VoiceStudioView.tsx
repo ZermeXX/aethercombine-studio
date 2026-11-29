@@ -558,8 +558,11 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
 
   // Каталог голосов ElevenLabs + состояние загрузки и ошибок сети
   const [elevenLabsVoices, setElevenLabsVoices] = useState<StudioVoiceItem[]>(
-    DEFAULT_ELEVENLABS_VOICES
+    isolatedEditing ? DEFAULT_ELEVENLABS_VOICES : []
   );
+  const [voiceSearch, setVoiceSearch] = useState('');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [catalogOwner, setCatalogOwner] = useState<{slot: number; key: string} | null>(null);
   const [loadingVoices, setLoadingVoices] = useState<boolean>(false);
   const [voicesFetchError, setVoicesFetchError] = useState<string | null>(null);
 
@@ -867,6 +870,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     const version = ++catalogRequestVersion.current;
     const current = () => catalogRequestVersion.current === version;
     if (isolatedEditing) return;
+    setCatalogOwner(null);
     setElevenLabsVoices([]);
     setRenderedPrimaryVoices([]);
     setRenderedUniversalVoices([]);
@@ -932,6 +936,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           };
         });
         setElevenLabsVoices(mapped);
+        setCatalogOwner({slot: activeKeySlot, key: activeElevenLabsKey});
         notifyCatalogRef.current(`Загружено ${mapped.length} голосов из каталога ElevenLabs API!`, 'success');
       }
     } catch (err) {
@@ -959,14 +964,16 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     );
   };
 
+  const catalogVerified = !isolatedEditing && !loadingVoices && catalogOwner?.slot === activeKeySlot && catalogOwner?.key === activeElevenLabsKey;
+  const matchesVoiceSearch = (v: StudioVoiceItem) => `${v.name} ${v.description} ${v.lang}`.toLowerCase().includes(voiceSearch.trim().toLowerCase()) && (!favoritesOnly || favoriteVoiceIds.includes(v.id));
   const favoriteVoicesList = useMemo(() => {
-    const allKnown = [...EDGE_TTS_PRESET_VOICES, ...elevenLabsVoices];
+    const allKnown = provider === 'edgetts' ? EDGE_TTS_PRESET_VOICES : (isolatedEditing || catalogVerified ? elevenLabsVoices : []);
     const uniqueMap = new Map<string, StudioVoiceItem>();
     allKnown.forEach(item => {
       if (!uniqueMap.has(item.id)) uniqueMap.set(item.id, item);
     });
     return Array.from(uniqueMap.values()).filter(v => favoriteVoiceIds.includes(v.id));
-  }, [favoriteVoiceIds, elevenLabsVoices]);
+  }, [favoriteVoiceIds, elevenLabsVoices, provider, isolatedEditing, catalogVerified]);
 
   const allSelectableVoices = useMemo(
     () => [...renderedPrimaryVoices, ...renderedUniversalVoices],
@@ -978,7 +985,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const controlChecks = [
     { label: 'Режим генерации / Generation mode', ok: !isolatedEditing && provider === 'elevenlabs' },
     { label: 'API-ключ указан / Key entered', ok: Boolean(activeElevenLabsKey) },
-    { label: 'Диктор выбран / Voice selected', ok: Boolean(controlVoice) },
+    { label: 'Диктор выбран / Voice selected', ok: Boolean(controlVoice) && catalogVerified && elevenLabsVoices.some(v => v.id === selectedVoiceId) },
     { label: 'Текст / Script (до 4000)', ok: /[\p{L}\p{N}]/u.test(controlText) && controlText.length <= 4000 },
   ];
   const controlCards = [
@@ -1107,6 +1114,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     try {
       if (provider !== 'elevenlabs') throw new Error('Edge TTS: реальный движок генерации пока не подключён.');
       if (!activeElevenLabsKey) throw new Error('Укажите API-ключ ElevenLabs.');
+      if (!catalogVerified || !elevenLabsVoices.some(v => v.id === selectedVoiceId)) throw new Error('Загрузите каталог активного аккаунта и выберите доступный голос.');
       if (!allSelectableVoices.some(v => v.id === selectedVoiceId && v.provider === provider)) throw new Error('Выберите доступный голос.');
       const cleanForTts = cleanScript.replace(/\[[^\]]*\]/g, ' ... ').trim();
       if (!cleanForTts || !/[\p{L}\p{N}]/u.test(cleanForTts)) throw new Error('Нет текста для озвучки.');
@@ -1680,6 +1688,11 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
             )}
           </div>
 
+          <div className="flex flex-wrap gap-2 items-center">
+            <input aria-label="Search voices" placeholder="Поиск голосов..." value={voiceSearch} onChange={e => setVoiceSearch(e.target.value)} className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 flex-1" />
+            <label className="text-xs text-slate-300"><input type="checkbox" checked={favoritesOnly} onChange={e => setFavoritesOnly(e.target.checked)} /> Только избранное</label>
+            <span className="text-xs text-slate-400">{provider === 'edgetts' || isolatedEditing ? 'Студийные пресеты' : catalogVerified ? `API · Account #${activeKeySlot}` : 'Каталог не подтверждён'}</span>
+          </div>
           {loadingVoices && (
             <div className="bg-amber-500/10 border border-amber-500/40 rounded-xl p-3.5 flex items-center gap-3 text-xs text-amber-300">
               <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
@@ -1703,7 +1716,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                 <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" /> ⭐ Избранные голоса (favorites)
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {favoriteVoicesList.map(v => {
+                {favoriteVoicesList.filter(matchesVoiceSearch).map(v => {
                   const isSelected = selectedVoiceId === v.id;
                   const isPlaying = playingDemoId === v.id;
                   return (
@@ -1760,7 +1773,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           <div className="space-y-3 max-h-80 overflow-y-auto custom-scroll pr-1">
             {renderedPrimaryVoices.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {renderedPrimaryVoices.map(voice => {
+                {renderedPrimaryVoices.filter(matchesVoiceSearch).map(voice => {
                   const isFav = favoriteVoiceIds.includes(voice.id);
                   const isSelected = selectedVoiceId === voice.id;
                   const isPlaying = playingDemoId === voice.id;
@@ -1838,7 +1851,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                   <span>Другие / Универсальные (Multilingual v2 • Без строгих меток языка/пола)</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {renderedUniversalVoices.map(voice => {
+                  {renderedUniversalVoices.filter(matchesVoiceSearch).map(voice => {
                     const isFav = favoriteVoiceIds.includes(voice.id);
                     const isSelected = selectedVoiceId === voice.id;
                     const isPlaying = playingDemoId === voice.id;
