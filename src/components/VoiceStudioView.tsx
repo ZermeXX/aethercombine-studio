@@ -39,7 +39,7 @@ export interface StudioVoiceItem {
   id: string;
   name: string;
   provider: VoiceProvider;
-  language: Exclude<VoiceLanguage, 'all'>;
+  language: Exclude<VoiceLanguage, 'all'> | 'unknown';
   lang?: string;
   gender: 'male' | 'female' | 'universal';
   description: string;
@@ -87,15 +87,26 @@ const LANGUAGE_TO_PREFIX_MAP: Record<Exclude<VoiceLanguage, 'all'>, string> = {
   Français: 'fr'
 };
 
-const LANGUAGE_MATCH_TOKENS: Record<Exclude<VoiceLanguage, 'all'>, string[]> = {
-  'English US': ['en-us', 'english us', 'american', 'us', 'en'],
-  'English UK': ['en-gb', 'english uk', 'british', 'uk'],
-  Русский: ['ru', 'ru-ru', 'russian', 'русский'],
-  Українська: ['uk', 'uk-ua', 'ukrainian', 'українська'],
-  Español: ['es', 'es-es', 'spanish', 'español', 'latino'],
-  Deutsch: ['de', 'de-de', 'german', 'deutsch'],
-  Français: ['fr', 'fr-fr', 'french', 'français']
-};
+function classifyVoiceLanguage(labels: Record<string, string>): StudioVoiceItem['language'] {
+  const lang = typeof labels.language === 'string' ? labels.language.trim().toLowerCase().replace(/_/g, '-') : '';
+  const accent = typeof labels.accent === 'string' ? labels.accent.trim().toLowerCase() : '';
+  if (['en-us','english us'].includes(lang)) return 'English US';
+  if (['en-gb','english uk'].includes(lang)) return 'English UK';
+  if (['en','english'].includes(lang)) {
+    if (['american','us','american english'].includes(accent)) return 'English US';
+    if (['british','uk','british english'].includes(accent)) return 'English UK';
+  }
+  if (['ru','ru-ru','russian','русский'].includes(lang)) return 'Русский';
+  if (['uk','uk-ua','ukrainian','українська'].includes(lang)) return 'Українська';
+  if (['de','de-de','german','deutsch'].includes(lang)) return 'Deutsch';
+  if (['es','es-es','spanish','español'].includes(lang)) return 'Español';
+  if (['fr','fr-fr','french','français'].includes(lang)) return 'Français';
+  return 'unknown';
+}
+
+function matchesStrictVoice(v: StudioVoiceItem, lang: VoiceLanguage, gender: VoiceGenderFilter) {
+  return (lang === 'all' || v.language === lang) && (gender === 'all' || v.gender === gender);
+}
 
 // Жестко зашитая структура пресетов Edge TTS по ключам "язык_пол"
 const EDGE_TTS_PRESETS_BY_KEY: Record<string, StudioVoiceItem[]> = {
@@ -723,71 +734,11 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
         return;
       }
 
-      // Для ElevenLabs
-      if (targetLang === 'all') {
-        const filteredAll = filterAndPopulateVoices(elevenCatalog, 'all', targetGender);
-        setRenderedPrimaryVoices(filteredAll.filter(v => !v.isUniversal));
-        setRenderedUniversalVoices(filteredAll.filter(v => v.isUniversal));
-        if (filteredAll.length > 0 && !filteredAll.some(v => v.id === selectedVoiceId)) {
-          setSelectedVoiceId(filteredAll[0].id);
-        }
-        return;
-      }
+      const matched = elevenCatalog.filter(v => matchesStrictVoice(v, targetLang, targetGender));
+      setRenderedPrimaryVoices(matched.filter(v => v.language !== 'unknown' && v.gender !== 'universal'));
+      setRenderedUniversalVoices(matched.filter(v => v.language === 'unknown' || v.gender === 'universal'));
+      if (!matched.some(v => v.id === selectedVoiceId)) setSelectedVoiceId('');
 
-      const langPrefix = LANGUAGE_TO_PREFIX_MAP[targetLang] || 'en-US';
-      const selectedLangLower = langPrefix.toLowerCase();
-      const validTokens = LANGUAGE_MATCH_TOKENS[targetLang] || [selectedLangLower];
-
-      const primaryList: StudioVoiceItem[] = [];
-      const universalList: StudioVoiceItem[] = [];
-
-      elevenCatalog.forEach(voice => {
-        const rawLang = (voice.labels?.language || '').trim().toLowerCase();
-        const rawAccent = (voice.labels?.['accent'] || '').trim().toLowerCase();
-        const rawGender = (voice.labels?.gender || '').trim().toLowerCase();
-
-        const hasExplicitLabels = Boolean((rawLang || rawAccent) && rawGender);
-        if (!hasExplicitLabels || voice.isUniversal || voice.gender === 'universal') {
-          if (
-            targetGender === 'all' ||
-            !rawGender ||
-            rawGender === targetGender.toLowerCase()
-          ) {
-            universalList.push({
-              ...voice,
-              isUniversal: true
-            });
-          }
-          return;
-        }
-
-        const langMatches =
-          voice.labels?.language === langPrefix ||
-          rawLang === selectedLangLower ||
-          Boolean(voice.labels?.['accent']?.toLowerCase().includes(selectedLangLower)) ||
-          validTokens.some(tok => rawLang === tok || rawAccent.includes(tok));
-
-        const genderMatches =
-          targetGender === 'all' ||
-          voice.labels?.gender?.toLowerCase() === targetGender.toLowerCase();
-
-        if (langMatches && genderMatches) {
-          primaryList.push(voice);
-        } else if (genderMatches) {
-          universalList.push({
-            ...voice,
-            isUniversal: true
-          });
-        }
-      });
-
-      setRenderedPrimaryVoices(primaryList);
-      setRenderedUniversalVoices(universalList);
-
-      const combined = [...primaryList, ...universalList];
-      if (combined.length > 0 && !combined.some(v => v.id === selectedVoiceId)) {
-        setSelectedVoiceId(combined[0].id);
-      }
     },
     [selectedVoiceId]
   );
@@ -906,33 +857,24 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       {
         const mapped: StudioVoiceItem[] = data.voices.filter(v => v && typeof v.voice_id === 'string' && typeof v.name === 'string').map(v => {
           const labelsObj = v.labels || {};
-          const genderLabel = (labelsObj.gender || '').toLowerCase();
-          const accentLabel = (labelsObj.accent || '').toLowerCase();
-          const langLabel = (labelsObj.language || '').toLowerCase();
+          const genderLabel = typeof labelsObj.gender === 'string' ? labelsObj.gender.trim().toLowerCase() : '';
 
-          const hasExplicitLabels = Boolean((langLabel || accentLabel) && genderLabel);
           const gender: 'male' | 'female' | 'universal' =
             genderLabel === 'female' ? 'female' : genderLabel === 'male' ? 'male' : 'universal';
 
-          let lang: Exclude<VoiceLanguage, 'all'> = 'English US';
-          if (accentLabel.includes('british') || langLabel.includes('en-gb')) lang = 'English UK';
-          else if (accentLabel.includes('russian') || langLabel === 'ru') lang = 'Русский';
-          else if (accentLabel.includes('ukrainian') || langLabel === 'uk') lang = 'Українська';
-          else if (accentLabel.includes('german') || langLabel === 'de') lang = 'Deutsch';
-          else if (accentLabel.includes('spanish') || langLabel === 'es') lang = 'Español';
-          else if (accentLabel.includes('french') || langLabel === 'fr') lang = 'Français';
+          const lang = classifyVoiceLanguage(labelsObj);
 
           return {
             id: v.voice_id,
             name: `${v.name} (ElevenLabs)`,
             provider: 'elevenlabs',
             language: lang,
-            lang: langLabel || accentLabel || lang,
+            lang: lang === 'unknown' ? 'Не подтверждён' : lang,
             gender,
             description: `${v.category || 'Premade'} • ${labelsObj.description || labelsObj.use_case || 'Multilingual v2'}`,
             previewUrl: v.preview_url,
             labels: labelsObj,
-            isUniversal: !hasExplicitLabels
+            isUniversal: lang === 'unknown' || gender === 'universal'
           };
         });
         setElevenLabsVoices(mapped);
@@ -972,8 +914,8 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     allKnown.forEach(item => {
       if (!uniqueMap.has(item.id)) uniqueMap.set(item.id, item);
     });
-    return Array.from(uniqueMap.values()).filter(v => favoriteVoiceIds.includes(v.id));
-  }, [favoriteVoiceIds, elevenLabsVoices, provider, isolatedEditing, catalogVerified]);
+    return Array.from(uniqueMap.values()).filter(v => favoriteVoiceIds.includes(v.id) && matchesStrictVoice(v, selectedLanguage, genderFilter));
+  }, [favoriteVoiceIds, elevenLabsVoices, provider, isolatedEditing, catalogVerified, selectedLanguage, genderFilter]);
 
   const allSelectableVoices = useMemo(
     () => [...renderedPrimaryVoices, ...renderedUniversalVoices],
@@ -1020,6 +962,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       return;
     }
 
+    if (voice.language === 'unknown') { setPlayingDemoId(null); return; }
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       const demoSampleByLang: Record<Exclude<VoiceLanguage, 'all'>, string> = {
@@ -1114,7 +1057,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     try {
       if (provider !== 'elevenlabs') throw new Error('Edge TTS: реальный движок генерации пока не подключён.');
       if (!activeElevenLabsKey) throw new Error('Укажите API-ключ ElevenLabs.');
-      if (!catalogVerified || !elevenLabsVoices.some(v => v.id === selectedVoiceId)) throw new Error('Загрузите каталог активного аккаунта и выберите доступный голос.');
+      if (!catalogVerified || !elevenLabsVoices.some(v => v.id === selectedVoiceId && matchesStrictVoice(v, selectedLanguage, genderFilter))) throw new Error('Загрузите каталог активного аккаунта и выберите доступный голос.');
       if (!allSelectableVoices.some(v => v.id === selectedVoiceId && v.provider === provider)) throw new Error('Выберите доступный голос.');
       const cleanForTts = cleanScript.replace(/\[[^\]]*\]/g, ' ... ').trim();
       if (!cleanForTts || !/[\p{L}\p{N}]/u.test(cleanForTts)) throw new Error('Нет текста для озвучки.');
@@ -1791,7 +1734,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
-                            <span>{voice.gender === 'male' ? '👨' : '👩'}</span>
+                            <span>{voice.gender === 'male' ? '👨' : voice.gender === 'female' ? '👩' : '🌐'}</span>
                             <span>{voice.name}</span>
                           </div>
                           <p className="text-[11px] text-slate-400 mt-0.5">{voice.description}</p>
@@ -1815,7 +1758,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
 
                       <div className="flex items-center justify-between pt-2 border-t border-slate-800/80">
                         <span className="text-[10px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded">
-                          {voice.language}
+                          {voice.language === 'unknown' ? 'Язык не подтверждён' : voice.language}
                         </span>
 
                         <button
@@ -1848,7 +1791,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               <div className="pt-2 space-y-2">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-indigo-300">
                   <Globe className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Другие / Универсальные (Multilingual v2 • Без строгих меток языка/пола)</span>
+                  <span>Голоса с неподтверждёнными метаданными</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {renderedUniversalVoices.filter(matchesVoiceSearch).map(voice => {
