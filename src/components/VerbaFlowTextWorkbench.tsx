@@ -241,6 +241,26 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
 
   const [editorHistory, setEditorHistory] = useState<{past: string[]; present: string; future: string[]}>(() => ({past: [], present: sourceText, future: []}));
   const workingText = editorHistory.present;
+  const editorHasUncommittedText = workingText !== sourceText;
+  useEffect(() => {
+    if (!editorHasUncommittedText) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [editorHasUncommittedText]);
+  const downloadEditorRecovery = () => {
+    const blob = new Blob([workingText], {type: 'text/plain;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = sanitizeSlugForFilename(projectName) + '_script_recovery.txt';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const [editorNarrationWpm, setEditorNarrationWpm] = useState(130);
   const [editorSelection, setEditorSelection] = useState({start: 0, end: 0});
   const selectedEditorText = workingText.slice(editorSelection.start, editorSelection.end);
@@ -1657,6 +1677,11 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                         )}
                         <span>Копировать</span>
                       </button>
+                    </div>
+                    <div role="group" aria-label="Nexus Script recovery controls" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/20 p-2">
+                      <span className="text-xs text-amber-200">{editorHasUncommittedText ? 'Рабочий текст отличается от исходного' : 'Рабочий текст совпадает с исходным'}</span>
+                      <button type="button" disabled={!workingText} onClick={downloadEditorRecovery} className="min-h-[44px] rounded border border-amber-400/30 px-3 text-xs text-amber-200 disabled:opacity-40">Скачать резервный текст</button>
+                      <button type="button" disabled={!editorHasUncommittedText} onClick={() => { if (window.confirm('Заменить исходный сценарий рабочим текстом?')) onSourceTextChange(workingText); }} className="min-h-[44px] rounded border border-amber-400/30 px-3 text-xs text-amber-200 disabled:opacity-40">Применить к исходнику</button>
                     </div>
                     <div role="status" aria-label="Nexus Script selection analytics" className="flex flex-wrap gap-2 text-xs text-slate-300">
                       <span>Выделено: {selectedEditorWords} слов</span>
