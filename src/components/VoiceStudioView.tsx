@@ -1313,8 +1313,8 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       </div>
 
       {/* 2. КАСКАДНЫЙ ФИЛЬТР ГОЛОСОВ (ЯЗЫК + ПОЛ) И БЛОК ⭐ ИЗБРАННЫЕ ГОЛОСА */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div id="nexus-voice-library" tabIndex={-1} role="region" aria-label="Voice library" className="scroll-mt-4 lg:col-span-2 bg-[#0b0f17] border border-slate-800 rounded-2xl p-5 space-y-4">
+      <div className="grid min-w-0 grid-cols-1 xl:grid-cols-3 gap-3 sm:gap-5">
+        <div id="nexus-voice-library" tabIndex={-1} role="region" aria-label="Voice library" className="scroll-mt-4 min-w-0 xl:col-span-2 bg-[#0b0f17] border border-indigo-400/20 rounded-2xl p-3 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
             <div className="flex items-center gap-2">
               <Volume2 className="w-4 h-4 text-emerald-400" />
@@ -1697,11 +1697,11 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
         </div>
 
         {/* 3. ПРАВАЯ КОЛОНКА: ДИКТОРСКАЯ ПОДГОТОВКА ТЕКСТА + ГЕНЕРАЦИЯ MASTER_VOICEOVER.MP3 */}
-        <div id="nexus-voice-script" tabIndex={-1} role="region" aria-label="Voice script" className="scroll-mt-4 bg-[#0b0f17] border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+        <div id="nexus-voice-script" tabIndex={-1} role="region" aria-label="Voice script" className="scroll-mt-4 min-w-0 bg-[#0b0f17] border border-indigo-400/20 rounded-2xl p-3 sm:p-5 flex flex-col justify-between space-y-4">
           <div className="space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
               <span className="text-xs font-bold text-amber-400 uppercase flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4" /> 3. Текст для озвучки и экспорт
+                <Sparkles className="w-4 h-4" /> Сценарий / Narration Script
               </span>
               <span className="text-[10px] font-mono bg-amber-500/15 border border-amber-500/30 text-amber-300 px-2 py-0.5 rounded">
                 master_voiceover.mp3
@@ -1717,12 +1717,18 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
             </button>
 
             <textarea
-              rows={9}
+              aria-label="Nexus Voice narration script"
+              rows={12}
               value={scriptText}
               onChange={e => onScriptTextChange(e.target.value)}
               placeholder="Сюда автоматически поступает сценарий из VerbaFlow..."
-              className="w-full bg-slate-950 border border-slate-800 focus:border-amber-400 rounded-xl p-3 text-xs font-mono text-slate-200 leading-relaxed outline-none custom-scroll"
+              className="block w-full min-w-0 resize-y bg-slate-950 border border-slate-800 focus:border-amber-400 rounded-xl p-3 text-sm text-slate-200 leading-relaxed outline-none custom-scroll"
             />
+            <div role="group" aria-label="Nexus Voice script statistics" className="grid min-w-0 grid-cols-2 gap-2 text-xs">
+              <div className="min-w-0 rounded-lg border border-slate-800 bg-slate-900 p-2"><p className="text-slate-400">Слова / Words</p><p className="break-words font-semibold text-slate-100">{scriptText.trim() ? scriptText.trim().split(/\s+/u).length : 0}</p></div>
+              <div className="min-w-0 rounded-lg border border-slate-800 bg-slate-900 p-2"><p className="text-slate-400">Символы / Characters</p><p className="break-words font-semibold text-slate-100">{scriptText.length}</p></div>
+              <div className="col-span-2 rounded-lg border border-slate-800 bg-slate-900 p-2"><p className="text-slate-400">Оценка длительности / Estimate · 130 слов/мин</p><p className="font-semibold text-slate-100">{Math.ceil((scriptText.trim() ? scriptText.trim().split(/\s+/u).length : 0) * 60 / 130)} сек</p></div>
+            </div>
           </div>
 
           <div id="nexus-voice-generation" tabIndex={-1} role="region" aria-label="Voice generation and audio output" className="scroll-mt-4 space-y-2.5 pt-2 border-t border-slate-800">
@@ -1749,11 +1755,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               <span>💾 Сохранить настройки диктора (aether_voice_settings)</span>
             </button>
 
+            <h3 className="text-xs font-semibold text-indigo-300">Результат / Audio Output</h3>
+            {!generatedAudioUrl && <p className="rounded-lg border border-dashed border-slate-700 p-3 text-xs text-slate-400">Аудио ещё не создано / No audio generated yet.</p>}
             {generatedAudioUrl && (
               <div className="bg-emerald-950/30 border border-emerald-500/40 rounded-xl p-3 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-emerald-300 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" /> master_voiceover.mp3 (~{generatedDurationSec}с)
+                    <CheckCircle2 className="w-4 h-4" /> master_voiceover.mp3 ({generatedDurationSec.toFixed(1)} с)
                   </span>
                   <button
                     type="button"
@@ -1763,7 +1771,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                     <Download className="w-3 h-3" /> Скачать .mp3
                   </button>
                 </div>
-                <audio controls src={generatedAudioUrl} className="w-full h-8" />
+                <audio aria-label="Nexus Voice generated audio" controls src={generatedAudioUrl} className="w-full min-w-0 h-10" />
                 <p className="text-[10px] text-emerald-300/80 font-mono">
                   ✓ Автоматически привязано в master_audio.file_name манифеста монтажа
                 </p>
