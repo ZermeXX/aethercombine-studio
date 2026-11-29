@@ -253,6 +253,13 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
   const redoEditorChange = () => setEditorHistory(history => history.future.length ? {
     past: [...history.past, history.present].slice(-30), present: history.future[0], future: history.future.slice(1)
   } : history);
+  const [editorFocusMode, setEditorFocusMode] = useState(false);
+  const editorFocusRef = useRef<HTMLDialogElement | null>(null);
+  useEffect(() => {
+    const dialog = editorFocusRef.current;
+    if (editorFocusMode && dialog && !dialog.open) dialog.showModal();
+    if (!editorFocusMode && dialog?.open) dialog.close();
+  }, [editorFocusMode]);
   const [editorFind, setEditorFind] = useState('');
   const [editorReplacement, setEditorReplacement] = useState('');
   const editorResultRef = useRef<HTMLTextAreaElement | null>(null);
@@ -1639,6 +1646,20 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                         <span>Копировать</span>
                       </button>
                     </div>
+                    <button type="button" onClick={() => setEditorFocusMode(true)} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs text-indigo-200">Полноэкранный редактор</button>
+                    <dialog ref={editorFocusRef} aria-label="Nexus Script focus editor" onClose={() => setEditorFocusMode(false)} className="fixed inset-0 m-auto h-[95dvh] w-[96vw] max-w-none max-h-none rounded-xl border border-indigo-400/30 bg-[#090D16] p-3 text-slate-100 backdrop:bg-black/80">
+                      <div className="flex h-full min-h-0 flex-col gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h2 className="text-sm font-bold">Nexus Script — Focus Mode</h2>
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" disabled={!editorHistory.past.length} onClick={undoEditorChange} className="min-h-[44px] px-3 disabled:opacity-40">Отменить</button>
+                            <button type="button" disabled={!editorHistory.future.length} onClick={redoEditorChange} className="min-h-[44px] px-3 disabled:opacity-40">Повторить</button>
+                            <button type="button" onClick={() => setEditorFocusMode(false)} className="min-h-[44px] rounded border border-indigo-400/30 px-3">Закрыть</button>
+                          </div>
+                        </div>
+                        <textarea aria-label="Nexus Script focus working text" value={workingText} onChange={e => setWorkingText(e.target.value)} className="min-h-0 w-full flex-1 resize-none rounded-lg border border-white/10 bg-[#131B2E] p-4 text-base leading-relaxed outline-none" />
+                      </div>
+                    </dialog>
                     <div role="group" aria-label="Nexus Script editor history" className="flex flex-wrap gap-2">
                       <button type="button" aria-label="Undo working text" disabled={!editorHistory.past.length} onClick={undoEditorChange} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs text-indigo-200 disabled:opacity-40">↶ Отменить</button>
                       <button type="button" aria-label="Redo working text" disabled={!editorHistory.future.length} onClick={redoEditorChange} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs text-indigo-200 disabled:opacity-40">↷ Повторить</button>
