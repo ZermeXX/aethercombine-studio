@@ -294,6 +294,32 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
   const [editorFind, setEditorFind] = useState('');
   const [editorReplacement, setEditorReplacement] = useState('');
   const editorResultRef = useRef<HTMLTextAreaElement | null>(null);
+  const [editorTransferStatus, setEditorTransferStatus] = useState('');
+  const importEditorFile = async (file: File) => {
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error('Максимальный размер файла — 2 МБ');
+      if (!/\.(txt|md|json)$/i.test(file.name)) throw new Error('Поддерживаются TXT, MD и JSON');
+      const raw = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
+      const parsed = /\.json$/i.test(file.name) ? JSON.parse(raw) : raw;
+      const next = typeof parsed === 'string' ? parsed : parsed?.workingText;
+      if (typeof next !== 'string' || !next.trim() || next.includes('\u0000')) throw new Error('Файл не содержит корректного сценария');
+      if (!window.confirm('Заменить рабочий текст? Слов: ' + extractWordTokens(next).length)) return;
+      setWorkingText(next);
+      setEditorTransferStatus('Сценарий импортирован');
+    } catch (error) {
+      setEditorTransferStatus(error instanceof Error ? error.message : 'Ошибка импорта');
+    }
+  };
+  const exportEditorFile = (format: 'txt' | 'md' | 'json', original = false) => {
+    const value = original ? sourceText : workingText;
+    const payload = format === 'json' ? JSON.stringify({version: 1, workingText: value, words: extractWordTokens(value).length, characters: Array.from(value).length, narrationWpm: editorNarrationWpm, estimatedSeconds: Math.round(extractWordTokens(value).length * 60 / editorNarrationWpm)}, null, 2) : value;
+    const url = URL.createObjectURL(new Blob([payload], {type: format === 'json' ? 'application/json' : 'text/plain;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = sanitizeSlugForFilename(projectName) + (original ? '_source.' : '_script.') + format;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const editorMatchCount = editorFind ? workingText.split(editorFind).length - 1 : 0;
   const findNextEditorMatch = () => {
     const field = editorResultRef.current;
@@ -1677,6 +1703,14 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
                         )}
                         <span>Копировать</span>
                       </button>
+                    </div>
+                    <div role="group" aria-label="Nexus Script import export" className="flex flex-wrap items-center gap-2 rounded-lg border border-indigo-400/20 p-2">
+                      <label className="text-xs text-slate-300">Импорт TXT / MD / JSON
+                        <input aria-label="Import working script" type="file" accept=".txt,.md,.json" className="block max-w-full text-xs" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) void importEditorFile(file); }} />
+                      </label>
+                      {(['txt', 'md', 'json'] as const).map(format => <button key={format} type="button" onClick={() => exportEditorFile(format)} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs">Экспорт {format.toUpperCase()}</button>)}
+                      <button type="button" onClick={() => exportEditorFile('txt', true)} className="min-h-[44px] rounded border border-indigo-400/30 px-3 text-xs">Исходник TXT</button>
+                      <span role="status" className="text-xs text-slate-300">{editorTransferStatus}</span>
                     </div>
                     <div role="group" aria-label="Nexus Script recovery controls" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/20 p-2">
                       <span className="text-xs text-amber-200">{editorHasUncommittedText ? 'Рабочий текст отличается от исходного' : 'Рабочий текст совпадает с исходным'}</span>
