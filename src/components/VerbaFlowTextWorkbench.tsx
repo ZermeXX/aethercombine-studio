@@ -1086,11 +1086,13 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
       </div>
 
       {/* СКВОЗНОЙ ЖИВОЙ ДАШБОРД МЕТРИК (TELEMETRY BAR) — 4 КАРТОЧКИ В РЕАЛЬНОМ ВРЕМЕНИ */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      <div className="space-y-2" role="region" aria-label="Nexus Script analytics">
+      <p className="text-xs text-slate-400">Аналитика сценария · локальные эвристики, не проверка авторства или плагиата. Хронометраж приблизительный.</p>
+      <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-2.5 sm:gap-3.5">
         {/* Карточка 1: Человечность (Анти-ИИ) */}
         <motion.div
           layout
-          className="rounded-xl bg-[#131B2E]/90 border border-white/[0.08] p-4 flex flex-col justify-between gap-2"
+          className="min-w-0 rounded-xl bg-[#131B2E]/90 border border-indigo-400/15 p-3 sm:p-4 flex flex-col justify-between gap-2"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
@@ -1121,7 +1123,7 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
               style={{ width: `${telemetry.humanityScore}%` }}
             />
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono tabular-nums">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 font-mono tabular-nums">
             <span>Burstiness: <AnimatedNumber value={telemetry.burstinessPercent} suffix="%" /></span>
             <span aria-hidden="true">·</span>
             <span className={telemetry.totalClichesCount > 0 ? 'text-rose-300' : 'text-emerald-300'}>
@@ -1133,7 +1135,7 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
         {/* Карточка 2: Без воды (Плотность) */}
         <motion.div
           layout
-          className="rounded-xl bg-[#131B2E]/90 border border-white/[0.08] p-4 flex flex-col justify-between gap-2"
+          className="min-w-0 rounded-xl bg-[#131B2E]/90 border border-indigo-400/15 p-3 sm:p-4 flex flex-col justify-between gap-2"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
@@ -1158,7 +1160,7 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
               style={{ width: `${telemetry.densityPercent}%` }}
             />
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono tabular-nums">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 font-mono tabular-nums">
             <span>Предложений: <AnimatedNumber value={telemetry.sentenceCount} /></span>
             <span aria-hidden="true">·</span>
             <span className={telemetry.totalWaterCount > 0 ? 'text-sky-300' : 'text-emerald-300'}>
@@ -1170,12 +1172,12 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
         {/* Карточка 3: Уникальность */}
         <motion.div
           layout
-          className="rounded-xl bg-[#131B2E]/90 border border-white/[0.08] p-4 flex flex-col justify-between gap-2"
+          className="min-w-0 rounded-xl bg-[#131B2E]/90 border border-indigo-400/15 p-3 sm:p-4 flex flex-col justify-between gap-2"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
               <Gem className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-              Лексическое разнообразие
+              Лексическая новизна
             </span>
             <span
               className={`text-lg font-mono font-extrabold tabular-nums ${
@@ -1195,7 +1197,7 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
               style={{ width: `${telemetry.uniquenessPercent}%` }}
             />
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono tabular-nums">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 font-mono tabular-nums">
             <span>3-граммы: <AnimatedNumber value={100 - telemetry.shingleOverlapPercent} suffix="%" /> нов.</span>
             <span aria-hidden="true">·</span>
             <span>Лексика: <AnimatedNumber value={telemetry.lexicalDiversityPercent} suffix="%" /></span>
@@ -1205,22 +1207,22 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
         {/* Карточка 4: Объём и тайминг диктора (130 сл/мин) */}
         <motion.div
           layout
-          className="rounded-xl bg-[#131B2E]/90 border border-white/[0.08] p-4 flex flex-col justify-between gap-2"
+          className="min-w-0 rounded-xl bg-[#131B2E]/90 border border-indigo-400/15 p-3 sm:p-4 flex flex-col justify-between gap-2"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              ⏱️ Объём и тайминг
+              Объём и тайминг
             </span>
             <span className="text-lg font-mono font-extrabold text-amber-300 tabular-nums">
               <AnimatedDurationText totalSeconds={telemetry.narrationSeconds} />
             </span>
           </div>
-          <div className="flex items-center justify-between text-[11px] text-slate-300 font-mono tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-300 font-mono tabular-nums">
             <span>Слов: <AnimatedNumber value={telemetry.wordCount} /></span>
             <span className="text-slate-400">130 сл/мин (~2.2 сл/с)</span>
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono tabular-nums">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 font-mono tabular-nums">
             <span className={telemetry.remainingDigitsCount > 0 ? 'text-amber-300' : 'text-emerald-300'}>
               Цифр: {telemetry.remainingDigitsCount}
             </span>
@@ -1230,6 +1232,7 @@ export const VerbaFlowTextWorkbench: React.FC<VerbaFlowTextWorkbenchProps> = ({
             <span>Повт.: {telemetry.repeatWordsCount}</span>
           </div>
         </motion.div>
+      </div>
       </div>
 
       {/* ОСНОВНАЯ РАБОЧАЯ СЕТКА: ПЕРЕКЛЮЧАТЕЛЬ 5 ПОДМОДУЛЕЙ СЛЕВА + СЦЕНА МОДУЛЯ СПРАВА */}
