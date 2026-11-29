@@ -1101,7 +1101,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   return (
     <div className="bg-[#111622] border border-slate-800 rounded-2xl p-6 space-y-6">
       {/* ШАПКА ДИКТОРСКОГО ЦЕХА (VOICE STUDIO) + КНОПКА «💾 СОХРАНИТЬ НАСТРОЙКИ» */}
-      <header aria-label="Nexus Voice premium header" className="min-w-0 rounded-2xl border border-indigo-400/25 bg-gradient-to-br from-[#111a30] via-[#0b101c] to-[#111622] p-3 sm:p-5 space-y-4">
+      <header id="nexus-voice-overview" tabIndex={-1} aria-label="Nexus Voice premium header" className="min-w-0 rounded-2xl border border-indigo-400/25 bg-gradient-to-br from-[#111a30] via-[#0b101c] to-[#111622] p-3 sm:p-5 space-y-4">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <div className="shrink-0 rounded-xl border border-indigo-400/30 bg-indigo-500/15 p-2.5">
@@ -1167,8 +1167,20 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
         </div>
       </header>
 
+      <nav aria-label="Nexus Voice navigation" className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2 rounded-xl border border-slate-800 bg-[#0b0f17] p-2">
+        {[
+          ["overview", "Обзор / Overview"],
+          ["accounts", "Аккаунты / Accounts"],
+          ["library", "Дикторы / Voice Library"],
+          ["script", "Сценарий / Script"],
+          ["generation", "Генерация и аудио / Generation & Audio"],
+        ].map(([id, label]) => (
+          <button key={id} type="button" onClick={() => { const target = document.getElementById(`nexus-voice-${id}`); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: "start" }); }} className="min-w-0 break-words rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-left text-xs text-slate-200 hover:border-indigo-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400">{label}</button>
+        ))}
+      </nav>
+
       {/* 1. МУЛЬТИ-АККАУНТ ELEVENLABS (2 API-КЛЮЧА С РАДИОКНОПКАМИ И БАЛАНСОМ СИМВОЛОВ) */}
-      <div className="bg-[#0b0f17] border border-amber-500/30 rounded-2xl p-5 space-y-4">
+      <div id="nexus-voice-accounts" tabIndex={-1} role="region" aria-label="Voice accounts" className="scroll-mt-4 bg-[#0b0f17] border border-amber-500/30 rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <Key className="w-4 h-4 text-amber-400" />
@@ -1302,7 +1314,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
 
       {/* 2. КАСКАДНЫЙ ФИЛЬТР ГОЛОСОВ (ЯЗЫК + ПОЛ) И БЛОК ⭐ ИЗБРАННЫЕ ГОЛОСА */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-[#0b0f17] border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div id="nexus-voice-library" tabIndex={-1} role="region" aria-label="Voice library" className="scroll-mt-4 lg:col-span-2 bg-[#0b0f17] border border-slate-800 rounded-2xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
             <div className="flex items-center gap-2">
               <Volume2 className="w-4 h-4 text-emerald-400" />
@@ -1685,7 +1697,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
         </div>
 
         {/* 3. ПРАВАЯ КОЛОНКА: ДИКТОРСКАЯ ПОДГОТОВКА ТЕКСТА + ГЕНЕРАЦИЯ MASTER_VOICEOVER.MP3 */}
-        <div className="bg-[#0b0f17] border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+        <div id="nexus-voice-script" tabIndex={-1} role="region" aria-label="Voice script" className="scroll-mt-4 bg-[#0b0f17] border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <span className="text-xs font-bold text-amber-400 uppercase flex items-center gap-1.5">
@@ -1713,7 +1725,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
             />
           </div>
 
-          <div className="space-y-2.5 pt-2 border-t border-slate-800">
+          <div id="nexus-voice-generation" tabIndex={-1} role="region" aria-label="Voice generation and audio output" className="scroll-mt-4 space-y-2.5 pt-2 border-t border-slate-800">
             <button
               type="button"
               onClick={handleGenerateMasterVoiceover}
