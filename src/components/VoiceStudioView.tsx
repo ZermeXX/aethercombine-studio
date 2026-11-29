@@ -1,3 +1,5 @@
+import { prepareVoiceScript, splitVoiceScript } from '../lib/voice-segmentation';
+import { generateVoiceSegments, type VoiceSegmentAudio } from '../lib/voice-sequential';
 import { migrateVoiceCredentials, readVoiceCredential, writeVoiceCredential } from '../utils/credentialSafety';
 /**
  * @license
@@ -605,6 +607,9 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const [demoDuration, setDemoDuration] = useState(0);
   const [demoName, setDemoName] = useState('');
   const [isGeneratingMaster, setIsGeneratingMaster] = useState<boolean>(false);
+  const generationLock = useRef(false);
+  const segmentRun = useRef<{text:string; key:string; slot:number; voice:string; audio:VoiceSegmentAudio[]} | null>(null);
+  const [segmentProgress, setSegmentProgress] = useState({done:0,total:0});
   const [generatedAudioUrl, setGeneratedAudioUrl] = useState<string>('');
   const [generatedDurationSec, setGeneratedDurationSec] = useState<number>(0);
 
@@ -942,7 +947,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const visibleUniversal = visibleCatalog ? renderedUniversalVoices.filter(matchesVoiceSearch) : [];
   const visibleCount = new Set([...visiblePrimary, ...visibleUniversal].map(v => v.id)).size;
   const controlVoice = allSelectableVoices.find(v => v.id === selectedVoiceId && v.provider === provider);
-  const controlText = scriptText.trim().replace(/\[[^\]]*\]/g, ' ... ').trim();
+  const controlText = prepareVoiceScript(scriptText);
+  const plannedSegments = useMemo(() => splitVoiceScript(controlText), [controlText]);
+  const activeBalance = [subInfo1, subInfo2, subInfo3, subInfo4][activeKeySlot - 1];
+  const remainingCredits = activeBalance && !activeBalance.loading && !activeBalance.error ? Math.max(0, activeBalance.character_limit - activeBalance.character_count) : null;
   const controlChecks = [
     { label: 'Режим генерации / Generation mode', ok: !isolatedEditing && provider === 'elevenlabs' },
     { label: 'API-ключ указан / Key entered', ok: Boolean(activeElevenLabsKey) },
@@ -1081,19 +1089,30 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       return;
     }
 
+    if (generationLock.current) return;
+    generationLock.current = true;
     setIsGeneratingMaster(true);
     try {
       if (provider !== 'elevenlabs') throw new Error('Edge TTS: реальный движок генерации пока не подключён.');
       if (!activeElevenLabsKey) throw new Error('Укажите API-ключ ElevenLabs.');
       if (!catalogVerified || !elevenLabsVoices.some(v => v.id === selectedVoiceId && matchesStrictVoice(v, selectedLanguage, genderFilter))) throw new Error('Загрузите каталог активного аккаунта и выберите доступный голос.');
       if (!allSelectableVoices.some(v => v.id === selectedVoiceId && v.provider === provider)) throw new Error('Выберите доступный голос.');
-      const cleanForTts = cleanScript.replace(/\[[^\]]*\]/g, ' ... ').trim();
+      const cleanForTts = prepareVoiceScript(cleanScript);
       if (!cleanForTts || !/[\p{L}\p{N}]/u.test(cleanForTts)) throw new Error('Нет текста для озвучки.');
-      if (cleanForTts.length > 4000) throw new Error('Сценарий превышает 4000 символов. Сегментация пока не подключена; текст не обрезан.');
+      const plan = splitVoiceScript(cleanForTts);
+      // Until the final audio assembler is connected, do not spend credits on a multi-part run.
+      if (plan.length > 1) throw new Error('План сегментов готов. Объединение аудио ещё не подключено; кредиты не списаны.');
+      const previous = segmentRun.current;
+      const same = previous && previous.text === cleanForTts && previous.key === activeElevenLabsKey && previous.slot === activeKeySlot && previous.voice === selectedVoiceId;
+      const run = same ? previous : {text:cleanForTts,key:activeElevenLabsKey,slot:activeKeySlot,voice:selectedVoiceId,audio:[]};
+      const estimatedRemaining = plan.slice(run.audio.length).reduce((n,s) => n + s.length, 0);
+      if (remainingCredits !== null && estimatedRemaining > remainingCredits) throw new Error('Недостаточно кредитов по последнему известному балансу.');
+      segmentRun.current = run;
+      const segments = await generateVoiceSegments(cleanForTts, async (segment) => {
       const res = await fetch(
         `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(selectedVoiceId)}`,
         { method: 'POST', headers: { 'xi-api-key': activeElevenLabsKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-          body: JSON.stringify({ text: cleanForTts, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.55, similarity_boost: 0.78 } }) }
+          body: JSON.stringify({ text: segment, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.55, similarity_boost: 0.78 } }) }
       );
       if (!res.ok) throw new Error(`ElevenLabs HTTP ${res.status}`);
       const blob = await res.blob();
@@ -1105,6 +1124,9 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       try { duration = (await context.decodeAudioData(await blob.arrayBuffer())).duration; }
       finally { await context.close(); }
       if (!Number.isFinite(duration) || duration <= 0) throw new Error('Некорректная длительность аудио.');
+      return {blob, duration};
+      }, run.audio, (done,total) => setSegmentProgress({done,total}));
+      const {blob,duration} = segments[0];
       const file = new File([blob], 'master_voiceover.mp3', { type: 'audio/mpeg' });
       const url = URL.createObjectURL(blob);
       if (generatedAudioUrl) URL.revokeObjectURL(generatedAudioUrl);
@@ -1116,6 +1138,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       const msg = err instanceof Error ? err.message : String(err);
       onNotify(`Ошибка генерации озвучки: ${msg}`, 'error');
     } finally {
+      generationLock.current = false;
       setIsGeneratingMaster(false);
     }
   };
@@ -1956,6 +1979,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           </div>
 
           <div id="nexus-voice-generation" tabIndex={-1} role="region" aria-label="Voice generation and audio output" className="scroll-mt-4 space-y-2.5 pt-2 border-t border-slate-800">
+            <div role="group" aria-label="Long script generation plan" className="rounded-xl border border-slate-700 p-3 text-xs text-slate-300 space-y-1">
+              <p>Сегментов: {plannedSegments.length} · Оценка кредитов: {controlText.length}</p>
+              <p>Последний известный остаток: {remainingCredits === null ? 'Не проверен' : remainingCredits.toLocaleString()}</p>
+              <p>Оценка при 1 кредите за символ; фактическая стоимость зависит от тарифа.</p>
+              {segmentProgress.total > 0 && <progress aria-label="Voice segment progress" className="w-full" max={segmentProgress.total} value={segmentProgress.done}/>}
+              {plannedSegments.length > 1 && <p>Многосегментная генерация ожидает подключения сборки аудио.</p>}
+            </div>
             <button
               type="button"
               onClick={handleGenerateMasterVoiceover}
