@@ -41,6 +41,7 @@ export interface StudioVoiceItem {
   provider: VoiceProvider;
   language: Exclude<VoiceLanguage, 'all'> | 'unknown';
   lang?: string;
+  verifiedLanguages?: Array<Exclude<VoiceLanguage, 'all'>>;
   gender: 'male' | 'female' | 'universal';
   description: string;
   previewUrl?: string;
@@ -105,7 +106,7 @@ function classifyVoiceLanguage(labels: Record<string, string>): StudioVoiceItem[
 }
 
 function matchesStrictVoice(v: StudioVoiceItem, lang: VoiceLanguage, gender: VoiceGenderFilter) {
-  return (lang === 'all' || v.language === lang) && (gender === 'all' || v.gender === gender);
+  return (lang === 'all' || v.language === lang || v.verifiedLanguages?.includes(lang)) && (gender === 'all' || v.gender === gender);
 }
 
 // Жестко зашитая структура пресетов Edge TTS по ключам "язык_пол"
@@ -849,6 +850,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           labels?: Record<string, string>;
           preview_url?: string;
           category?: string;
+          verified_languages?: unknown;
         }>;
       };
 
@@ -863,13 +865,22 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
             genderLabel === 'female' ? 'female' : genderLabel === 'male' ? 'male' : 'universal';
 
           const lang = classifyVoiceLanguage(labelsObj);
+          const verifiedLanguages = Array.isArray(v.verified_languages) ? Array.from(new Set(v.verified_languages.flatMap((entry: unknown) => {
+            if (!entry || typeof entry !== 'object') return [];
+            const item = entry as Record<string, unknown>;
+            const language = typeof item.language === 'string' ? item.language : '';
+            const accent = typeof item.accent === 'string' ? item.accent : '';
+            const classified = classifyVoiceLanguage({language, accent});
+            return classified === 'unknown' ? [] : [classified];
+          }))) : [];
 
           return {
             id: v.voice_id,
             name: `${v.name} (ElevenLabs)`,
             provider: 'elevenlabs',
             language: lang,
-            lang: lang === 'unknown' ? 'Не подтверждён' : lang,
+            verifiedLanguages,
+            lang: Array.from(new Set([...(lang === 'unknown' ? [] : [lang]), ...verifiedLanguages])).join(' · ') || 'Не подтверждён',
             gender,
             description: `${v.category || 'Premade'} • ${labelsObj.description || labelsObj.use_case || 'Multilingual v2'}`,
             previewUrl: v.preview_url,
@@ -922,6 +933,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     [renderedPrimaryVoices, renderedUniversalVoices]
   );
 
+  const visibleCatalog = provider === 'edgetts' || isolatedEditing || catalogVerified;
+  const visiblePrimary = visibleCatalog ? renderedPrimaryVoices.filter(matchesVoiceSearch) : [];
+  const visibleUniversal = visibleCatalog ? renderedUniversalVoices.filter(matchesVoiceSearch) : [];
+  const visibleCount = new Set([...visiblePrimary, ...visibleUniversal].map(v => v.id)).size;
   const controlVoice = allSelectableVoices.find(v => v.id === selectedVoiceId && v.provider === provider);
   const controlText = scriptText.trim().replace(/\[[^\]]*\]/g, ' ... ').trim();
   const controlChecks = [
@@ -1712,11 +1727,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
             </div>
           )}
 
+          <div role="status" aria-label="Matching voice count" className="text-xs text-slate-300">Подходящих голосов: {visibleCount}</div>
+          {!loadingVoices && visibleCount === 0 && <div className="rounded-xl border border-slate-700 p-4 text-sm text-slate-400" role="status">{visibleCatalog ? 'Подходящих голосов нет. Измените фильтры или поисковый запрос.' : 'Каталог активного аккаунта не подтверждён. Подключите аккаунт или обновите каталог.'}</div>}
           {/* Основной список отфильтрованных голосов по языку и полу */}
           <div className="space-y-3 max-h-80 overflow-y-auto custom-scroll pr-1">
-            {renderedPrimaryVoices.length > 0 && (
+            {visiblePrimary.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {renderedPrimaryVoices.filter(matchesVoiceSearch).map(voice => {
+                {visiblePrimary.map(voice => {
                   const isFav = favoriteVoiceIds.includes(voice.id);
                   const isSelected = selectedVoiceId === voice.id;
                   const isPlaying = playingDemoId === voice.id;
@@ -1787,14 +1804,14 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
             )}
 
             {/* Категория «Другие / Универсальные» */}
-            {renderedUniversalVoices.length > 0 && (
+            {visibleUniversal.length > 0 && (
               <div className="pt-2 space-y-2">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-indigo-300">
                   <Globe className="w-3.5 h-3.5 text-indigo-400" />
                   <span>Голоса с неподтверждёнными метаданными</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {renderedUniversalVoices.filter(matchesVoiceSearch).map(voice => {
+                  {visibleUniversal.map(voice => {
                     const isFav = favoriteVoiceIds.includes(voice.id);
                     const isSelected = selectedVoiceId === voice.id;
                     const isPlaying = playingDemoId === voice.id;
