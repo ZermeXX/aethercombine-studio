@@ -983,7 +983,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   useEffect(() => {
     stopVoiceDemo();
     return stopVoiceDemo;
-  }, [activeKeySlot, activeElevenLabsKey, provider, isolatedEditing, stopVoiceDemo]);
+  }, [activeKeySlot, activeElevenLabsKey, provider, isolatedEditing, catalogVerified, stopVoiceDemo]);
 
   const toggleDemoPause = () => {
     const audio = audioPlayerRef.current;
@@ -1896,6 +1896,8 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                               e.stopPropagation();
                               handlePlayVoiceDemo(voice);
                             }}
+                            disabled={isolatedEditing || !catalogVerified || !voice.previewUrl}
+                            title={!voice.previewUrl ? 'Оригинальное демо отсутствует' : 'Оригинальное демо ElevenLabs'}
                             className="bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition"
                           >
                             {isPlaying ? (
