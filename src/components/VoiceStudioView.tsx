@@ -816,7 +816,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       const cleanKey = keyValue.trim();
       const setTarget = [setSubInfo1, setSubInfo2, setSubInfo3, setSubInfo4][slot - 1];
       if (!cleanKey) { setTarget(null); return; }
-      setTarget({ character_count: 0, character_limit: 10000, loading: true });
+      setTarget({ character_count: 0, character_limit: 0, loading: true });
 
       try {
         const res = await fetch('https://api.elevenlabs.io/v1/user/subscription', {
@@ -832,10 +832,11 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           character_limit?: number;
           tier?: string;
         };
+        if (typeof data.character_count !== 'number' || !Number.isFinite(data.character_count) || data.character_count < 0 || typeof data.character_limit !== 'number' || !Number.isFinite(data.character_limit) || data.character_limit < 0) throw new Error('Invalid subscription response');
         setTarget({
-          character_count: Number(data.character_count ?? 0),
-          character_limit: Number(data.character_limit ?? 10000),
-          tier: data.tier || 'starter',
+          character_count: data.character_count,
+          character_limit: data.character_limit,
+          tier: typeof data.tier === 'string' ? data.tier : undefined,
           loading: false
         });
         onNotify(`Баланс ElevenLabs Key #${slot} успешно обновлен!`, 'success');
@@ -1290,10 +1291,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
 
             <div className="flex items-center justify-between text-[11px] font-mono">
               {subInfo1 ? (
-                subInfo1.error ? (
+                subInfo1.loading ? (
+                  <span className="text-slate-400">Загрузка баланса…</span>
+                ) : subInfo1.error ? (
                   <span className="text-rose-400">{subInfo1.error}</span>
                 ) : (
                   <span className="text-emerald-300">
+                    {subInfo1.tier && <span>Тариф: {subInfo1.tier} · </span>}
                     Использовано: <strong>{subInfo1.character_count.toLocaleString()}</strong> /{' '}
                     <strong>{subInfo1.character_limit.toLocaleString()}</strong> симв. (Остаток:{' '}
                     {Math.max(0, subInfo1.character_limit - subInfo1.character_count).toLocaleString()})
@@ -1348,10 +1352,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
 
             <div className="flex items-center justify-between text-[11px] font-mono">
               {subInfo2 ? (
-                subInfo2.error ? (
+                subInfo2.loading ? (
+                  <span className="text-slate-400">Загрузка баланса…</span>
+                ) : subInfo2.error ? (
                   <span className="text-rose-400">{subInfo2.error}</span>
                 ) : (
                   <span className="text-emerald-300">
+                    {subInfo2.tier && <span>Тариф: {subInfo2.tier} · </span>}
                     Использовано: <strong>{subInfo2.character_count.toLocaleString()}</strong> /{' '}
                     <strong>{subInfo2.character_limit.toLocaleString()}</strong> симв. (Остаток:{' '}
                     {Math.max(0, subInfo2.character_limit - subInfo2.character_count).toLocaleString()})
@@ -1405,10 +1412,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
 
             <div className="flex items-center justify-between text-[11px] font-mono">
               {subInfo3 ? (
-                subInfo3.error ? (
+                subInfo3.loading ? (
+                  <span className="text-slate-400">Загрузка баланса…</span>
+                ) : subInfo3.error ? (
                   <span className="text-rose-400">{subInfo3.error}</span>
                 ) : (
                   <span className="text-emerald-300">
+                    {subInfo3.tier && <span>Тариф: {subInfo3.tier} · </span>}
                     Использовано: <strong>{subInfo3.character_count.toLocaleString()}</strong> /{' '}
                     <strong>{subInfo3.character_limit.toLocaleString()}</strong> симв. (Остаток:{' '}
                     {Math.max(0, subInfo3.character_limit - subInfo3.character_count).toLocaleString()})
@@ -1462,10 +1472,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
 
             <div className="flex items-center justify-between text-[11px] font-mono">
               {subInfo4 ? (
-                subInfo4.error ? (
+                subInfo4.loading ? (
+                  <span className="text-slate-400">Загрузка баланса…</span>
+                ) : subInfo4.error ? (
                   <span className="text-rose-400">{subInfo4.error}</span>
                 ) : (
                   <span className="text-emerald-300">
+                    {subInfo4.tier && <span>Тариф: {subInfo4.tier} · </span>}
                     Использовано: <strong>{subInfo4.character_count.toLocaleString()}</strong> /{' '}
                     <strong>{subInfo4.character_limit.toLocaleString()}</strong> симв. (Остаток:{' '}
                     {Math.max(0, subInfo4.character_limit - subInfo4.character_count).toLocaleString()})
