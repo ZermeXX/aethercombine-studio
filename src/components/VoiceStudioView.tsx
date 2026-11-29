@@ -810,9 +810,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   };
 
   // Проверка баланса символов через GET https://api.elevenlabs.io/v1/user/subscription
+  const balanceRequestVersion = useRef([0, 0, 0, 0]);
+  useEffect(() => () => { balanceRequestVersion.current = balanceRequestVersion.current.map(v => v + 1); }, []);
   const fetchSubscriptionBalance = useCallback(
     async (slot: 1 | 2 | 3 | 4, keyValue: string) => {
       if (isolatedEditing) return;
+      const version = ++balanceRequestVersion.current[slot - 1];
+      const isCurrent = () => balanceRequestVersion.current[slot - 1] === version;
       const cleanKey = keyValue.trim();
       const setTarget = [setSubInfo1, setSubInfo2, setSubInfo3, setSubInfo4][slot - 1];
       if (!cleanKey) { setTarget(null); return; }
@@ -825,7 +829,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           }
         });
         if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
+          throw new Error(res.status === 401 || res.status === 403 ? 'Ключ недействителен или нет доступа' : res.status === 429 ? 'Слишком много запросов' : `HTTP ${res.status}`);
         }
         const data = (await res.json()) as {
           character_count?: number;
@@ -833,6 +837,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           tier?: string;
         };
         if (typeof data.character_count !== 'number' || !Number.isFinite(data.character_count) || data.character_count < 0 || typeof data.character_limit !== 'number' || !Number.isFinite(data.character_limit) || data.character_limit < 0) throw new Error('Invalid subscription response');
+        if (!isCurrent()) return;
         setTarget({
           character_count: data.character_count,
           character_limit: data.character_limit,
@@ -841,12 +846,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
         });
         onNotify(`Баланс ElevenLabs Key #${slot} успешно обновлен!`, 'success');
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        if (!isCurrent()) return;
+        const msg = err instanceof Error ? err.message : 'Ошибка сети';
         setTarget({
           character_count: 0,
           character_limit: 0,
           loading: false,
-          error: `Ошибка ключа (${msg})`
+          error: `Баланс недоступен (${msg})`
         });
       }
     },
@@ -1272,6 +1278,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               </label>
               <button
                 type="button"
+                disabled={isolatedEditing || !apiKey1.trim() || !!subInfo1?.loading}
                 onClick={() => fetchSubscriptionBalance(1, apiKey1)}
                 className="text-[11px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
               >
@@ -1284,7 +1291,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               id="eleven_key_1"
               type="password"
               value={apiKey1}
-              disabled={isolatedEditing} onChange={e => setApiKey1(e.target.value)}
+              disabled={isolatedEditing} onChange={e => { ++balanceRequestVersion.current[0]; setSubInfo1(null); setApiKey1(e.target.value); }}
               placeholder="sk_... (введите ElevenLabs API Key #1)"
               className="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none"
             />
@@ -1301,6 +1308,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                     Использовано: <strong>{subInfo1.character_count.toLocaleString()}</strong> /{' '}
                     <strong>{subInfo1.character_limit.toLocaleString()}</strong> симв. (Остаток:{' '}
                     {Math.max(0, subInfo1.character_limit - subInfo1.character_count).toLocaleString()})
+                    {subInfo1.character_limit > 0 && <span className="block mt-2">
+                      Осталось {Math.max(0, 100 * (1 - subInfo1.character_count / subInfo1.character_limit)).toFixed(1)}%
+                      <progress className="block w-full mt-1" aria-label="Остаток кредитов аккаунта 1" max={100} value={Math.max(0, 100 * (1 - subInfo1.character_count / subInfo1.character_limit))} />
+                    </span>}
                   </span>
                 )
               ) : (
@@ -1333,6 +1344,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               </label>
               <button
                 type="button"
+                disabled={isolatedEditing || !apiKey2.trim() || !!subInfo2?.loading}
                 onClick={() => fetchSubscriptionBalance(2, apiKey2)}
                 className="text-[11px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
               >
@@ -1345,7 +1357,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               id="eleven_key_2"
               type="password"
               value={apiKey2}
-              disabled={isolatedEditing} onChange={e => setApiKey2(e.target.value)}
+              disabled={isolatedEditing} onChange={e => { ++balanceRequestVersion.current[1]; setSubInfo2(null); setApiKey2(e.target.value); }}
               placeholder="sk_... (введите ElevenLabs API Key #2)"
               className="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none"
             />
@@ -1362,6 +1374,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                     Использовано: <strong>{subInfo2.character_count.toLocaleString()}</strong> /{' '}
                     <strong>{subInfo2.character_limit.toLocaleString()}</strong> симв. (Остаток:{' '}
                     {Math.max(0, subInfo2.character_limit - subInfo2.character_count).toLocaleString()})
+                    {subInfo2.character_limit > 0 && <span className="block mt-2">
+                      Осталось {Math.max(0, 100 * (1 - subInfo2.character_count / subInfo2.character_limit)).toFixed(1)}%
+                      <progress className="block w-full mt-1" aria-label="Остаток кредитов аккаунта 2" max={100} value={Math.max(0, 100 * (1 - subInfo2.character_count / subInfo2.character_limit))} />
+                    </span>}
                   </span>
                 )
               ) : (
@@ -1393,6 +1409,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               </label>
               <button
                 type="button"
+                disabled={isolatedEditing || !apiKey3.trim() || !!subInfo3?.loading}
                 onClick={() => fetchSubscriptionBalance(3, apiKey3)}
                 className="text-[11px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
               >
@@ -1405,7 +1422,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               id="eleven_key_3"
               type="password"
               value={apiKey3}
-              disabled={isolatedEditing} onChange={e => setApiKey3(e.target.value)}
+              disabled={isolatedEditing} onChange={e => { ++balanceRequestVersion.current[2]; setSubInfo3(null); setApiKey3(e.target.value); }}
               placeholder="sk_... (введите ElevenLabs API Key #3)"
               className="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none"
             />
@@ -1422,6 +1439,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                     Использовано: <strong>{subInfo3.character_count.toLocaleString()}</strong> /{' '}
                     <strong>{subInfo3.character_limit.toLocaleString()}</strong> симв. (Остаток:{' '}
                     {Math.max(0, subInfo3.character_limit - subInfo3.character_count).toLocaleString()})
+                    {subInfo3.character_limit > 0 && <span className="block mt-2">
+                      Осталось {Math.max(0, 100 * (1 - subInfo3.character_count / subInfo3.character_limit)).toFixed(1)}%
+                      <progress className="block w-full mt-1" aria-label="Остаток кредитов аккаунта 3" max={100} value={Math.max(0, 100 * (1 - subInfo3.character_count / subInfo3.character_limit))} />
+                    </span>}
                   </span>
                 )
               ) : (
@@ -1453,6 +1474,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               </label>
               <button
                 type="button"
+                disabled={isolatedEditing || !apiKey4.trim() || !!subInfo4?.loading}
                 onClick={() => fetchSubscriptionBalance(4, apiKey4)}
                 className="text-[11px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
               >
@@ -1465,7 +1487,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               id="eleven_key_4"
               type="password"
               value={apiKey4}
-              disabled={isolatedEditing} onChange={e => setApiKey4(e.target.value)}
+              disabled={isolatedEditing} onChange={e => { ++balanceRequestVersion.current[3]; setSubInfo4(null); setApiKey4(e.target.value); }}
               placeholder="sk_... (введите ElevenLabs API Key #4)"
               className="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none"
             />
@@ -1482,6 +1504,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                     Использовано: <strong>{subInfo4.character_count.toLocaleString()}</strong> /{' '}
                     <strong>{subInfo4.character_limit.toLocaleString()}</strong> симв. (Остаток:{' '}
                     {Math.max(0, subInfo4.character_limit - subInfo4.character_count).toLocaleString()})
+                    {subInfo4.character_limit > 0 && <span className="block mt-2">
+                      Осталось {Math.max(0, 100 * (1 - subInfo4.character_count / subInfo4.character_limit)).toFixed(1)}%
+                      <progress className="block w-full mt-1" aria-label="Остаток кредитов аккаунта 4" max={100} value={Math.max(0, 100 * (1 - subInfo4.character_count / subInfo4.character_limit))} />
+                    </span>}
                   </span>
                 )
               ) : (
