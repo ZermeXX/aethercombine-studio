@@ -969,7 +969,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   ];
 
   // Прослушивание демо-фразы голоса («▶ Прослушать демо»)
+  const demoRequest = useRef<AbortController | null>(null);
+  const demoObjectUrl = useRef<string | null>(null);
   const stopVoiceDemo = useCallback(() => {
+    demoRequest.current?.abort();
+    demoRequest.current = null;
+    if (demoObjectUrl.current) URL.revokeObjectURL(demoObjectUrl.current);
+    demoObjectUrl.current = null;
     const audio = audioPlayerRef.current;
     audioPlayerRef.current = null;
     if (audio) {
@@ -993,7 +999,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   useEffect(() => {
     stopVoiceDemo();
     return stopVoiceDemo;
-  }, [activeKeySlot, activeElevenLabsKey, provider, isolatedEditing, catalogVerified, stopVoiceDemo]);
+  }, [activeKeySlot, activeElevenLabsKey, provider, isolatedEditing, catalogVerified, edgeVoices, stopVoiceDemo]);
 
   const toggleDemoPause = () => {
     const audio = audioPlayerRef.current;
@@ -1007,10 +1013,25 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   };
   const formatDemoTime = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
 
-  const handlePlayVoiceDemo = (voice: StudioVoiceItem) => {
+  const handlePlayVoiceDemo = async (voice: StudioVoiceItem) => {
     if (isolatedEditing) return;
     if (playingDemoId === voice.id && audioPlayerRef.current) { toggleDemoPause(); return; }
     stopVoiceDemo();
+    if (provider === 'edgetts') {
+      if (!edgeVoices.some(v => v.id === voice.id) || voice.provider !== provider) return;
+      const controller = new AbortController();
+      demoRequest.current = controller;
+      try {
+        const samples: Record<string,string> = {'Русский':'История хранит множество удивительных открытий.','Українська':'Історія зберігає багато дивовижних відкриттів.','Deutsch':'Die Geschichte birgt viele erstaunliche Entdeckungen.','Español':'La historia guarda muchos descubrimientos sorprendentes.','Français':'L’histoire recèle de nombreuses découvertes étonnantes.','English US':'History holds many remarkable discoveries.','English UK':'History holds many remarkable discoveries.'};
+        const sample = samples[voice.language];
+        if (!sample) throw new Error('Preview language unsupported');
+        const result = await generateEdgeAudio(sample, voice.id, controller.signal);
+        if (controller.signal.aborted || demoRequest.current !== controller) return;
+        demoObjectUrl.current = URL.createObjectURL(result.blob);
+        startDemoAudio(voice, demoObjectUrl.current);
+      } catch { if (!controller.signal.aborted) onNotify('Edge TTS: демо недоступно', 'error'); }
+      return;
+    }
     if (provider !== 'elevenlabs' || !catalogVerified || !elevenLabsVoices.some(v => v.id === voice.id && v.previewUrl === voice.previewUrl)) {
       onNotify('Оригинальное демо недоступно для этого голоса', 'info');
       return;
@@ -1023,7 +1044,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       onNotify('Оригинальное демо отсутствует или недоступно', 'info');
       return;
     }
-    const audio = new Audio(url.href);
+    startDemoAudio(voice, url.href);
+  };
+  const startDemoAudio = (voice: StudioVoiceItem, source: string) => {
+    const audio = new Audio(source);
     audioPlayerRef.current = audio;
     setPlayingDemoId(voice.id);
     setDemoName(voice.name);
@@ -1750,7 +1774,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                             e.stopPropagation();
                             handlePlayVoiceDemo(v);
                           }}
-                          disabled={isolatedEditing || !catalogVerified || !v.previewUrl}
+                          disabled={isolatedEditing || (provider === 'edgetts' ? !edgeVoices.some(x => x.id === v.id) : !catalogVerified || !v.previewUrl)}
                           title={!v.previewUrl ? 'Оригинальное демо отсутствует' : 'Оригинальное демо ElevenLabs'}
                           className="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                         >
@@ -1776,9 +1800,9 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
             </div>
           )}
 
-          {playingDemoId && catalogVerified && (
+          {playingDemoId && (provider === 'edgetts' ? edgeVoices.length > 0 : catalogVerified) && (
             <section aria-label="Original voice preview player" className="rounded-xl border border-indigo-500/30 bg-slate-900 p-3 space-y-2">
-              <div className="text-xs text-indigo-300">Original ElevenLabs Preview</div>
+              <div className="text-xs text-indigo-300">{provider === 'edgetts' ? 'Edge Neural Preview' : 'Original ElevenLabs Preview'}</div>
               <div className="text-sm font-bold text-slate-100">{demoName}</div>
               <progress aria-label="Preview progress" className="w-full accent-indigo-500" max={demoDuration || 1} value={Math.min(demoTime, demoDuration || 1)} />
               <div className="flex justify-between text-xs text-slate-400"><span>{formatDemoTime(demoTime)}</span><span>{demoDuration ? formatDemoTime(demoDuration) : '--:--'}</span></div>
@@ -1845,7 +1869,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                             e.stopPropagation();
                             handlePlayVoiceDemo(voice);
                           }}
-                          disabled={isolatedEditing || !catalogVerified || !voice.previewUrl}
+                          disabled={isolatedEditing || (provider === 'edgetts' ? !edgeVoices.some(x => x.id === voice.id) : !catalogVerified || !voice.previewUrl)}
                           title={!voice.previewUrl ? 'Оригинальное демо отсутствует' : 'Оригинальное демо ElevenLabs'}
                           className="bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition"
                         >
@@ -1930,7 +1954,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                               e.stopPropagation();
                               handlePlayVoiceDemo(voice);
                             }}
-                            disabled={isolatedEditing || !catalogVerified || !voice.previewUrl}
+                            disabled={isolatedEditing || (provider === 'edgetts' ? !edgeVoices.some(x => x.id === voice.id) : !catalogVerified || !voice.previewUrl)}
                             title={!voice.previewUrl ? 'Оригинальное демо отсутствует' : 'Оригинальное демо ElevenLabs'}
                             className="bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition"
                           >
