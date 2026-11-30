@@ -1,3 +1,4 @@
+import {ConnectionHubPanel} from './ConnectionHubPanel';
 import {NexusToast,type NexusToastKind} from './NexusToast';
 import {NexusConfirmDialog} from './NexusConfirmDialog';
 import {readUiLanguage,saveUiLanguage,uiText} from './uiLanguage';
@@ -40,6 +41,7 @@ export function IsolatedProjectEditor({onExit}:{onExit:()=>void}){
  const [language,setLanguage]=useState<HelpLanguage>(readUiLanguage);
  useEffect(()=>{saveUiLanguage(language);},[language]);
  const t=(en:string,ru:string)=>uiText(language,en,ru);
+ const [hubOpen,setHubOpen]=useState(false);
  const [ready,setReady]=useState(false);
  const [workspace,setWorkspace]=useState<WorkspaceId>('histoviva');
  const [projects,setProjects]=useState<ProjectRecord[]>([]);
@@ -294,6 +296,8 @@ export function IsolatedProjectEditor({onExit}:{onExit:()=>void}){
  const nativeDraft=(()=>{if(nativeTab==='none'||!active?.payload||!allowsProjectModule(active.project,nativeTab))return null;try{return currentDraft();}catch{return null;}})();
  const field=(label:string,value:string,set:(v:string)=>void)=><label className="grid gap-1">{label}<textarea aria-label={label} value={value} disabled={assetBusy||busy||!active?.payload||nativeTab!=='none'} onChange={e=>{set(e.currentTarget.value);setDirty(true);}} className="min-h-20 rounded border border-studio-border bg-studio-bg p-2"/></label>;
  return <main className="nexus-preview mx-auto space-y-4 p-4 text-studio-text">
+ <button type="button" aria-expanded={hubOpen} onClick={()=>setHubOpen(v=>!v)}>{t("Connection Hub","Центр подключений")}</button>
+ {hubOpen&&<ConnectionHubPanel language={language}/> }
  {deleteDialog&&<NexusConfirmDialog key={'delete-'+deleteDialog.step} danger title={deleteDialog.step===1?t("Delete archived project?","Удалить архивный проект?"):t("Confirm project name","Подтвердите название проекта")} message={deleteDialog.step===1?deleteDialog.project.name+" — "+t("Permanently delete local project data? Export a backup first. Cloud files will not be deleted.","Безвозвратно удалить локальные данные? Сначала экспортируйте копию. Облачные файлы не удаляются."):t("Enter the exact project name to confirm deletion","Введите точное название проекта для подтверждения удаления")+": "+deleteDialog.project.name} input={deleteDialog.step===2?{label:t("Exact project name","Точное название проекта"),value:deleteDialog.value,onChange:value=>setDeleteDialog(current=>current?{...current,value}:null)}:undefined} cancelLabel={t("Cancel","Отмена")} confirmLabel={deleteDialog.step===1?t("Continue","Продолжить"):t("Delete permanently","Удалить навсегда")} confirmDisabled={deleteDialog.step===2&&deleteDialog.value!==deleteDialog.project.name} onCancel={()=>setDeleteDialog(null)} onConfirm={()=>{if(deleteDialog.step===1){setDeleteDialog({...deleteDialog,step:2});return;}const target=deleteDialog;setDeleteDialog(null);void confirmDelete(target.project,target.value);}}/>}
  {nameDialog&&<NexusConfirmDialog title={nameDialog.mode==='rename'?t("Rename project","Переименовать проект"):t("Duplicate project","Дублировать проект")} message={nameDialog.project.name} input={{label:t("Project name","Название проекта"),value:nameDialog.value,onChange:value=>setNameDialog(current=>current?{...current,value}:null)}} cancelLabel={t("Cancel","Отмена")} confirmLabel={nameDialog.mode==='rename'?t("Rename","Переименовать"):t("Duplicate","Дублировать")} confirmDisabled={!nameDialog.value.trim()||(nameDialog.mode==='rename'&&nameDialog.value.trim()===nameDialog.project.name)} onCancel={()=>setNameDialog(null)} onConfirm={()=>{const target=nameDialog;setNameDialog(null);void (target.mode==='rename'?renameProjectConfirmed(target.project,target.value):duplicateProjectConfirmed(target.project,target.value));}}/>}
  {archiveTarget&&<NexusConfirmDialog title={t("Archive project?","Архивировать проект?")} message={archiveTarget.name+" — "+t("Data will be retained.","Данные будут сохранены.")} cancelLabel={t("Cancel","Отмена")} confirmLabel={t("Archive","Архивировать")} onCancel={()=>setArchiveTarget(null)} onConfirm={()=>{const target=archiveTarget;setArchiveTarget(null);void confirmArchive(target);}}/>}
