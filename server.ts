@@ -4,6 +4,7 @@
  */
 
 import express from 'express';
+import { registerEdgeTtsApi } from './src/lib/edge-tts-api.server';
 import http from 'http';
 import { createServer as createViteServer } from 'vite';
 import path from 'path';
@@ -30,6 +31,7 @@ async function startServer() {
   const PORT = 3000;
 
   app.use(express.json({ limit: '15mb' }));
+  registerEdgeTtsApi(app);
 
   // ==========================================================================
   // 1. POST /api/gemini/seo — Генерация YouTube SEO упаковки (строго US English)
