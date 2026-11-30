@@ -11,6 +11,8 @@ jobs:
     if: github.ref == 'refs/heads/feature/v9-workspace-isolation'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -47,6 +49,15 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun run build
+      - name: Publish verified dependency snapshot
+        run: |
+          sha256sum -c /tmp/ci285-checksums
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- package.json bun.lock
+          git diff --cached --quiet && exit 1
+          git commit -m "ci: verified Edge TTS dependencies from ${GITHUB_SHA} run ${GITHUB_RUN_ID}"
+          git push origin HEAD:refs/heads/automation/ci285-edge-verified-deps
       - uses: actions/upload-artifact@v4
         with:
           name: ci285-edge-verified-lockfile
