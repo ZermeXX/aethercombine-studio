@@ -39,11 +39,18 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Остановить генерацию").click()
     expect(generate).to_be_enabled(timeout=15000)
     expect(page.get_by_label("Test publications")).to_have_text("A:master_voiceover.mp3")
+    for route in pending:
+        route.abort()
+    pending.clear()
     generate.click()
     page.wait_for_timeout(500)
+    assert pending, "No active request before project switch"
     page.get_by_role("button",name="Switch test project").click()
     expect(page.get_by_label("Nexus Voice narration script")).to_have_value("")
     expect(page.get_by_label("Test publications")).to_have_text("A:master_voiceover.mp3")
     expect(page.get_by_label("Nexus Voice generated audio")).to_have_count(0)
+    for route in pending:
+        route.abort()
+    page.unroute_all(behavior="wait")
     print("CI289_STUDIO_UI_PASS")
     browser.close()
