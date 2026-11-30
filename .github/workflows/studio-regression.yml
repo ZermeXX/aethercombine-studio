@@ -111,3 +111,61 @@ jobs:
           path: preview/
           retention-days: 7
           if-no-files-found: error
+
+  edge:
+    name: Live Edge Functional Acceptance
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/v9-workspace-isolation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - name: Live authenticated API acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ENABLE_EDGE_TTS=1 EDGE_TTS_ALLOWED_ORIGIN=http://127.0.0.1:3186
+          export EDGE_TTS_ACCESS_TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$EDGE_TTS_ACCESS_TOKEN"
+          cat > ci286-server.ts <<'EOF'
+          import express from 'express';
+          import { registerEdgeTtsApi } from './src/lib/edge-tts-api.server';
+          const app = express();
+          app.use(express.json({limit:'32kb'}));
+          registerEdgeTtsApi(app);
+          app.listen(3186,'127.0.0.1');
+          EOF
+          bun ci286-server.ts > /tmp/ci286-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          base=http://127.0.0.1:3186/api/tts/edge
+          for i in {1..30}; do
+            if curl -s -o /dev/null "$base/voices"; then break; fi
+            sleep 1
+          done
+          auth="Authorization: Bearer $EDGE_TTS_ACCESS_TOKEN"
+          origin="Origin: $EDGE_TTS_ALLOWED_ORIGIN"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$origin" "$base/voices")" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" -H 'Origin: https://invalid.example' "$base/voices")" = 403
+          curl --fail --max-time 60 -sS -H "$auth" -H 'Sec-Fetch-Site: same-origin' "$base/voices" > /tmp/ci286-voices.json
+          voice=$(node -e 'const v=require("/tmp/ci286-voices.json"); const x=v.find(x=>x.ShortName==="en-US-AriaNeural"); if(!x) process.exit(1); console.log(x.ShortName)')
+          mkdir -p /tmp/ci286-audio
+          for n in 1 2; do
+            curl --fail --max-time 90 -sS -H "$auth" -H "$origin" -H 'Content-Type: application/json' --data "{\"text\":\"History holds remarkable discoveries. Segment $n.\",\"voiceId\":\"$voice\"}" "$base/synthesize" > "/tmp/ci286-audio/segment-$n.mp3"
+          done
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          for f in /tmp/ci286-audio/*.mp3; do
+            test -s "$f"
+            ffmpeg -v error -xerror -i "$f" -f null -
+            ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "$f" | grep -x mp3
+          done
+          echo CI286_EDGE_LIVE_API_PASS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci286-edge-live-audio
+          path: /tmp/ci286-audio/*.mp3
+          if-no-files-found: error
+          retention-days: 7
