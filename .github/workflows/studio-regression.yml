@@ -35,6 +35,7 @@ jobs:
           mkdir -p /tmp/aether-browser-smoke/aethercombine-studio
           cp -r dist/. /tmp/aether-browser-smoke/aethercombine-studio/
           python tests/browser-ui-isolation.py
+          python tests/browser-connection-hub.py
       - name: Synthetic loop renderer integration
         run: |
           set -euo pipefail
