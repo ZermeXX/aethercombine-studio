@@ -141,6 +141,8 @@ jobs:
           mkdir -p /tmp/ci288-browser
           bun build tests/browser-edge-functional.ts --target browser --outfile /tmp/ci288-browser/test.js
           printf '<html><body><script type="module" src="/test.js"></script></body></html>' > /tmp/ci288-browser/index.html
+          bun build tests/browser-studio-functional.tsx --target browser --outfile /tmp/ci288-browser/studio.js
+          printf '<html><body><div id="root"></div><script type="module" src="/studio.js"></script></body></html>' > /tmp/ci288-browser/studio.html
           bun ci286-server.ts > /tmp/ci286-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
@@ -183,6 +185,7 @@ jobs:
               print("CI288_BROWSER_EDGE_PASS",result)
               browser.close()
           PY
+          python tests/browser-studio-functional.py
           ffmpeg -v error -xerror -i /tmp/ci286-audio/master_voiceover.mp3 -f null -
           ffprobe -v error -show_entries stream=codec_name -of csv=p=0 /tmp/ci286-audio/master_voiceover.mp3 | grep -x mp3
       - uses: actions/upload-artifact@v4
