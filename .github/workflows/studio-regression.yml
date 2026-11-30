@@ -135,8 +135,12 @@ jobs:
           const app = express();
           app.use(express.json({limit:'32kb'}));
           registerEdgeTtsApi(app);
+          app.use(express.static('/tmp/ci288-browser'));
           app.listen(3186,'127.0.0.1');
           EOF
+          mkdir -p /tmp/ci288-browser
+          bun build tests/browser-edge-functional.ts --target browser --outfile /tmp/ci288-browser/test.js
+          printf '<html><body><script type="module" src="/test.js"></script></body></html>' > /tmp/ci288-browser/index.html
           bun ci286-server.ts > /tmp/ci286-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
@@ -163,6 +167,24 @@ jobs:
             ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "$f" | grep -x mp3
           done
           echo CI286_EDGE_LIVE_API_PASS
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser=p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+              page=browser.new_page()
+              page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("http://127.0.0.1:3186/") else route.abort())
+              page.goto("http://127.0.0.1:3186/")
+              page.wait_for_function("typeof window.runEdgeAcceptance === 'function'")
+              result=page.evaluate("(token) => window.runEdgeAcceptance(token)",os.environ["EDGE_TTS_ACCESS_TOKEN"])
+              with open("/tmp/ci286-audio/master_voiceover.mp3","wb") as f: f.write(bytes(result.pop("bytes")))
+              print("CI288_BROWSER_EDGE_PASS",result)
+              browser.close()
+          PY
+          ffmpeg -v error -xerror -i /tmp/ci286-audio/master_voiceover.mp3 -f null -
+          ffprobe -v error -show_entries stream=codec_name -of csv=p=0 /tmp/ci286-audio/master_voiceover.mp3 | grep -x mp3
       - uses: actions/upload-artifact@v4
         with:
           name: ci286-edge-live-audio
