@@ -14,6 +14,7 @@ export async function generateVoiceSegments(
   for (let i = completed.length; i < segments.length; i++) {
     signal?.throwIfAborted();
     const audio = await generate(segments[i], i);
+    signal?.throwIfAborted();
     if (!audio.blob.size || !Number.isFinite(audio.duration) || audio.duration <= 0) throw new Error('Invalid segment audio');
     completed.push(audio);
     onProgress(completed.length, segments.length);
