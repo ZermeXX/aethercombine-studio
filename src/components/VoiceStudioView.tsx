@@ -610,7 +610,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const [demoName, setDemoName] = useState('');
   const [isGeneratingMaster, setIsGeneratingMaster] = useState<boolean>(false);
   const generationLock = useRef(false);
-  const segmentRun = useRef<{text:string; key:string; slot:number; voice:string; audio:VoiceSegmentAudio[]} | null>(null);
+  const segmentRun = useRef<{text:string; key:string; slot:number; voice:string; audio:VoiceSegmentAudio[]; uncertain?:boolean} | null>(null);
   const [segmentProgress, setSegmentProgress] = useState({done:0,total:0});
   const [generatedAudioUrl, setGeneratedAudioUrl] = useState<string>('');
   const [generatedDurationSec, setGeneratedDurationSec] = useState<number>(0);
@@ -957,7 +957,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     { label: 'Режим генерации / Generation mode', ok: !isolatedEditing && provider === 'elevenlabs' },
     { label: 'API-ключ указан / Key entered', ok: Boolean(activeElevenLabsKey) },
     { label: 'Диктор выбран / Voice selected', ok: Boolean(controlVoice) && catalogVerified && elevenLabsVoices.some(v => v.id === selectedVoiceId) },
-    { label: 'Текст / Script (до 4000)', ok: /[\p{L}\p{N}]/u.test(controlText) && controlText.length <= 4000 },
+    { label: 'Текст / Script', ok: /[\p{L}\p{N}]/u.test(controlText) },
   ];
   const controlCards = [
     ['Провайдер / Provider', provider === 'elevenlabs' ? 'ElevenLabs' : 'Edge TTS · каталог'],
@@ -1102,15 +1102,16 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       const cleanForTts = prepareVoiceScript(cleanScript);
       if (!cleanForTts || !/[\p{L}\p{N}]/u.test(cleanForTts)) throw new Error('Нет текста для озвучки.');
       const plan = splitVoiceScript(cleanForTts);
-      // Until the final audio assembler is connected, do not spend credits on a multi-part run.
-      if (plan.length > 1) throw new Error('План сегментов готов. Объединение аудио ещё не подключено; кредиты не списаны.');
       const previous = segmentRun.current;
       const same = previous && previous.text === cleanForTts && previous.key === activeElevenLabsKey && previous.slot === activeKeySlot && previous.voice === selectedVoiceId;
-      const run = same ? previous : {text:cleanForTts,key:activeElevenLabsKey,slot:activeKeySlot,voice:selectedVoiceId,audio:[]};
+      if (previous && !same) throw new Error('Сначала восстановите исходный сценарий, аккаунт и голос незавершённой сессии.');
+      const run = same ? previous : {text:cleanForTts,key:activeElevenLabsKey,slot:activeKeySlot,voice:selectedVoiceId,audio:[],uncertain:false};
       const estimatedRemaining = plan.slice(run.audio.length).reduce((n,s) => n + s.length, 0);
       if (remainingCredits !== null && estimatedRemaining > remainingCredits) throw new Error('Недостаточно кредитов по последнему известному балансу.');
+      if (run.uncertain && !window.confirm('Предыдущий запрос мог быть оплачен. Повторить незавершённый сегмент с риском повторного списания?')) return;
       segmentRun.current = run;
       const segments = await generateVoiceSegments(cleanForTts, async (segment) => {
+      run.uncertain = true;
       const res = await fetch(
         `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(selectedVoiceId)}`,
         { method: 'POST', headers: { 'xi-api-key': activeElevenLabsKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
@@ -1126,6 +1127,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       try { duration = (await context.decodeAudioData(await blob.arrayBuffer())).duration; }
       finally { await context.close(); }
       if (!Number.isFinite(duration) || duration <= 0) throw new Error('Некорректная длительность аудио.');
+      run.uncertain = false;
       return {blob, duration};
       }, run.audio, (done,total) => setSegmentProgress({done,total}));
       const {blob,duration} = await assembleVoiceAudio(segments, createVoiceMp3Encoder);
@@ -1987,7 +1989,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               <p>Последний известный остаток: {remainingCredits === null ? 'Не проверен' : remainingCredits.toLocaleString()}</p>
               <p>Оценка при 1 кредите за символ; фактическая стоимость зависит от тарифа.</p>
               {segmentProgress.total > 0 && <progress aria-label="Voice segment progress" className="w-full" max={segmentProgress.total} value={segmentProgress.done}/>}
-              {plannedSegments.length > 1 && <p>Многосегментная генерация ожидает подключения сборки аудио.</p>}
+              {plannedSegments.length > 1 && <p>Сегменты озвучиваются последовательно; повтор после неопределённой ошибки требует подтверждения.</p>}
             </div>
             <button
               type="button"
