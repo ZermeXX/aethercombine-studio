@@ -1,6 +1,7 @@
 import { assembleVoiceAudio } from '../lib/voice-assembly';
 import { createVoiceMp3Encoder } from '../lib/voice-mp3-encoder';
 import { prepareVoiceScript, splitVoiceScript } from '../lib/voice-segmentation';
+import { fetchEdgeVoices, generateEdgeAudio } from '../lib/edge-tts-client';
 import { generateVoiceSegments, type VoiceSegmentAudio } from '../lib/voice-sequential';
 import { migrateVoiceCredentials, readVoiceCredential, writeVoiceCredential } from '../utils/credentialSafety';
 /**
@@ -611,7 +612,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const [isGeneratingMaster, setIsGeneratingMaster] = useState<boolean>(false);
   const generationLock = useRef(false);
   const generationAbort = useRef<AbortController | null>(null);
-  const segmentRun = useRef<{text:string; key:string; slot:number; voice:string; audio:VoiceSegmentAudio[]; uncertain?:boolean} | null>(null);
+  const segmentRun = useRef<{provider:VoiceProvider; text:string; key:string; slot:number; voice:string; audio:VoiceSegmentAudio[]; uncertain?:boolean} | null>(null);
   const [segmentProgress, setSegmentProgress] = useState({done:0,total:0});
   const [generatedAudioUrl, setGeneratedAudioUrl] = useState<string>('');
   const [generatedDurationSec, setGeneratedDurationSec] = useState<number>(0);
@@ -709,6 +710,23 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   // ============================================================================
   // ЕДИНАЯ ФУНКЦИЯ ФИЛЬТРАЦИИ renderFilteredVoices() + filterAndPopulateVoices()
   // ============================================================================
+  const [edgeVoices, setEdgeVoices] = useState<StudioVoiceItem[]>([]);
+  useEffect(() => {
+    setEdgeVoices([]);
+    if (isolatedEditing || provider !== 'edgetts') return;
+    const controller = new AbortController();
+    void fetchEdgeVoices(controller.signal).then(voices => {
+      if (controller.signal.aborted) return;
+      setEdgeVoices(voices.map(v => ({
+        id:v.ShortName, name:v.ShortName, provider:'edgetts',
+        language:classifyVoiceLanguage({language:v.Locale}),
+        gender:v.Gender.toLowerCase()==='male'?'male':v.Gender.toLowerCase()==='female'?'female':'universal',
+        description:v.Locale
+      })));
+    }).catch(() => { if (!controller.signal.aborted) setEdgeVoices([]); });
+    return () => controller.abort();
+  }, [provider, isolatedEditing]);
+  const edgeCatalog = isolatedEditing ? EDGE_TTS_PRESET_VOICES : edgeVoices;
   const renderFilteredVoices = useCallback(
     (
       targetProvider: VoiceProvider,
@@ -717,33 +735,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       elevenCatalog: StudioVoiceItem[]
     ) => {
       if (targetProvider === 'edgetts') {
-        if (targetLang === 'all') {
-          const allEdge = filterAndPopulateVoices(EDGE_TTS_PRESET_VOICES, 'all', targetGender);
-          setRenderedPrimaryVoices(allEdge);
-          setRenderedUniversalVoices([]);
-          if (allEdge.length > 0 && !allEdge.some(v => v.id === selectedVoiceId)) {
-            setSelectedVoiceId(allEdge[0].id);
-          }
-          return;
-        }
-
-        const langPrefix = LANGUAGE_TO_PREFIX_MAP[targetLang] || 'en-US';
-        let matchedEdge: StudioVoiceItem[] = [];
-        if (targetGender === 'all') {
-          matchedEdge = [
-            ...(EDGE_TTS_PRESETS_BY_KEY[`${langPrefix}_male`] || []),
-            ...(EDGE_TTS_PRESETS_BY_KEY[`${langPrefix}_female`] || [])
-          ];
-        } else {
-          matchedEdge = EDGE_TTS_PRESETS_BY_KEY[`${langPrefix}_${targetGender}`] || [];
-        }
-
-        setRenderedPrimaryVoices(matchedEdge);
+        const matched = edgeCatalog.filter(v => matchesStrictVoice(v,targetLang,targetGender));
+        setRenderedPrimaryVoices(matched);
         setRenderedUniversalVoices([]);
-
-        if (matchedEdge.length > 0 && !matchedEdge.some(v => v.id === selectedVoiceId)) {
-          setSelectedVoiceId(matchedEdge[0].id);
-        }
+        if (!matched.some(v => v.id === selectedVoiceId)) setSelectedVoiceId('');
         return;
       }
 
@@ -753,7 +748,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       if (!matched.some(v => v.id === selectedVoiceId)) setSelectedVoiceId('');
 
     },
-    [selectedVoiceId]
+    [selectedVoiceId, edgeCatalog]
   );
 
   useEffect(() => {
@@ -761,6 +756,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   }, [provider, selectedLanguage, genderFilter, elevenLabsVoices, renderFilteredVoices]);
 
   const handleProviderChange = (nextProvider: VoiceProvider) => {
+    if (nextProvider !== provider) setSelectedVoiceId('');
     setProvider(nextProvider);
     setVoicesFetchError(null);
     renderFilteredVoices(nextProvider, selectedLanguage, genderFilter, elevenLabsVoices);
@@ -932,13 +928,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const catalogVerified = !isolatedEditing && !loadingVoices && catalogOwner?.slot === activeKeySlot && catalogOwner?.key === activeElevenLabsKey;
   const matchesVoiceSearch = (v: StudioVoiceItem) => `${v.name} ${v.description} ${v.lang}`.toLowerCase().includes(voiceSearch.trim().toLowerCase()) && (!favoritesOnly || favoriteVoiceIds.includes(v.id));
   const favoriteVoicesList = useMemo(() => {
-    const allKnown = provider === 'edgetts' ? EDGE_TTS_PRESET_VOICES : (isolatedEditing || catalogVerified ? elevenLabsVoices : []);
+    const allKnown = provider === 'edgetts' ? edgeCatalog : (isolatedEditing || catalogVerified ? elevenLabsVoices : []);
     const uniqueMap = new Map<string, StudioVoiceItem>();
     allKnown.forEach(item => {
       if (!uniqueMap.has(item.id)) uniqueMap.set(item.id, item);
     });
     return Array.from(uniqueMap.values()).filter(v => favoriteVoiceIds.includes(v.id) && matchesStrictVoice(v, selectedLanguage, genderFilter));
-  }, [favoriteVoiceIds, elevenLabsVoices, provider, isolatedEditing, catalogVerified, selectedLanguage, genderFilter]);
+  }, [favoriteVoiceIds, elevenLabsVoices, edgeCatalog, provider, isolatedEditing, catalogVerified, selectedLanguage, genderFilter]);
 
   const allSelectableVoices = useMemo(
     () => [...renderedPrimaryVoices, ...renderedUniversalVoices],
@@ -958,13 +954,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const activeBalance = [subInfo1, subInfo2, subInfo3, subInfo4][activeKeySlot - 1];
   const remainingCredits = activeBalance && !activeBalance.loading && !activeBalance.error ? Math.max(0, activeBalance.character_limit - activeBalance.character_count) : null;
   const controlChecks = [
-    { label: 'Режим генерации / Generation mode', ok: !isolatedEditing && provider === 'elevenlabs' },
-    { label: 'API-ключ указан / Key entered', ok: Boolean(activeElevenLabsKey) },
-    { label: 'Диктор выбран / Voice selected', ok: Boolean(controlVoice) && catalogVerified && elevenLabsVoices.some(v => v.id === selectedVoiceId) },
+    { label: 'Режим генерации / Generation mode', ok: !isolatedEditing && (provider === 'elevenlabs' || edgeVoices.length > 0) },
+    { label: 'API-ключ указан / Key entered', ok: provider === 'edgetts' || Boolean(activeElevenLabsKey) },
+    { label: 'Диктор выбран / Voice selected', ok: Boolean(controlVoice) && (provider === 'edgetts' ? edgeVoices.some(v => v.id === selectedVoiceId) : catalogVerified && elevenLabsVoices.some(v => v.id === selectedVoiceId)) },
     { label: 'Текст / Script', ok: /[\p{L}\p{N}]/u.test(controlText) },
   ];
   const controlCards = [
-    ['Провайдер / Provider', provider === 'elevenlabs' ? 'ElevenLabs' : 'Edge TTS · каталог'],
+    ['Провайдер / Provider', provider === 'elevenlabs' ? 'ElevenLabs' : 'Edge TTS · Neural'],
     ['Аккаунт / Account', provider === 'elevenlabs' ? `#${activeKeySlot} · ${activeElevenLabsKey ? 'Ключ указан' : 'Нет ключа'}` : '—'],
     ['Баланс / Balance', 'См. панель аккаунтов / See accounts'],
     ['Диктор / Voice', controlVoice?.name || 'Не выбран'],
@@ -1101,23 +1097,24 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     generationAbort.current = controller;
     setIsGeneratingMaster(true);
     try {
-      if (provider !== 'elevenlabs') throw new Error('Edge TTS: реальный движок генерации пока не подключён.');
-      if (!activeElevenLabsKey) throw new Error('Укажите API-ключ ElevenLabs.');
-      if (!catalogVerified || !elevenLabsVoices.some(v => v.id === selectedVoiceId && matchesStrictVoice(v, selectedLanguage, genderFilter))) throw new Error('Загрузите каталог активного аккаунта и выберите доступный голос.');
+      if (provider === 'edgetts' && !edgeVoices.some(v => v.id === selectedVoiceId && matchesStrictVoice(v, selectedLanguage, genderFilter))) throw new Error('Выберите голос из актуального каталога Edge TTS.');
+      if (provider === 'elevenlabs' && !activeElevenLabsKey) throw new Error('Укажите API-ключ ElevenLabs.');
+      if (provider === 'elevenlabs' && (!catalogVerified || !elevenLabsVoices.some(v => v.id === selectedVoiceId && matchesStrictVoice(v, selectedLanguage, genderFilter)))) throw new Error('Загрузите каталог активного аккаунта и выберите доступный голос.');
       if (!allSelectableVoices.some(v => v.id === selectedVoiceId && v.provider === provider)) throw new Error('Выберите доступный голос.');
       const cleanForTts = prepareVoiceScript(cleanScript);
       if (!cleanForTts || !/[\p{L}\p{N}]/u.test(cleanForTts)) throw new Error('Нет текста для озвучки.');
       const plan = splitVoiceScript(cleanForTts);
       const previous = segmentRun.current;
-      const same = previous && previous.text === cleanForTts && previous.key === activeElevenLabsKey && previous.slot === activeKeySlot && previous.voice === selectedVoiceId;
+      const same = previous && previous.provider === provider && previous.text === cleanForTts && previous.key === activeElevenLabsKey && previous.slot === activeKeySlot && previous.voice === selectedVoiceId;
       if (previous && !same) throw new Error('Сначала восстановите исходный сценарий, аккаунт и голос незавершённой сессии.');
-      const run = same ? previous : {text:cleanForTts,key:activeElevenLabsKey,slot:activeKeySlot,voice:selectedVoiceId,audio:[],uncertain:false};
+      const run = same ? previous : {provider,text:cleanForTts,key:activeElevenLabsKey,slot:activeKeySlot,voice:selectedVoiceId,audio:[],uncertain:false};
       const estimatedRemaining = plan.slice(run.audio.length).reduce((n,s) => n + s.length, 0);
-      if (remainingCredits !== null && estimatedRemaining > remainingCredits) throw new Error('Недостаточно кредитов по последнему известному балансу.');
+      if (provider === 'elevenlabs' && remainingCredits !== null && estimatedRemaining > remainingCredits) throw new Error('Недостаточно кредитов по последнему известному балансу.');
       if (run.uncertain && !window.confirm('Предыдущий запрос мог быть оплачен. Повторить незавершённый сегмент с риском повторного списания?')) return;
       segmentRun.current = run;
       const segments = await generateVoiceSegments(cleanForTts, async (segment) => {
       controller.signal.throwIfAborted();
+      if (provider === 'edgetts') return generateEdgeAudio(segment, selectedVoiceId, controller.signal);
       run.uncertain = true;
       const res = await fetch(
         `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(selectedVoiceId)}`,
@@ -1146,7 +1143,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       setGeneratedDurationSec(duration);
       onMasterVoiceoverReady(file.name, file, duration);
       segmentRun.current = null;
-      onNotify(`ElevenLabs: master_voiceover.mp3 (${duration.toFixed(1)} сек) готов.`, 'success');
+      onNotify(`${provider === 'elevenlabs' ? 'ElevenLabs' : 'Edge TTS'}: master_voiceover.mp3 (${duration.toFixed(1)} сек) готов.`, 'success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       onNotify(`Ошибка генерации озвучки: ${msg}`, 'error');
@@ -1181,7 +1178,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               <p className="text-xs text-slate-400">Студия озвучки / Narration Studio</p>
             </div>
           </div>
-          <span role="status" className="max-w-full break-words rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2 text-xs text-slate-200">{provider === 'elevenlabs' ? 'ElevenLabs · API' : 'Edge TTS · Только каталог'}</span>
+          <span role="status" className="max-w-full break-words rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2 text-xs text-slate-200">{provider === 'elevenlabs' ? 'ElevenLabs · API' : 'Edge TTS · Neural'}</span>
         </div>
         <p className="text-xs leading-relaxed text-slate-400">Управление дикторами, аккаунтами и подготовкой звуковой дорожки. Генерация доступна через ElevenLabs при наличии действующего ключа.</p>
 
@@ -1219,7 +1216,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              ⚡ Microsoft Edge TTS (генерация не подключена)
+              ⚡ Microsoft Edge TTS (Neural)
             </button>
           </div>
 
@@ -1699,7 +1696,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           <div className="flex flex-wrap gap-2 items-center">
             <input aria-label="Search voices" placeholder="Поиск голосов..." value={voiceSearch} onChange={e => setVoiceSearch(e.target.value)} className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 flex-1" />
             <label className="text-xs text-slate-300"><input type="checkbox" checked={favoritesOnly} onChange={e => setFavoritesOnly(e.target.checked)} /> Только избранное</label>
-            <span className="text-xs text-slate-400">{provider === 'edgetts' || isolatedEditing ? 'Студийные пресеты' : catalogVerified ? `API · Account #${activeKeySlot}` : 'Каталог не подтверждён'}</span>
+            <span className="text-xs text-slate-400">{isolatedEditing ? 'Студийные пресеты' : provider === 'edgetts' ? 'Microsoft Neural API' : catalogVerified ? `API · Account #${activeKeySlot}` : 'Каталог не подтверждён'}</span>
           </div>
           {loadingVoices && (
             <div className="bg-amber-500/10 border border-amber-500/40 rounded-xl p-3.5 flex items-center gap-3 text-xs text-amber-300">
@@ -1995,7 +1992,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           <div id="nexus-voice-generation" tabIndex={-1} role="region" aria-label="Voice generation and audio output" className="scroll-mt-4 space-y-2.5 pt-2 border-t border-slate-800">
             <div role="group" aria-label="Long script generation plan" className="rounded-xl border border-slate-700 p-3 text-xs text-slate-300 space-y-1">
               {isGeneratingMaster && <button type="button" onClick={() => generationAbort.current?.abort()}>Остановить генерацию</button>}
-              <p>Сегментов: {plannedSegments.length} · Оценка кредитов: {controlText.length}</p>
+              <p>Сегментов: {plannedSegments.length} · Оценка кредитов ElevenLabs: {provider === 'elevenlabs' ? controlText.length : 'Не используются'}</p>
               <p>Последний известный остаток: {remainingCredits === null ? 'Не проверен' : remainingCredits.toLocaleString()}</p>
               <p>Оценка при 1 кредите за символ; фактическая стоимость зависит от тарифа.</p>
               {segmentProgress.total > 0 && <progress aria-label="Voice segment progress" className="w-full" max={segmentProgress.total} value={segmentProgress.done}/>}
