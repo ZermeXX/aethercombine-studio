@@ -940,6 +940,17 @@ with sync_playwright() as p:
     expect(favorites).not_to_be_checked()
     expect(center.locator("li").filter(has_text="Voice selected")).to_contain_text("Не готово")
     print("NEXUS_VOICE_SMART_LIBRARY_ISOLATION_PASS")
+    engine=voice.locator("#voice_engine_select")
+    original_engine=engine.input_value()
+    for provider in ("elevenlabs","edgetts"):
+        engine.select_option(provider)
+        expect(center.locator("li").filter(has_text="Generation mode")).to_contain_text("Не готово")
+        expect(center.locator("li").filter(has_text="Voice selected")).to_contain_text("Не готово")
+        output.get_by_role("button",name="Сгенерировать master_voiceover.mp3",exact=False).click()
+        expect(output.locator("audio")).to_have_count(0)
+        expect(voice.get_by_role("region",name="Original voice preview player")).to_have_count(0)
+    engine.select_option(original_engine)
+    print("NEXUS_VOICE_MULTI_PROVIDER_ISOLATION_PASS")
 
 
     page.locator("#voice_lang_select").select_option("English UK")
