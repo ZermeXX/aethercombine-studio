@@ -5,6 +5,7 @@ with sync_playwright() as p:
     base="http://127.0.0.1:8765/aethercombine-studio/"
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base) else r.abort())
     page.goto(base+"?v9-project-preview=1")
+    page.get_by_role("button",name="Open isolated project editor",exact=True).click()
     toggle=page.get_by_role("button",name="Connection Hub",exact=True).or_(page.get_by_role("button",name="Центр подключений",exact=True))
     toggle.click()
     panel=page.get_by_role("region",name="Nexus Connection Hub")
