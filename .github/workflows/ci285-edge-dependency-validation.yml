@@ -1,0 +1,58 @@
+name: CI285 Edge TTS Dependency Validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/v9-workspace-isolation]
+    paths: ['.github/workflows/ci285-edge-dependency-validation.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/feature/v9-workspace-isolation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bun add --exact --ignore-scripts msedge-tts@2.1.1
+      - name: Verify frozen lockfile
+        run: |
+          sha256sum package.json bun.lock > /tmp/ci285-checksums
+          bun install --frozen-lockfile --ignore-scripts
+          sha256sum -c /tmp/ci285-checksums
+      - name: Generate real neural speech
+        run: |
+          mkdir -p /tmp/ci285-edge
+          cat > ci285-smoke.mjs <<'EOF'
+          import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+          const tts = new MsEdgeTTS();
+          await tts.setMetadata('en-US-AriaNeural', OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+          const result = await tts.toFile('/tmp/ci285-edge', 'This is a neural speech validation test.');
+          console.log(result);
+          EOF
+          timeout 90s node ci285-smoke.mjs
+      - name: Validate MP3
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          audio=$(find /tmp/ci285-edge -type f -name '*.mp3' -print -quit)
+          test -n "$audio" && test -s "$audio"
+          ffmpeg -v error -xerror -i "$audio" -f null -
+          ffprobe -v error -show_format -show_streams "$audio"
+          ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "$audio" | grep -x mp3
+          cp "$audio" /tmp/ci285-neural.mp3
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci285-edge-verified-lockfile
+          path: |
+            package.json
+            bun.lock
+            /tmp/ci285-neural.mp3
+          if-no-files-found: error
+          retention-days: 7
