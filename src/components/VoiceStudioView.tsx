@@ -1,3 +1,5 @@
+import { assembleVoiceAudio } from '../lib/voice-assembly';
+import { createVoiceMp3Encoder } from '../lib/voice-mp3-encoder';
 import { prepareVoiceScript, splitVoiceScript } from '../lib/voice-segmentation';
 import { generateVoiceSegments, type VoiceSegmentAudio } from '../lib/voice-sequential';
 import { migrateVoiceCredentials, readVoiceCredential, writeVoiceCredential } from '../utils/credentialSafety';
@@ -1126,13 +1128,14 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       if (!Number.isFinite(duration) || duration <= 0) throw new Error('Некорректная длительность аудио.');
       return {blob, duration};
       }, run.audio, (done,total) => setSegmentProgress({done,total}));
-      const {blob,duration} = segments[0];
+      const {blob,duration} = await assembleVoiceAudio(segments, createVoiceMp3Encoder);
       const file = new File([blob], 'master_voiceover.mp3', { type: 'audio/mpeg' });
       const url = URL.createObjectURL(blob);
       if (generatedAudioUrl) URL.revokeObjectURL(generatedAudioUrl);
       setGeneratedAudioUrl(url);
       setGeneratedDurationSec(duration);
       onMasterVoiceoverReady(file.name, file, duration);
+      segmentRun.current = null;
       onNotify(`ElevenLabs: master_voiceover.mp3 (${duration.toFixed(1)} сек) готов.`, 'success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
