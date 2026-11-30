@@ -952,10 +952,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   }, [scriptText, activeElevenLabsKey, activeKeySlot, selectedVoiceId, provider, isolatedEditing, onMasterVoiceoverReady]);
   const plannedSegments = useMemo(() => splitVoiceScript(controlText), [controlText]);
   const activeBalance = [subInfo1, subInfo2, subInfo3, subInfo4][activeKeySlot - 1];
-  const remainingCredits = activeBalance && !activeBalance.loading && !activeBalance.error ? Math.max(0, activeBalance.character_limit - activeBalance.character_count) : null;
+  const remainingCredits = provider === 'elevenlabs' && activeBalance && !activeBalance.loading && !activeBalance.error ? Math.max(0, activeBalance.character_limit - activeBalance.character_count) : null;
   const controlChecks = [
     { label: 'Режим генерации / Generation mode', ok: !isolatedEditing && (provider === 'elevenlabs' || edgeVoices.length > 0) },
-    { label: 'API-ключ указан / Key entered', ok: provider === 'edgetts' || Boolean(activeElevenLabsKey) },
+    { label: 'API-ключ указан / Key entered', ok: !isolatedEditing && (provider === 'edgetts' || Boolean(activeElevenLabsKey)) },
     { label: 'Диктор выбран / Voice selected', ok: Boolean(controlVoice) && (provider === 'edgetts' ? edgeVoices.some(v => v.id === selectedVoiceId) : catalogVerified && elevenLabsVoices.some(v => v.id === selectedVoiceId)) },
     { label: 'Текст / Script', ok: /[\p{L}\p{N}]/u.test(controlText) },
   ];
@@ -1129,9 +1129,9 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       if (!cleanForTts || !/[\p{L}\p{N}]/u.test(cleanForTts)) throw new Error('Нет текста для озвучки.');
       const plan = splitVoiceScript(cleanForTts);
       const previous = segmentRun.current;
-      const same = previous && previous.provider === provider && previous.text === cleanForTts && previous.key === activeElevenLabsKey && previous.slot === activeKeySlot && previous.voice === selectedVoiceId;
+      const same = previous && previous.provider === provider && previous.text === cleanForTts && (provider === 'edgetts' || (previous.key === activeElevenLabsKey && previous.slot === activeKeySlot)) && previous.voice === selectedVoiceId;
       if (previous && !same) throw new Error('Сначала восстановите исходный сценарий, аккаунт и голос незавершённой сессии.');
-      const run = same ? previous : {provider,text:cleanForTts,key:activeElevenLabsKey,slot:activeKeySlot,voice:selectedVoiceId,audio:[],uncertain:false};
+      const run = same ? previous : {provider,text:cleanForTts,key:provider === 'elevenlabs' ? activeElevenLabsKey : '',slot:provider === 'elevenlabs' ? activeKeySlot : 0,voice:selectedVoiceId,audio:[],uncertain:false};
       const estimatedRemaining = plan.slice(run.audio.length).reduce((n,s) => n + s.length, 0);
       if (provider === 'elevenlabs' && remainingCredits !== null && estimatedRemaining > remainingCredits) throw new Error('Недостаточно кредитов по последнему известному балансу.');
       if (run.uncertain && !window.confirm('Предыдущий запрос мог быть оплачен. Повторить незавершённый сегмент с риском повторного списания?')) return;
@@ -1204,7 +1204,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           </div>
           <span role="status" className="max-w-full break-words rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2 text-xs text-slate-200">{provider === 'elevenlabs' ? 'ElevenLabs · API' : 'Edge TTS · Neural'}</span>
         </div>
-        <p className="text-xs leading-relaxed text-slate-400">Управление дикторами, аккаунтами и подготовкой звуковой дорожки. Генерация доступна через ElevenLabs при наличии действующего ключа.</p>
+        <p className="text-xs leading-relaxed text-slate-400">Управление дикторами, аккаунтами и подготовкой звуковой дорожки. Генерация доступна через ElevenLabs с действующим ключом или через настроенный сервер Edge TTS.</p>
 
         <div className="flex flex-wrap items-center gap-3">
           {/* Скрытый/синхронизированный селектор движка #voice_engine_select + кнопки */}
@@ -2017,7 +2017,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
             <div role="group" aria-label="Long script generation plan" className="rounded-xl border border-slate-700 p-3 text-xs text-slate-300 space-y-1">
               {isGeneratingMaster && <button type="button" onClick={() => generationAbort.current?.abort()}>Остановить генерацию</button>}
               <p>Сегментов: {plannedSegments.length} · Оценка кредитов ElevenLabs: {provider === 'elevenlabs' ? controlText.length : 'Не используются'}</p>
-              <p>Последний известный остаток: {remainingCredits === null ? 'Не проверен' : remainingCredits.toLocaleString()}</p>
+              <p>Последний известный остаток: {provider === 'edgetts' ? 'Кредиты ElevenLabs не используются' : remainingCredits === null ? 'Не проверен' : remainingCredits.toLocaleString()}</p>
               <p>Оценка при 1 кредите за символ; фактическая стоимость зависит от тарифа.</p>
               {segmentProgress.total > 0 && <progress aria-label="Voice segment progress" className="w-full" max={segmentProgress.total} value={segmentProgress.done}/>}
               {plannedSegments.length > 1 && <p>Сегменты озвучиваются последовательно; повтор после неопределённой ошибки требует подтверждения.</p>}
