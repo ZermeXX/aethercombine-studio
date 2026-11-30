@@ -1,4 +1,5 @@
 import type { Express } from 'express';
+import { timingSafeEqual } from 'node:crypto';
 import { MsEdgeTTS } from 'msedge-tts';
 import { synthesizeEdgeSegment } from './edge-tts-backend';
 import { edgeTtsTransport } from './edge-tts-transport.server';
@@ -30,9 +31,14 @@ export function registerEdgeTtsApi(app: Express): void {
     if (process.env.ENABLE_EDGE_TTS !== '1') { res.status(503).json({error:'Edge TTS disabled'}); return; }
     const origin = req.get('origin');
     const allowed = process.env.EDGE_TTS_ALLOWED_ORIGIN;
-    if (!allowed || origin !== allowed || req.get('sec-fetch-site') === 'cross-site') {
+    if (!allowed || (origin ? origin !== allowed : req.method !== 'GET' || req.get('sec-fetch-site') !== 'same-origin') || req.get('sec-fetch-site') === 'cross-site') {
       res.status(403).json({error:'Origin not allowed'}); return;
     }
+    const secret = process.env.EDGE_TTS_ACCESS_TOKEN;
+    const supplied = req.get('authorization') || '';
+    const expected = 'Bearer ' + (secret || '');
+    const a = Buffer.from(supplied), b = Buffer.from(expected);
+    if (!secret || a.length !== b.length || !timingSafeEqual(a,b)) { res.status(401).json({error:'Edge authorization required'}); return; }
     next();
   });
   app.get('/api/tts/edge/voices', async (_req, res) => {
