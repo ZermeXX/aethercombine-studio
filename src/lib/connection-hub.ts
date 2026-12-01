@@ -14,7 +14,8 @@ const scopeKey = (s:ProjectIdentity) => {
 export class ConnectionHub {
  #serial=0;
  #accounts = new Map<string,Account>();
- #grants = new Map<string,Set<string>>();
+ #grants = new Map<string,Map<string,number>>();
+ grantIdentity(scope:ProjectIdentity,id:string){return this.hasGrant(scope,id)?this.#grants.get(scopeKey(scope))?.get(id):undefined;}
  #operations = new Set<Operation>();
  #scope: string | null = null;
  deactivate(){this.#scope=null;this.#cancel(()=>true);}
@@ -33,7 +34,7 @@ export class ConnectionHub {
   const key=scopeKey(scope);
   if(key!==this.#scope) throw new Error('Inactive project');
   this.#account(id);
-  const grants=this.#grants.get(key)??new Set<string>();grants.add(id);this.#grants.set(key,grants);
+  const grants=this.#grants.get(key)??new Map<string,number>();if(!grants.has(id))grants.set(id,++this.#serial);this.#grants.set(key,grants);
  }
  deny(scope:ProjectIdentity,id:string){
   const key=scopeKey(scope);this.#grants.get(key)?.delete(id);
