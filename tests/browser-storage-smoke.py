@@ -9,6 +9,7 @@ with sync_playwright() as p:
     result = page.locator("body").inner_text()
     print(result)
     assert result == "BROWSER_STORAGE_PASS", result
-    assert "CI319_ART_QUOTAS_BROWSER_PASS" in markers, markers
-    print("CI319_ART_QUOTAS_BROWSER_PASS")
+    for marker in ("CI319_ART_QUOTAS_BROWSER_PASS", "CI320_ART_REVISION_GUARD_PASS", "CI320_ART_COMPENSATION_BROWSER_PASS"):
+        assert marker in markers, markers
+        print(marker)
     browser.close()
