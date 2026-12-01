@@ -1,0 +1,2 @@
+# CI319 workspace safety
+Pass shell workspace explicitly, no localStorage read in Art. Remount only library on workspace change to discard stale catalog and async UI callbacks. Preserve session assets when switching catalogs within a workspace. Session assets intentionally reset on workspace change. Persistent selection remains explicit. Browser acceptance, export races and localization audit pending.

@@ -1,3 +1,4 @@
+import type {WorkspaceId} from '../design-system/workspaces';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -52,6 +53,7 @@ export interface ArtEditorIncomingAsset {
 }
 
 interface ImageArtEditorViewProps {
+  workspace?: WorkspaceId;
   incomingAsset?: ArtEditorIncomingAsset | null;
   onApplyToThumbnailCoverA?: (dataUrl: string) => void;
   onNotify: (msg: string, type?: 'info' | 'error' | 'success') => void;
@@ -1252,6 +1254,7 @@ function renderTimelineCanvasTransparent(options: {
 
 export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   incomingAsset,
+  workspace,
   onApplyToThumbnailCoverA,
   onNotify
 }) => {
@@ -2293,7 +2296,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
         <button type="button" data-art-global-redo disabled={!history.current.canRedo} onClick={()=>replayEdit(true)} className="min-h-[44px] px-3 rounded-xl border border-white/20 disabled:opacity-40">{tr('Повторить операцию','Redo edit')}</button>
         <button type="button" data-art-original-restore disabled={!originalSource.current} onClick={()=>{const original=originalSource.current;if(!original)return;loadDataUrlIntoEditor(original.dataUrl,original.label,false,sourceGate.current.begin(),true,true);}} className="min-h-[44px] px-3 rounded-xl border border-white/20 disabled:opacity-40">{tr('Восстановить оригинал','Restore original')}</button>
       </div>
-      <VisualAssetLibrary language={artLanguage} onOpen={handleUploadFile}/>
+      <VisualAssetLibrary key={workspace??'session'} workspace={workspace} language={artLanguage} onOpen={handleUploadFile}/>
       <span hidden data-art-document-version={artDocument?.version} data-art-source-revision={artDocument?.source.revision} />
       {/* Верхний заголовок и быстрая панель загрузки / возврата */}
       <div data-art-tool="import" tabIndex={-1} className="aether-surface rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4 border border-cyan-400/20">

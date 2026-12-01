@@ -6563,6 +6563,7 @@ function LegacyStudio() {
           className={`studio-view space-y-6 ${activeTab === 'editor' ? '' : 'hidden'}`}
         >
           <ImageArtEditorView
+            workspace={workspace}
             incomingAsset={artEditorIncomingAsset}
             onApplyToThumbnailCoverA={editedUrl => {
               setEditorEditedCoverAUrl(editedUrl);
