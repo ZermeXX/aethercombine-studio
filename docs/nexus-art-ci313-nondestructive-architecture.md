@@ -1,0 +1,9 @@
+# CI313 — Non-destructive editing architecture and functional safety
+## Audit
+Current sourceCanvasRef holds working raster; origAlphaRef and alphaMaskRef separate original alpha from working mask. buildMaskedSourceCanvas creates a separate raster, renderProcessedOutput applies orientation, fit, pan, zoom and effects to output. Mask undo is bounded to 15 snapshots. High-quality source resize replaces working source and clears history; timeline overlay can flatten and reload source. Thus current editor is partly non-destructive, not a full immutable document.
+## Target architecture
+Immutable imported source identity and bytes; versioned edit document containing geometry, mask operations, effects and overlay descriptors; deterministic renderer adapter; bounded command history with undo/redo; explicit flatten/export boundary. Source replacement and async segmentation need revision guards. Large masks require byte-budget and eventually delta storage. Persistence migration and asset references require separate approval and tests. No changes to project storage, AI providers or connection hub in this increment.
+## Implemented safety increment
+Extract pure mask snapshot push/pop into maskHistory.ts and integrate existing undo handlers. Clone at capture and restore; preserve 15-entry limit and reset semantics. Unit tests cover mutation isolation, capacity, LIFO and empty history. Existing browser regression remains. Translate selected remaining dynamic notifications and export tooltips; other notifications, catalog metadata and generated timeline labels still require review. User content remains unchanged.
+## Acceptance
+Studio Regression #309 required; expected CI313_ART_MASK_HISTORY_PASS in Bun tests. Full command history, redo, immutable source retention, pixel parity, byte budget and async revision guards are not implemented. Manual UI acceptance pending.

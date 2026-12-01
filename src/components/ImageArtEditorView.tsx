@@ -5,6 +5,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion } from 'motion/react';
+import { pushMaskSnapshot, popMaskSnapshot } from './art/maskHistory';
 import { ArtWorkspace, ArtInspector, ArtCanvasViewport } from './art/ArtWorkspace';
 import {
   Scissors,
@@ -1596,18 +1597,15 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
   const pushMaskHistory = () => {
     if (!alphaMaskRef.current) return;
-    maskHistoryRef.current = [
-      ...maskHistoryRef.current.slice(-14),
-      new Uint8ClampedArray(alphaMaskRef.current)
-    ];
+    maskHistoryRef.current = pushMaskSnapshot(maskHistoryRef.current, alphaMaskRef.current);
     setHistoryCount(maskHistoryRef.current.length);
   };
 
   const handleUndoMask = () => {
-    if (maskHistoryRef.current.length === 0) return;
-    const prev = maskHistoryRef.current[maskHistoryRef.current.length - 1];
-    maskHistoryRef.current = maskHistoryRef.current.slice(0, -1);
-    alphaMaskRef.current = prev;
+    const snapshot = popMaskSnapshot(maskHistoryRef.current);
+    if (!snapshot) return;
+    maskHistoryRef.current = snapshot.history;
+    alphaMaskRef.current = snapshot.mask;
     setHistoryCount(maskHistoryRef.current.length);
     setMaskRevision(r => r + 1);
     onNotify(tr("↩️ Последнее изменение маски фона отменено.","↩️ Last background mask change undone."), 'info');
@@ -1806,7 +1804,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     if (preset.autoSafeZone) {
       setShowSafeZones(true);
     }
-    onNotify(`📐 Установлен формат ${preset.label}`, 'info');
+    onNotify(tr(`📐 Установлен формат ${preset.label}`, `📐 Format set: ${presetLabel(preset.label)}`), 'info');
   };
 
   // 🎯 Одним кликом вписывает картинку в безопасную зону баннера YouTube (1546 × 423 px)
@@ -1833,7 +1831,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     setPanX(0);
     setPanY(0);
     onNotify(
-      `🎯 Картинка точно вписана в безопасную зону YouTube 1546×423 px (масштаб ${computedZoom}%)!`,
+      tr(`🎯 Картинка точно вписана в безопасную зону YouTube 1546×423 px (масштаб ${computedZoom}%)!`, `🎯 Image fitted to YouTube safe zone 1546×423 px (zoom ${computedZoom}%)!`),
       'success'
     );
   };
@@ -2070,7 +2068,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
         blob => {
           if (!blob) return;
           downloadBlob(blob, `${baseName}.jpg`);
-          onNotify(`📥 JPEG (${targetWidth}×${targetHeight}, качество ${jpegQuality}%) скачан!`, 'success');
+          onNotify(tr(`📥 JPEG (${targetWidth}×${targetHeight}, качество ${jpegQuality}%) скачан!`, `📥 JPEG (${targetWidth}×${targetHeight}, quality ${jpegQuality}%) downloaded!`), 'success');
         },
         'image/jpeg',
         Math.max(0.7, Math.min(1, jpegQuality / 100))
@@ -2089,7 +2087,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
           onNotify(tr("🖼️ Баннер 2560×1440 экспортирован в PNG","🖼️ Banner 2560×1440 exported to PNG"), 'success');
         } else {
           onNotify(
-            `📥 ${ext.toUpperCase()} (${targetWidth}×${targetHeight}, прозрачный фон) скачан!`,
+            tr(`📥 ${ext.toUpperCase()} (${targetWidth}×${targetHeight}, прозрачный фон) скачан!`, `📥 ${ext.toUpperCase()} (${targetWidth}×${targetHeight}, transparent background) downloaded!`),
             'success'
           );
         }
@@ -2190,7 +2188,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     });
     downloadBlob(blob, `timeline_infographic_${timelineResolution}.svg`);
     onNotify(
-      `📥 Прозрачный SVG-таймлайн (${timelineResolution}) скачан для монтажа / FFmpeg!`,
+      tr(`📥 Прозрачный SVG-таймлайн (${timelineResolution}) скачан для монтажа / FFmpeg!`, `📥 Transparent SVG timeline (${timelineResolution}) downloaded for montage / FFmpeg!`),
       'success'
     );
   };
@@ -2209,7 +2207,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       if (!blob) return;
       downloadBlob(blob, `timeline_overlay_${rw}x${rh}_alpha.png`);
       onNotify(
-        `📥 Прозрачный PNG-оверлей (${rw}×${rh}, «${timelineFontEntry.primaryFamily}») скачан для FFmpeg!`,
+        tr(`📥 Прозрачный PNG-оверлей (${rw}×${rh}, «${timelineFontEntry.primaryFamily}») скачан для FFmpeg!`, `📥 Transparent PNG overlay (${rw}×${rh}, “${timelineFontEntry.primaryFamily}”) downloaded for FFmpeg!`),
         'success'
       );
     }, 'image/png');
@@ -3257,8 +3255,8 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                     }
                     title={
                       dockExportMode === 'youtube_optimized'
-                        ? `Оптимизировать под лимит YouTube < 5.8 МБ (${targetWidth}×${targetHeight} px)`
-                        : `Быстрый экспорт PNG Lossless (${targetWidth}×${targetHeight} px)`
+                        ? tr(`Оптимизировать под лимит YouTube < 5.8 МБ (${targetWidth}×${targetHeight} px)`, `Optimize for YouTube < 5.8 MB (${targetWidth}×${targetHeight} px)`)
+                        : tr(`Быстрый экспорт PNG Lossless (${targetWidth}×${targetHeight} px)`, `Quick PNG Lossless export (${targetWidth}×${targetHeight} px)`)
                     }
                     className="min-h-[40px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-[11px] font-extrabold flex items-center gap-1.5 cursor-pointer shadow-lg shadow-emerald-500/20 whitespace-nowrap shrink-0 disabled:opacity-60"
                   >
