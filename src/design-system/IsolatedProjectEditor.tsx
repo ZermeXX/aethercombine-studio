@@ -283,6 +283,20 @@ export function IsolatedProjectEditor({onExit}:{onExit:()=>void}){
   }catch{setError('Native image could not be saved. Existing stored images retained.');}
   finally{releaseAssetWrite();}
  }
+ const [voiceAssetUrl,setVoiceAssetUrl]=useState('');
+ useEffect(()=>{
+  setVoiceAssetUrl('');let cancelled=false;let url='';
+  if(active&&storage.current)void storage.current.getAsset(active.project.workspaceId,active.project.projectId,'master-voiceover').then(asset=>{
+   if(cancelled||!asset)return;url=URL.createObjectURL(asset.blob);setVoiceAssetUrl(url);
+  }).catch(()=>{});
+  return()=>{cancelled=true;if(url)URL.revokeObjectURL(url);};
+ },[active,imageRefresh]);
+ async function persistVoiceAsset(file:File,_duration:number,authorized:()=>boolean){
+  if(!active||!storage.current||!authorized()||!acquireAssetWrite())throw new Error('Project voice publication unavailable');
+  const db=storage.current,p=active.project;
+  try{await db.saveMasterVoiceover(p.workspaceId,p.projectId,p.revision,file,authorized);setImageRefresh(v=>v+1);setNotice(t('Project voiceover saved','Озвучка проекта сохранена'),'success');}
+  finally{releaseAssetWrite();}
+ }
  async function attachReleaseThumbnail(blob:Blob){
   if(!active||!storage.current||!acquireAssetWrite())return;
   const db=storage.current,scope=active.project;setError('');
@@ -364,7 +378,8 @@ export function IsolatedProjectEditor({onExit}:{onExit:()=>void}){
  <ThumbnailStudioView isolatedEditing onProjectReleaseThumbnail={blob=>void attachReleaseThumbnail(blob)} onProjectImageRemove={slot=>void removeNativeThumbnail(slot)} onProjectImageData={(slot,url)=>void persistNativeImage([slot],url)} onProjectImageFile={(slot,file)=>void persistNativeImage([slot],file)} projectImageUrls={imageUrls} initialSlots={nativeDraft.legacyExtras?.thumbnails as ComponentProps<typeof ThumbnailStudioView>['initialSlots']} onSlotsChange={onSlots} thumbTitle={title} onThumbTitleChange={v=>{setTitle(v);setDirty(true);}} thumbBadge={badge} onThumbBadgeChange={v=>{setBadge(v);setDirty(true);}} scriptContext={script} onSendToArtEditor={dataUrl=>void persistNativeImage(['art'],dataUrl,'art')} onNotify={setNotice}/>
  </fieldset>}
  {nativeDraft&&nativeTab==='voice'&&<fieldset disabled={busy||assetBusy} key={active?.project.projectId+':voice'} aria-label="Native Voice Studio">
- <VoiceStudioView isolatedEditing projectConnection={{hub,scope:busy?null:hubScope}} initialPreferences={nativeDraft.legacyExtras?.voice as ComponentProps<typeof VoiceStudioView>['initialPreferences']} onPreferencesChange={onVoice} scriptText={script} onScriptTextChange={v=>{setScript(v);setDirty(true);}} onMasterVoiceoverReady={()=>{}} onNotify={setNotice}/>
+ {voiceAssetUrl&&<div className="min-w-0 max-w-full"><p>{t('Stored master voiceover','Сохранённая озвучка')}</p><audio aria-label="Stored master voiceover" controls src={voiceAssetUrl} className="w-full max-w-full"/><a href={voiceAssetUrl} download="master_voiceover.mp3">master_voiceover.mp3</a></div>}
+ <VoiceStudioView isolatedEditing onProjectVoiceAsset={persistVoiceAsset} projectConnection={{hub,scope:busy?null:hubScope}} initialPreferences={nativeDraft.legacyExtras?.voice as ComponentProps<typeof VoiceStudioView>['initialPreferences']} onPreferencesChange={onVoice} scriptText={script} onScriptTextChange={v=>{setScript(v);setDirty(true);}} onMasterVoiceoverReady={()=>{}} onNotify={setNotice}/>
  </fieldset>}
  {nativeDraft&&nativeTab==='art'&&<fieldset disabled={busy||assetBusy} key={active?.project.projectId+':art'} aria-label="Native Image Art Editor">
  <p>Apply to cover A saves the flattened art result and cover A atomically. Unsaved canvas edits remain temporary.</p>
