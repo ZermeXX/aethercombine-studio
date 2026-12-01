@@ -1,7 +1,8 @@
 from playwright.sync_api import sync_playwright, expect
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    page = browser.new_page()
+    main_context = browser.new_context()
+    page = main_context.new_page()
     audit = """() => {
       window.__storageAudit = [];
       window.__auditEnabled = true;
@@ -1468,9 +1469,11 @@ with sync_playwright() as p:
     print("CI320_ART_INSPECTOR_UI_BROWSER_PASS")
     print("CI320_ART_LOCALIZATION_BROWSER_PASS")
     # Two independent pages share the same origin and persisted catalog.
-    peer_page=page.context.new_page()
+    peer_page=main_context.new_page()
     try:
         peer_page.goto(page.url)
+        assert peer_page.context == page.context
+        assert peer_page != page
         peer_page.get_by_role("button",name="Open isolated project editor").click()
         peer_page.get_by_role("button",name="Open native Image Art Editor").click()
         peer_lib=peer_page.locator("[data-art-library]")
@@ -1582,5 +1585,6 @@ with sync_playwright() as p:
         raise
     print("LEGACY_BOOT_MIGRATION_PASS")
     legacy.close()
+    main_context.close()
     browser.close()
     print("BROWSER_UI_ISOLATION_PASS")
