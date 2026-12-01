@@ -4,6 +4,7 @@ export function createArtSource(dataUrl:string,label:string,width:number,height:
 }
 export class ArtRevisionGate {
  private revision=0;
+ snapshot():number { return this.revision; }
  begin():number { return ++this.revision; }
  current(token:number):boolean { return token===this.revision; }
 }

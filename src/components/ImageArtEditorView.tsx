@@ -2043,8 +2043,9 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   const handleExportYouTubeOptimized6Mb = async () => {
     if (!sourceCanvasRef.current || isOptimizingYtExport) return;
     const epoch=exportEpoch.current;
+    const sourceToken=sourceGate.current.snapshot();
     const source=sourceCanvasRef.current;
-    const valid=()=>epoch===exportEpoch.current&&source===sourceCanvasRef.current;
+    const valid=()=>epoch===exportEpoch.current&&sourceGate.current.current(sourceToken)&&source===sourceCanvasRef.current;
     setIsOptimizingYtExport(true);
     const MAX_YT_BANNER_BYTES = Math.floor(5.8 * 1024 * 1024); // строго < 5.8 МБ (лимит YouTube 6 МБ)
     const baseName = `aether_art_${targetWidth}x${targetHeight}`;
@@ -2116,8 +2117,9 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       return;
     }
     const epoch=exportEpoch.current;
+    const sourceToken=sourceGate.current.snapshot();
     const source=sourceCanvasRef.current;
-    const valid=()=>epoch===exportEpoch.current&&source===sourceCanvasRef.current;
+    const valid=()=>epoch===exportEpoch.current&&sourceGate.current.current(sourceToken)&&source===sourceCanvasRef.current;
     const baseName = `aether_art_${targetWidth}x${targetHeight}`;
 
     if (format === 'svg') {
@@ -2269,8 +2271,9 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
   const handleDownloadTimelinePngTransparent = async () => {
     const epoch=exportEpoch.current;
+    const sourceToken=sourceGate.current.snapshot();
     await ensureFontEntryLoaded(timelineFontEntry);
-    if(epoch!==exportEpoch.current)return;
+    if((epoch!==exportEpoch.current||!sourceGate.current.current(sourceToken)))return;
     const [rw, rh] = timelineResolution === '3840x2160' ? [3840, 2160] : [1920, 1080];
     const out = renderTimelineCanvasTransparent({
       events: parsedTimelineEvents,
@@ -2280,7 +2283,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       fontEntry: timelineFontEntry
     });
     out.toBlob(blob => {
-      if (!blob || epoch!==exportEpoch.current) return;
+      if (!blob || (epoch!==exportEpoch.current||!sourceGate.current.current(sourceToken))) return;
       downloadBlob(blob, `timeline_overlay_${rw}x${rh}_alpha.png`);
       onNotify(
         tr(`📥 Прозрачный PNG-оверлей (${rw}×${rh}, «${timelineFontEntry.primaryFamily}») скачан для FFmpeg!`, `📥 Transparent PNG overlay (${rw}×${rh}, “${timelineFontEntry.primaryFamily}”) downloaded for FFmpeg!`),
