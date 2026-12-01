@@ -1,6 +1,6 @@
 import {ContextHelp} from '../../design-system/ContextHelp';
 import {artProvenanceHelp} from '../../design-system/helpLibrary';
-import React,{useState} from 'react';
+import React,{useState,useEffect} from 'react';
 import {emptyProvenance,verifyAssetIntegrity,validateProvenance,type Provenance} from './assetMetadata';
 import type {VisualAsset} from './visualAssets';
 export function AssetInspector({asset,items,language,disabled,onSave}:{asset:VisualAsset;items:VisualAsset[];language:'ru'|'en';disabled:boolean;onSave:(p:Provenance)=>void}){
@@ -9,6 +9,7 @@ export function AssetInspector({asset,items,language,disabled,onSave}:{asset:Vis
  const [integrity,setIntegrity]=useState<'unchecked'|'verified'|'failed'>('unchecked');
  const [invalid,setInvalid]=useState(false);
  const m=asset.metadata;
+ useEffect(()=>{setDraft(asset.metadata?.provenance??emptyProvenance);setInvalid(false);},[asset.id,asset.metadata?.provenanceRevision]);
  return <details data-art-inspector className="w-full min-w-0 break-words"><summary>{tr('Инспектор ресурса','Asset Inspector')}</summary>
  <p>{tr('Происхождение и исторический контекст','Historical Provenance')}</p><ContextHelp entry={artProvenanceHelp} language={language}/>
  <label>{tr('Происхождение','Source type')}<select className="block max-w-full" data-art-provenance-type value={draft.sourceType} disabled={disabled||!m} onChange={e=>setDraft({...draft,sourceType:e.target.value as Provenance['sourceType']})}>{([['unknown',tr('Неизвестно','Unknown')],['archival',tr('Архивный материал','Archival')],['reference',tr('Исторический референс','Historical reference')],['illustration',tr('Иллюстрация','Illustration')],['ai-generated',tr('Создано ИИ','AI-generated')],['map',tr('Карта / схема','Map / diagram')]]).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
