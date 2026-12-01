@@ -96,11 +96,19 @@ async function main(){
  const catalogs=Array.from({length:5},(_,i)=>createProject(i===4?'the_whisker_trio':'histoviva','Quota '+i));
  const quotaRegistry=new ProjectStorage(await openProjectDatabase());
  try{for(const p of catalogs)await quotaRegistry.createProject(p);}finally{quotaRegistry.close();}
+ // Seed the actual V1 database before opening V2.
+ const legacyAsset={id:crypto.randomUUID(),file:new File([new Uint8Array([1])],'legacy.png',{type:'image/png'}),category:'image' as const};
+ const legacyKey=JSON.stringify([catalogs[0].workspaceId,catalogs[0].projectId]);
+ await new Promise<void>((resolve,reject)=>{const r=indexedDB.open('nexus-art-assets-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('catalogs');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result;const tx=db.transaction('catalogs','readwrite');tx.objectStore('catalogs').put([legacyAsset],legacyKey);tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>{db.close();reject(tx.error);};};});
  const store=await AssetStore.open();
  const mib=1024*1024;
  const asset=(size:number)=>({id:crypto.randomUUID(),file:new File([new Uint8Array(size)],'quota.png',{type:'image/png'}),category:'image' as const});
  const reject=async (work:Promise<void>,message:string)=>{let error:unknown;try{await work;}catch(e){error=e;}if(!(error instanceof Error)||error.message!==message)throw new Error('Expected quota rejection: '+message+'; got '+String(error));};
  try{
+  const migrated=await store.list(catalogs[0]);
+  if(migrated.length!==1||migrated[0].id!==legacyAsset.id||migrated[0].file.size!==1)throw new Error('V1 migration lost asset');
+  await store.remove(catalogs[0],legacyAsset.id);
+  await reject(store.add(catalogs[0],legacyAsset),'Asset ID already used');
   for(let i=0;i<30;i++)await store.add(catalogs[0],asset(1));
   await reject(store.add(catalogs[0],asset(1)),'asset-limit-or-type');
   const count=await store.list(catalogs[0]);if(count.length!==30)throw new Error('Count quota rollback');
@@ -184,9 +192,12 @@ async function main(){
   // Intercept only the third real registry read (postcommit), archive through the public API.
   const originalGet=ProjectStorage.prototype.getProject;
   let reads=0,observed=false;
+  const competing=await AssetStore.open();
+  let pending:Promise<unknown>|undefined;
   ProjectStorage.prototype.getProject=async function(workspaceId,projectId){
    if(projectId===owner.projectId&&++reads===3){
     observed=(await lifecycle.list(updated)).some(a=>a.id===raceDerived.id);
+    pending=competing.remove(updated,original.id).then(()=>null,e=>e);
     await registry.archiveProject(updated.workspaceId,updated.projectId,updated.revision);
    }
    return originalGet.call(this,workspaceId,projectId);
@@ -194,6 +205,7 @@ async function main(){
   try{
    await reject(lifecycle.addDerivative(updated,raceDerived,()=>true),'Project revision conflict after write');
   }finally{ProjectStorage.prototype.getProject=originalGet;}
+  try{if(!pending||!(await pending instanceof Error))throw new Error('Competing write escaped compensation guard');}finally{competing.close();}
   if(!observed||reads!==3||(await lifecycle.list(updated)).some(a=>a.id===raceDerived.id))throw new Error('Compensation did not remove committed derivative');
   console.log('CI320_ART_COMPENSATION_BROWSER_PASS');
   await reject(lifecycle.addDerivative(owner,derived,()=>true),'Project revision conflict');
