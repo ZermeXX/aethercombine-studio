@@ -1140,6 +1140,24 @@ with sync_playwright() as p:
     expect(canvas).to_have_attribute("data-ci309-identity","retained")
     library.locator("summary").click()
     print("CI317_ART_LIBRARY_BROWSER_PASS")
+    library.locator("summary").click()
+    expect(library.locator("[data-art-library-thumbnail]")).to_have_count(1)
+    library.locator("[data-art-library-search]").fill("")
+    library.locator("[data-art-library-import]").set_input_files({"name":"broken.png","mimeType":"image/png","buffer":b"invalid"})
+    expect(library.get_by_role("alert")).to_be_visible()
+    expect(library.locator("[data-art-library-open]")).to_have_count(1)
+    # Real 4096x2160 RGBA image; solid rows compress efficiently.
+    lw,lh=4096,2160
+    large=bytes.fromhex("89504e470d0a1a0a")+png_chunk(b"IHDR",struct.pack(">IIBBBBB",lw,lh,8,6,0,0,0))+png_chunk(b"IDAT",zlib.compress((b"\x00"+bytes((40,80,120,255))*lw)*lh))+png_chunk(b"IEND",b"")
+    library.locator("[data-art-library-import]").set_input_files({"name":"large.png","mimeType":"image/png","buffer":large})
+    expect(library.locator("[data-art-library-thumbnail]")).to_have_count(2,timeout=20000)
+    library.locator("[data-art-library-search]").fill("large.png")
+    old_revision=revision.get_attribute("data-art-source-revision")
+    library.locator("[data-art-library-open]").click()
+    page.wait_for_function("(old) => document.querySelector('[data-art-document-version]')?.getAttribute('data-art-source-revision') !== old",arg=old_revision,timeout=30000)
+    expect(canvas).to_have_attribute("data-ci309-identity","retained")
+    library.locator("summary").click()
+    print("CI318_ART_LIBRARY_SAFETY_BROWSER_PASS")
     page.get_by_role("button",name="Close native module").click()
 
 
