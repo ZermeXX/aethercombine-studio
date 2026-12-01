@@ -11,3 +11,6 @@ Metadata, immutable original, derivative lineage, integrity, revision guard, sto
 
 ## Compensation boundary
 After derivative commit, re-read project and source authorization; on failure remove only the matching newly written derivative. This is best-effort compensation, not atomic across databases: another tab can observe the write before confirmation, a crash can interrupt cleanup, and project changes after confirmation remain possible. Full isolation requires a shared transaction or a protocol honored by all writers; protected ProjectStorage is unchanged.
+
+## Provenance hardening
+Provenance is a user-supplied snapshot copied from the live original when a derivative is created; subsequent edits do not propagate. URLs must be absolute HTTP(S), without credentials or whitespace. Metadata writes check registry revision before and after commit, and conditionally restore previous provenance on conflict. Compensation remains best effort and cannot distinguish identical concurrent writes (ABA); no cross-database atomicity or crash recovery is claimed. Metadata V2 identity and dimensions remain in the asset envelope and catalog key; backup v1 excludes this catalog. Inspector contextual help is inline, not yet integrated into global Smart Help.

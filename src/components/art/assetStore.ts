@@ -24,7 +24,7 @@ export class AssetStore {
    await verifyAssetIntegrity(parent);
    const latest=await storage.getProject(project.workspaceId,project.projectId);
    if(!latest||latest.archived||latest.revision!==project.revision)throw new Error('Project revision conflict');
-   await this.change(project,items=>{const live=items.find(a=>a.id===parent.id);if(!live||live.metadata?.sha256!==parent.metadata?.sha256)throw new Error('Original changed');return addVisualAsset(items,{...asset,...inspected});},authorized);
+   await this.change(project,items=>{const live=items.find(a=>a.id===parent.id);if(!live||live.metadata?.sha256!==parent.metadata?.sha256)throw new Error('Original changed');return addVisualAsset(items,{...asset,...inspected,metadata:{...asset.metadata!,provenance:live.metadata?.provenance?{...live.metadata.provenance}:undefined}});},authorized);
    try{
     const confirmed=await storage.getProject(project.workspaceId,project.projectId);
     if(!confirmed||confirmed.archived||confirmed.revision!==project.revision||!authorized())throw new Error('Project revision conflict after write');
@@ -43,11 +43,22 @@ export class AssetStore {
    const asset=(await this.list(project)).find(a=>a.id===id);
    if(!asset?.metadata)throw new Error('Metadata required');
    await verifyAssetIntegrity(asset);
-   await this.change(project,items=>items.map(a=>{
-    if(a.id!==id)return a;
-    if(!a.metadata||a.metadata.sha256!==asset.metadata?.sha256||JSON.stringify(a.metadata.provenance)!==JSON.stringify(expected))throw new Error('Metadata conflict');
-    return {...a,metadata:{...a.metadata,provenance:{...provenance}}};
-   }));
+   const latest=await storage.getProject(project.workspaceId,project.projectId);
+   if(!latest||latest.archived||latest.revision!==project.revision)throw new Error('Project revision conflict');
+   const same=(a:Provenance|undefined,b:Provenance|undefined)=>JSON.stringify(a)===JSON.stringify(b);
+   const next={...provenance};
+   await this.change(project,items=>{
+    const a=items.find(a=>a.id===id);
+    if(!a?.metadata||a.metadata.sha256!==asset.metadata?.sha256||!same(a.metadata.provenance,expected))throw new Error('Metadata conflict');
+    return items.map(x=>x.id===id?{...x,metadata:{...a.metadata!,provenance:next}}:x);
+   });
+   try{
+    const confirmed=await storage.getProject(project.workspaceId,project.projectId);
+    if(!confirmed||confirmed.archived||confirmed.revision!==project.revision)throw new Error('Project revision conflict after write');
+   }catch(e){
+    await this.change(project,items=>items.map(a=>a.id===id&&a.metadata&&a.metadata.sha256===asset.metadata?.sha256&&same(a.metadata.provenance,next)?{...a,metadata:{...a.metadata,provenance:expected}}:a));
+    throw e;
+   }
   }finally{storage.close();}
  }
  remove(project:ProjectRecord,id:string){return this.change(project,items=>{if(items.some(a=>a.metadata?.parentAssetId===id))throw new Error('Original has derivatives');return items.filter(a=>a.id!==id);});}
