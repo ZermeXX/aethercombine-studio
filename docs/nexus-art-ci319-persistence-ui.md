@@ -1,0 +1,2 @@
+# CI319 persistence UI
+Explicit catalog selection from current workspace registry, session default. No implicit active project binding. Catalog switch discards session list; selection not persisted. Persistent import, removal and recategorization use transactions. Global logical quota 128 MiB including estimated thumbnail strings, per catalog encoded 32 MiB/30 files. Browser persistence and project switch tests pending; workspace changes while mounted and project deletion lifecycle require further audit. Export and full localization pending.
