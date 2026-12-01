@@ -577,7 +577,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const projectScope=projectConnection?.scope;
   const projectAccounts=isolatedEditing&&projectHub&&projectScope?listProjectVoiceAccounts(projectHub,projectScope,provider):[];
   const selectedProjectAccount=projectAccounts.find(a=>a.id===projectAccount);
-  const projectIdentity=selectedProjectAccount&&projectScope?JSON.stringify([projectScope,provider,selectedProjectAccount.id,selectedProjectAccount.expiresAt]):'';
+  const projectIdentity=selectedProjectAccount&&projectScope?JSON.stringify([projectScope,provider,selectedProjectAccount.id,selectedProjectAccount.expiresAt,selectedProjectAccount.instance]):'';
   useEffect(()=>{if(!projectHub)return;const timer=setInterval(()=>refreshAccounts(v=>v+1),500);return()=>clearInterval(timer);},[projectHub]);
   useEffect(()=>{setProjectAccount('');},[projectScope,provider]);
   useEffect(()=>{setProjectHealth(null);if(!projectIdentity||!projectHub||!projectScope)return;
@@ -857,7 +857,9 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const catalogRequestVersion = useRef(0);
   const notifyCatalogRef = useRef(onNotify);
   notifyCatalogRef.current = onNotify;
+  const catalogAbort=useRef<AbortController|null>(null);
   const fetchElevenLabsVoicesCatalog = useCallback(async () => {
+    catalogAbort.current?.abort();const controller=new AbortController();catalogAbort.current=controller;
     const version = ++catalogRequestVersion.current;
     const current = () => catalogRequestVersion.current === version;
     if (isolatedEditing && !projectIdentity) {setCatalogOwner(null);setElevenLabsVoices(DEFAULT_ELEVENLABS_VOICES);return;}
@@ -881,7 +883,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
         if(!res.ok)throw new Error('Catalog HTTP '+res.status);
         return res.json();
       };
-      const data = (isolatedEditing?await projectExecute(load,new AbortController().signal):await load(activeElevenLabsKey)) as {
+      const data = (isolatedEditing?await projectExecute(load,controller.signal):await load(activeElevenLabsKey)) as {
         voices?: Array<{
           voice_id: string;
           name: string;
@@ -946,7 +948,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     if (provider === 'elevenlabs') {
       void fetchElevenLabsVoicesCatalog();
     }
-    return () => { ++catalogRequestVersion.current; };
+    return () => { ++catalogRequestVersion.current;catalogAbort.current?.abort(); };
   }, [provider, isolatedEditing, fetchElevenLabsVoicesCatalog]);
 
   const toggleFavoriteVoice = (voiceId: string) => {
@@ -1044,7 +1046,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const formatDemoTime = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
 
   const handlePlayVoiceDemo = async (voice: StudioVoiceItem) => {
-    if (isolatedEditing && !projectIdentity) return;
+    if (isolatedEditing && (!projectIdentity||!projectHub||!projectScope||!projectHub.hasGrant(projectScope,projectAccount))) return;
     if (playingDemoId === voice.id && audioPlayerRef.current) { toggleDemoPause(); return; }
     stopVoiceDemo();
     if (provider === 'edgetts') {
@@ -1195,6 +1197,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       };
       const {blob,duration}=await (isolatedEditing?projectExecute(perform,controller.signal):perform(runKey,controller.signal));
       controller.signal.throwIfAborted();
+      if(isolatedEditing&&(!projectHub||!projectScope||!projectHub.hasGrant(projectScope,projectAccount)||!projectHub.listAccounts().some(a=>a.id===projectAccount&&a.instance===selectedProjectAccount?.instance)))throw new Error('Project account revoked');
       const file = new File([blob], 'master_voiceover.mp3', { type: 'audio/mpeg' });
       const url = URL.createObjectURL(blob);
       if (generatedAudioUrl) URL.revokeObjectURL(generatedAudioUrl);
