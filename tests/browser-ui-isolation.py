@@ -1190,6 +1190,50 @@ with sync_playwright() as p:
     page.evaluate("window.__restoreArtEncoder()")
     print("CI319_ART_SOURCE_EXPORT_RACE_BROWSER_PASS")
 
+    # Exercise both remaining asynchronous export paths using the actual encoder.
+    for tool,button,prefix in (("export","YouTube Optimized","aether_art_"),("timeline","Скачать .PNG (FFmpeg)","timeline_overlay_")):
+        workspace.locator(f'[data-art-nav="{tool}"]').click()
+        page.evaluate("""() => {
+          const original=HTMLCanvasElement.prototype.toBlob;
+          const click=HTMLAnchorElement.prototype.click;
+          window.__ci319Async=[];
+          window.__ci319Clicks=0;
+          HTMLCanvasElement.prototype.toBlob=function(cb,...args){original.call(this,blob=>window.__ci319Async.push(()=>cb(blob)),...args);};
+          HTMLAnchorElement.prototype.click=function(){if(this.download)window.__ci319Clicks++;return click.call(this);};
+          window.__ci319RestoreAsync=()=>{HTMLCanvasElement.prototype.toBlob=original;HTMLAnchorElement.prototype.click=click;};
+        }""")
+        try:
+            art.get_by_role("button",name=button,exact=tool=="timeline").click()
+            page.wait_for_function("window.__ci319Async.length === 1",timeout=60000)
+            old_revision=revision.get_attribute("data-art-source-revision")
+            art.locator('input[type="file"][accept="image/*"]').set_input_files({"name":"ci319-async-source.png","mimeType":"image/png","buffer":fixture})
+            page.wait_for_function("(old) => document.querySelector('[data-art-document-version]')?.getAttribute('data-art-source-revision') !== old",arg=old_revision)
+            page.evaluate("window.__ci319Async.shift()()")
+            page.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            assert page.evaluate("window.__ci319Clicks") == 0
+        finally:
+            page.evaluate("window.__ci319RestoreAsync()")
+        with page.expect_download(timeout=60000) as fresh:
+            art.get_by_role("button",name=button,exact=tool=="timeline").click()
+        assert fresh.value.failure() is None
+        assert fresh.value.suggested_filename.startswith(prefix)
+        if tool=="export":
+            assert Path(fresh.value.path()).stat().st_size <= int(5.8*1024*1024)
+        else:
+            assert Path(fresh.value.path()).read_bytes()[:8] == bytes.fromhex("89504e470d0a1a0a")
+    print("CI319_ART_OPTIMIZED_TIMELINE_RACE_BROWSER_PASS")
+    # Check the new catalog controls in both languages without remounting.
+    for lang,summary,load,session in (("en","Visual asset library","Load project catalogs","Session only"),("ru","Библиотека ресурсов","Загрузить каталоги проектов","Только сессия")):
+        workspace.locator(f'[data-art-language="{lang}"]').click()
+        lib=workspace.locator("[data-art-library]")
+        expect(lib.locator("summary")).to_have_text(summary)
+        lib.locator("summary").click()
+        expect(lib.get_by_role("button",name=load,exact=True)).to_be_visible()
+        expect(lib.locator("[data-art-library-project] option").first).to_have_text(session)
+        lib.locator("summary").click()
+    print("CI319_ART_CATALOG_LOCALIZATION_BROWSER_PASS")
+
+
     library=workspace.locator("[data-art-library]")
     library.locator("summary").click()
     library.locator("[data-art-library-import]").set_input_files({"name":"ci317-library.png","mimeType":"image/png","buffer":fixture})

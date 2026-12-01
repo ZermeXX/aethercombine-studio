@@ -2068,6 +2068,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
       const off = buildFullResExportCanvas(exportBackdropColor || '#090D16');
       let bestBlob = await canvasToBlobAsync(off, 'image/jpeg', 0.98);
+      if (!valid()) return;
       let bestQ = 0.98;
 
       if (!bestBlob || bestBlob.size > MAX_YT_BANNER_BYTES) {
@@ -2077,6 +2078,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
         for (let step = 0; step < 8; step++) {
           const mid = Number(((low + high) / 2).toFixed(3));
           const candidate = await canvasToBlobAsync(off, 'image/jpeg', mid);
+          if (!valid()) return;
           if (!candidate) break;
           if (candidate.size <= MAX_YT_BANNER_BYTES) {
             bestBlob = candidate;
@@ -2093,7 +2095,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       }
 
       if (!valid()) return;
-      if (!bestBlob) {
+      if (!bestBlob || bestBlob.size > MAX_YT_BANNER_BYTES) {
         onNotify(tr("Не удалось сформировать оптимизированный файл для YouTube.","Could not create optimized YouTube file."), 'error');
         return;
       }
