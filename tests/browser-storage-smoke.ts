@@ -127,7 +127,23 @@ async function main(){
   const derived=await createDerivative(original,file,crypto.randomUUID());
   await reject(lifecycle.addDerivative(other,derived,()=>true),'Missing original');
   await reject(lifecycle.addDerivative(owner,derived,()=>false),'Project revision conflict');
-  await registry.archiveProject(owner.workspaceId,owner.projectId,owner.revision);
+  const updated=await registry.saveProject({...owner,name:'Updated lifecycle owner'},owner.revision);
+  await reject(lifecycle.addDerivative(owner,derived,()=>true),'Project revision conflict');
+  // Intercept only the third real registry read (postcommit), archive through the public API.
+  const originalGet=ProjectStorage.prototype.getProject;
+  let reads=0,observed=false;
+  ProjectStorage.prototype.getProject=async function(workspaceId,projectId){
+   if(projectId===owner.projectId&&++reads===3){
+    observed=(await lifecycle.list(updated)).some(a=>a.id===derived.id);
+    await registry.archiveProject(updated.workspaceId,updated.projectId,updated.revision);
+   }
+   return originalGet.call(this,workspaceId,projectId);
+  };
+  try{
+   await reject(lifecycle.addDerivative(updated,derived,()=>true),'Project revision conflict after write');
+  }finally{ProjectStorage.prototype.getProject=originalGet;}
+  if(!observed||reads!==3||(await lifecycle.list(updated)).some(a=>a.id===derived.id))throw new Error('Compensation did not remove committed derivative');
+  console.log('CI320_ART_COMPENSATION_BROWSER_PASS');
   await reject(lifecycle.addDerivative(owner,derived,()=>true),'Project revision conflict');
   if((await lifecycle.list(owner)).length!==1||(await lifecycle.list(other)).length!==0)throw new Error('Lifecycle rollback failed');
   console.log('CI320_ART_REVISION_GUARD_PASS');
