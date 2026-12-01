@@ -1062,6 +1062,26 @@ with sync_playwright() as p:
         assert workspace.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), f"Art workspace overflow at {viewport_width}"
     page.set_viewport_size({"width":1280,"height":800})
     print("CI309_ART_PREMIUM_WORKSPACE_PASS")
+    # CI310: compact inspector and collapse must preserve canvas and controls.
+    workspace.locator("[data-art-compact-toggle]").click()
+    workspace.locator('[data-art-nav="mask"]').click()
+    expect(workspace.locator('[data-art-tool="mask"]')).to_be_visible()
+    expect(workspace.locator('[data-art-tool="effects"]')).to_be_hidden()
+    workspace.locator('[data-art-nav="transform"]').click()
+    expect(workspace.locator('[data-art-tool="transform"]')).to_be_visible()
+    workspace.locator("[data-art-collapse-toggle]").click()
+    expect(workspace.locator("[data-art-inspector]")).to_be_hidden()
+    expect(canvas).to_be_visible()
+    workspace.locator('[data-art-nav="effects"]').click()
+    expect(workspace.locator('[data-art-tool="effects"]')).to_be_visible()
+    expect(canvas).to_have_attribute("data-ci309-identity","retained")
+    workspace.locator("[data-art-compact-toggle]").click()
+    expect(workspace.locator('[data-art-tool="mask"]')).to_be_visible()
+    for viewport_width in (320,768,1280):
+        page.set_viewport_size({"width":viewport_width,"height":800})
+        assert workspace.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    page.set_viewport_size({"width":1280,"height":800})
+    print("CI310_ART_ADVANCED_UI_PASS")
     page.get_by_role("button",name="Close native module").click()
 
 

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useLayoutEffect } from 'react';
 
 const tools = [
   ['import','Импорт','Import','Загрузите исходное изображение.','Load a source image.'],
@@ -13,7 +13,7 @@ type Tool = typeof tools[number][0];
 type Language = 'ru' | 'en';
 
 export function ArtToolRail({language, active, onSelect}: {language: Language; active: Tool; onSelect: (tool: Tool) => void}) {
-  return <nav aria-label={language === 'ru' ? 'Инструменты Nexus Art' : 'Nexus Art tools'} className="flex flex-wrap gap-2 min-w-0">
+  return <nav aria-label={language === 'ru' ? 'Инструменты Nexus Art' : 'Nexus Art tools'} className="flex flex-wrap gap-2 min-w-0 xl:flex-col xl:items-stretch">
     {tools.map(([id,ru,en]) => <button key={id} type="button" data-art-nav={id} aria-pressed={active === id}
       onClick={() => onSelect(id)} className={`min-h-[44px] px-3 rounded-xl border text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 ${active === id ? 'border-cyan-400 text-cyan-200 bg-cyan-500/15' : 'border-white/10 text-white/80 bg-white/5'}`}>{language === 'ru' ? ru : en}</button>)}
   </nav>;
@@ -24,21 +24,54 @@ export function ArtWorkspace({children}: React.PropsWithChildren) {
   const [language, setLanguage] = useState<Language>('ru');
   const [active, setActive] = useState<Tool>('import');
   const [help, setHelp] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    el.dataset.artCompact = String(compact);
+    el.dataset.artActive = active;
+    el.dataset.artCollapsed = String(collapsed);
+  }, [compact, active, collapsed]);
   const current = tools.find(tool => tool[0] === active)!;
   function select(tool: Tool) {
     setActive(tool);
+    setCollapsed(false);
+    if (root.current) { root.current.dataset.artActive = tool; root.current.dataset.artCollapsed = 'false'; }
     const target = root.current?.querySelector<HTMLElement>(`[data-art-tool="${tool}"]`);
     target?.focus({preventScroll:true});
     target?.scrollIntoView({block:'nearest', inline:'nearest'});
   }
   return <div ref={root} data-art-workspace className="space-y-4 w-full max-w-full min-w-0 overflow-x-hidden">
-    <div className="aether-surface rounded-2xl border border-cyan-400/20 p-3 sm:p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <style>{`
+      [data-art-workspace][data-art-collapsed="true"] [data-art-inspector] { display:none; }
+      [data-art-workspace][data-art-collapsed="true"] [data-art-viewport] { grid-column:1 / -1; }
+      [data-art-workspace][data-art-compact="true"] [data-art-inspector] > [data-art-tool] { display:none; }
+      [data-art-workspace][data-art-compact="true"][data-art-active="mask"] [data-art-inspector] > [data-art-tool="mask"],
+      [data-art-workspace][data-art-compact="true"][data-art-active="geometry"] [data-art-inspector] > [data-art-tool="geometry"],
+      [data-art-workspace][data-art-compact="true"][data-art-active="transform"] [data-art-inspector] > [data-art-tool="geometry"],
+      [data-art-workspace][data-art-compact="true"][data-art-active="effects"] [data-art-inspector] > [data-art-tool="effects"],
+      [data-art-workspace][data-art-compact="true"][data-art-active="timeline"] [data-art-inspector] > [data-art-tool="timeline"],
+      [data-art-workspace][data-art-compact="true"][data-art-active="import"] [data-art-inspector] > [data-art-tool],
+      [data-art-workspace][data-art-compact="true"][data-art-active="export"] [data-art-inspector] > [data-art-tool] { display:block; }
+      [data-art-workspace] button:focus-visible { outline:2px solid #67e8f9; outline-offset:2px; }
+      @media(min-width:1280px) {
+        [data-art-workspace] { display:grid; grid-template-columns: minmax(104px, 132px) minmax(0,1fr); gap:12px; }
+        [data-art-workspace] > [data-art-shell] { grid-row:1 / 3; align-self:start; margin:0; }
+        [data-art-workspace] > :not(style):not([data-art-shell]) { grid-column:2; margin:0; }
+      }
+    `}</style>
+    <div data-art-shell className="aether-surface rounded-2xl border border-cyan-400/20 p-3 space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
         <h2 className="text-base font-bold text-cyan-100">Nexus Art · {language === 'ru' ? 'Рабочая область' : 'Workspace'}</h2>
         <div className="flex flex-wrap gap-2">
           {(['ru','en'] as const).map(lang => <button key={lang} type="button" aria-pressed={language === lang} data-art-language={lang} onClick={() => setLanguage(lang)} className="min-h-[44px] px-3 rounded-lg border border-white/15 focus-visible:outline focus-visible:outline-cyan-300">{lang.toUpperCase()}</button>)}
           <button type="button" data-art-help-toggle aria-expanded={help} onClick={() => setHelp(v => !v)} className="min-h-[44px] px-3 rounded-lg border border-white/15 focus-visible:outline focus-visible:outline-cyan-300">{language === 'ru' ? 'Помощь' : 'Smart Help'}</button>
         </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" data-art-compact-toggle aria-pressed={compact} onClick={() => {setCompact(v => !v); setCollapsed(false);}} className="min-h-[44px] px-2 rounded-lg border border-white/15 text-xs">{language === 'ru' ? 'Активный инструмент' : 'Active tool'}</button>
+        <button type="button" data-art-collapse-toggle aria-expanded={!collapsed} onClick={() => setCollapsed(v => !v)} className="min-h-[44px] px-2 rounded-lg border border-white/15 text-xs">{language === 'ru' ? (collapsed ? 'Показать настройки' : 'Скрыть настройки') : (collapsed ? 'Show inspector' : 'Hide inspector')}</button>
       </div>
       <ArtToolRail language={language} active={active} onSelect={select}/>
       {help && <p data-art-help role="status" className="text-sm text-white/80 break-words">{current[language === 'ru' ? 3 : 4]}</p>}

@@ -1,0 +1,2 @@
+# CI310 — Advanced Premium UI (increment 1)
+Desktop vertical navigation, responsive wrapping mobile navigation, optional active-tool inspector, collapse/reopen without unmounting controls, keyboard focus styling, bilingual new controls. Existing CI309 default all-tools mode preserved. Import/export remain outside inspector; selecting either in compact mode shows all inspector groups. No engine, provider, storage or workflow changes. Full legacy RU/EN localization and visual acceptance remain pending; no claim of completion. Regression #306 required. CI305 freeze unchanged.
