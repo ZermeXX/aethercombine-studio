@@ -579,7 +579,8 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const projectScope=projectConnection?.scope;
   const projectAccounts=isolatedEditing&&projectHub&&projectScope?listProjectVoiceAccounts(projectHub,projectScope,provider):[];
   const selectedProjectAccount=projectAccounts.find(a=>a.id===projectAccount);
-  const projectIdentity=selectedProjectAccount&&projectScope?JSON.stringify([projectScope,provider,selectedProjectAccount.id,selectedProjectAccount.expiresAt,selectedProjectAccount.instance]):'';
+  const grantIdentity=projectHub&&projectScope?projectHub.grantIdentity(projectScope,projectAccount):undefined;
+  const projectIdentity=selectedProjectAccount&&projectScope?JSON.stringify([projectScope,provider,selectedProjectAccount.id,selectedProjectAccount.expiresAt,selectedProjectAccount.instance,grantIdentity]):'';
   useEffect(()=>{if(!projectHub)return;const timer=setInterval(()=>refreshAccounts(v=>v+1),500);return()=>clearInterval(timer);},[projectHub]);
   useEffect(()=>{setProjectAccount('');},[projectScope,provider]);
   useEffect(()=>{setProjectHealth(null);if(!projectIdentity||!projectHub||!projectScope)return;
@@ -1199,12 +1200,14 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       };
       const {blob,duration}=await (isolatedEditing?projectExecute(perform,controller.signal):perform(runKey,controller.signal));
       controller.signal.throwIfAborted();
-      if(isolatedEditing&&(!projectHub||!projectScope||!projectHub.hasGrant(projectScope,projectAccount)||!projectHub.listAccounts().some(a=>a.id===projectAccount&&a.instance===selectedProjectAccount?.instance)))throw new Error('Project account revoked');
+      if(isolatedEditing&&(!projectHub||!projectScope||projectHub.grantIdentity(projectScope,projectAccount)!==grantIdentity||!projectHub.listAccounts().some(a=>a.id===projectAccount&&a.instance===selectedProjectAccount?.instance)))throw new Error('Project account revoked');
       const file = new File([blob], 'master_voiceover.mp3', { type: 'audio/mpeg' });
       if(isolatedEditing){
         if(!onProjectVoiceAsset)throw new Error('Project asset storage unavailable');
-        await onProjectVoiceAsset(file,duration,()=>!controller.signal.aborted&&!!projectHub&&!!projectScope&&projectHub.hasGrant(projectScope,projectAccount)&&projectHub.listAccounts().some(a=>a.id===projectAccount&&a.instance===selectedProjectAccount?.instance),provider);
+        await onProjectVoiceAsset(file,duration,()=>!controller.signal.aborted&&!!projectHub&&!!projectScope&&projectHub.grantIdentity(projectScope,projectAccount)===grantIdentity&&projectHub.hasGrant(projectScope,projectAccount)&&projectHub.listAccounts().some(a=>a.id===projectAccount&&a.instance===selectedProjectAccount?.instance),provider);
       }
+      controller.signal.throwIfAborted();
+      if(isolatedEditing&&projectHub&&projectScope&&projectHub.grantIdentity(projectScope,projectAccount)!==grantIdentity)throw new Error('Project permission changed');
       const url = URL.createObjectURL(blob);
       if (generatedAudioUrl) URL.revokeObjectURL(generatedAudioUrl);
       setGeneratedAudioUrl(url);
