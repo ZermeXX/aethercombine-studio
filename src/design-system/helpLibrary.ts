@@ -144,3 +144,5 @@ restore: {
   }
 }
 } satisfies Record<string, BilingualHelp>;
+
+export const artProvenanceHelp = {ru:{summary:'Происхождение визуального ресурса.',effect:'Сохраняет сведения пользователя отдельно от байтов изображения.',whenOn:'Когда известен источник или нужна маркировка реконструкции.',whenOff:'Не угадывайте автора или лицензию.',recommended:'Указывайте проверяемый URL и оставляйте неизвестные сведения пустыми.',example:'Архивная карта с URL каталога.',limitations:'SHA-256 не подтверждает историческую достоверность; производные наследуют снимок сведений.'},en:{summary:'Visual asset provenance.',effect:'Stores user-supplied information separately from image bytes.',whenOn:'When a source is known or reconstruction needs labeling.',whenOff:'Do not guess authorship or license.',recommended:'Use a verifiable URL and leave unknown fields empty.',example:'Archival map with catalog URL.',limitations:'SHA-256 does not verify historical accuracy; derivatives inherit a snapshot.'}} satisfies BilingualHelp;

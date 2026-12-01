@@ -132,6 +132,10 @@ async function main(){
   const provenance={sourceType:'archival' as const,sourceUrl:'https://example.org/archive',author:'Author',license:'Unknown',comment:'Context',reconstruction:true};
   await lifecycle.saveProvenance(updated,original.id,undefined,provenance);
   await reject(lifecycle.saveProvenance(updated,original.id,undefined,{...provenance,author:'Conflict'}),'Metadata conflict');
+  await lifecycle.saveProvenance(updated,original.id,provenance,{...provenance,author:'B'},1);
+  await lifecycle.saveProvenance(updated,original.id,{...provenance,author:'B'},provenance,2);
+  await reject(lifecycle.saveProvenance(updated,original.id,provenance,provenance,1),'Metadata conflict');
+  if((await lifecycle.list(updated))[0].metadata?.provenanceRevision!==3)throw new Error('ABA revision failed');
   await reject(lifecycle.saveProvenance(owner,original.id,provenance,provenance),'Project revision conflict');
   await lifecycle.addDerivative(updated,derived,()=>true);
   const inherited=(await lifecycle.list(updated)).find(a=>a.id===derived.id);
@@ -152,7 +156,7 @@ async function main(){
   try{
    await reject(lifecycle.saveProvenance(provenanceOwner,original.id,undefined,provenance),'Project revision conflict after write');
    const restored=(await lifecycle.list(provenanceOwner))[0];
-   if(!provenanceObserved||provenanceReads!==3||restored.metadata?.provenance!==undefined||restored.metadata?.sha256!==original.metadata.sha256)throw new Error('Provenance compensation failed');
+   if(!provenanceObserved||provenanceReads!==3||restored.metadata?.provenanceRevision!==2||restored.metadata?.provenance!==undefined||restored.metadata?.sha256!==original.metadata.sha256)throw new Error('Provenance compensation failed');
   }finally{ProjectStorage.prototype.getProject=readProject;await lifecycle.clear(provenanceOwner);}
   console.log('CI320_ART_PROVENANCE_SAFETY_BROWSER_PASS');
   // Intercept only the third real registry read (postcommit), archive through the public API.
