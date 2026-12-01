@@ -267,6 +267,7 @@ export function IsolatedProjectEditor({onExit}:{onExit:()=>void}){
   catch{setError('Unsupported module preferences');}
  };
  const onSlots=useRef<NonNullable<ComponentProps<typeof ThumbnailStudioView>['onSlotsChange']>>(value=>captureExtras.current('thumbnails',value)).current;
+ const onProjectMasterReady=useRef(()=>{}).current;
  const onVoice=useRef<NonNullable<ComponentProps<typeof VoiceStudioView>['onPreferencesChange']>>(value=>captureExtras.current('voice',value)).current;
  async function persistNativeImage(slots:('A'|'B'|'C'|'art')[],source:Blob|string,nextTab?:'art'|'thumb'){
   if(!active||!storage.current||locked.current||imageWrite.current||assetBusy)return;
@@ -379,7 +380,7 @@ export function IsolatedProjectEditor({onExit}:{onExit:()=>void}){
  </fieldset>}
  {nativeDraft&&nativeTab==='voice'&&<fieldset disabled={busy||assetBusy} key={active?.project.projectId+':voice'} aria-label="Native Voice Studio">
  {voiceAssetUrl&&<div className="min-w-0 max-w-full"><p>{t('Stored master voiceover','Сохранённая озвучка')}</p><audio aria-label="Stored master voiceover" controls src={voiceAssetUrl} className="w-full max-w-full"/><a href={voiceAssetUrl} download="master_voiceover.mp3">master_voiceover.mp3</a></div>}
- <VoiceStudioView isolatedEditing onProjectVoiceAsset={persistVoiceAsset} projectConnection={{hub,scope:busy?null:hubScope}} initialPreferences={nativeDraft.legacyExtras?.voice as ComponentProps<typeof VoiceStudioView>['initialPreferences']} onPreferencesChange={onVoice} scriptText={script} onScriptTextChange={v=>{setScript(v);setDirty(true);}} onMasterVoiceoverReady={()=>{}} onNotify={setNotice}/>
+ <VoiceStudioView isolatedEditing onProjectVoiceAsset={persistVoiceAsset} projectConnection={{hub,scope:busy?null:hubScope}} initialPreferences={nativeDraft.legacyExtras?.voice as ComponentProps<typeof VoiceStudioView>['initialPreferences']} onPreferencesChange={onVoice} scriptText={script} onScriptTextChange={v=>{setScript(v);setDirty(true);}} onMasterVoiceoverReady={onProjectMasterReady} onNotify={setNotice}/>
  </fieldset>}
  {nativeDraft&&nativeTab==='art'&&<fieldset disabled={busy||assetBusy} key={active?.project.projectId+':art'} aria-label="Native Image Art Editor">
  <p>Apply to cover A saves the flattened art result and cover A atomically. Unsaved canvas edits remain temporary.</p>
