@@ -36,3 +36,11 @@ test('expiry invalidates in-flight publication',async()=>{
  await expect(h.execute(A,'one','edgetts',async()=>{await new Promise(r=>setTimeout(r,150));return 1;},()=>{throw new Error('unexpected publication');})).rejects.toThrow();
  expect(h.listAccounts()[0].expired).toBe(true);
 });
+
+test('deactivation cancels operation and retains only scoped permission metadata',async()=>{
+ const h=setup();h.grant(A,'one');let finish!:(v:number)=>void;let signal!:AbortSignal;let published=false;
+ const run=h.execute(A,'one','edgetts',(_,s)=>{signal=s;return new Promise<number>(r=>finish=r);},()=>{published=true;});
+ h.deactivate();expect(signal.aborted).toBe(true);expect(h.hasGrant(A,'one')).toBe(false);expect(h.listAccounts()).toHaveLength(1);
+ h.activate({...A,workspaceId:'other'});expect(h.hasGrant({...A,workspaceId:'other'},'one')).toBe(false);
+ h.activate(A);expect(h.hasGrant(A,'one')).toBe(true);finish(1);await expect(run).rejects.toThrow();expect(published).toBe(false);
+});
