@@ -1244,9 +1244,9 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
         </div>
         <p className="text-xs leading-relaxed text-slate-400">Управление дикторами, аккаунтами и подготовкой звуковой дорожки. Генерация доступна через ElevenLabs с действующим ключом или через настроенный сервер Edge TTS.</p>
 
-        {isolatedEditing&&projectConnection&&<div className="rounded-xl border border-slate-700 p-3 space-y-2">
-          <label className="grid gap-1">Аккаунт проекта / Project account
-            <select aria-label="Project voice account" value={selectedProjectAccount?.id??''} onChange={e=>setProjectAccount(e.currentTarget.value)}>
+        {isolatedEditing&&projectConnection&&<div className="w-full min-w-0 max-w-full break-words rounded-xl border border-slate-700 p-3 space-y-2">
+          <label className="grid min-w-0 gap-1">Аккаунт проекта / Project account
+            <select className="block w-full min-w-0 max-w-full" aria-label="Project voice account" value={selectedProjectAccount?.id??''} onChange={e=>setProjectAccount(e.currentTarget.value)}>
               <option value="">Выберите разрешённый аккаунт / Select granted account</option>
               {projectAccounts.map((a,i)=><option key={a.id} value={a.id}>{a.provider} · #{i+1}</option>)}
             </select>
