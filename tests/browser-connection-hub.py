@@ -84,11 +84,13 @@ with sync_playwright() as p:
         assert route.request.headers.get("xi-api-key")==sentinel
         catalog_calls.append(route.request.method)
         route.fulfill(json={"voices":[{"voice_id":"ci302-fixture","name":"CI302 Fixture","labels":{"language":"en","accent":"american","gender":"male"},"preview_url":"https://api.elevenlabs.io/ci302-preview.mp3"}]},headers=cors)
+    synth_calls=[]
     def synth(route):
         if route.request.method=="OPTIONS":
             route.fulfill(status=204,headers=cors)
             return
         assert route.request.headers.get("xi-api-key")==sentinel
+        synth_calls.append(route.request.method)
         route.fulfill(body=mp3,content_type="audio/mpeg",headers=cors)
     page.route("https://api.elevenlabs.io/v1/voices",catalog)
     page.route("https://api.elevenlabs.io/v1/text-to-speech/ci302-fixture",synth)
@@ -117,7 +119,14 @@ with sync_playwright() as p:
     page.get_by_label("Nexus Voice narration script").fill("History preserves remarkable discoveries.")
     page.get_by_role("button",name="Сгенерировать master_voiceover.mp3",exact=False).click()
     stored=page.get_by_label("Stored master voiceover")
-    expect(stored).to_be_visible(timeout=60000)
+    try:
+        expect(stored).to_be_visible(timeout=60000)
+    except AssertionError:
+        print("CI305 synthesis requests:",len(synth_calls),"account selected:",bool(selector.input_value()),flush=True)
+        print("CI305 notices:",[s.replace(sentinel,"[redacted]") for s in page.get_by_role("alert").all_text_contents()],flush=True)
+        raise
+    assert synth_calls==["POST"]
+    print("CI305_UI_SYNTHESIS_STORAGE_PASS",flush=True)
     page.wait_for_function("document.querySelector('[aria-label=\\\"Stored master voiceover\\\"]').readyState >= 1")
     page.locator(".nexus-project-card").filter(has_text="Permission B").locator(":scope > button").click()
     expect(page.locator(".nexus-project-card").filter(has_text="Permission B").locator(":scope > button")).to_have_attribute("aria-pressed","true")
