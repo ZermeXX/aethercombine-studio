@@ -35,6 +35,7 @@ jobs:
           mkdir -p /tmp/aether-browser-smoke/aethercombine-studio
           cp -r dist/. /tmp/aether-browser-smoke/aethercombine-studio/
           python tests/browser-ui-isolation.py
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
           python tests/browser-connection-hub.py
       - name: Synthetic loop renderer integration
         run: |
