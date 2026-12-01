@@ -33,21 +33,28 @@ function transaction<T>(db:IDBDatabase, stores:string[], mode:IDBTransactionMode
   try{run(tx,v=>{value=v;},fail);}catch(e){fail(e);}
  });
 }
-export interface ProjectAsset { assetId:string; name:string; blob:Blob }
+export type VoiceAssetMetadata={provider:'elevenlabs'|'edgetts';duration:number;createdAt:number;sourceRevision:number};
+function voiceMetadata(value:unknown):VoiceAssetMetadata{
+ const v=value as VoiceAssetMetadata;
+ if(!v||!['elevenlabs','edgetts'].includes(v.provider)||!Number.isFinite(v.duration)||v.duration<=0||!Number.isSafeInteger(v.createdAt)||v.createdAt<=0||!Number.isSafeInteger(v.sourceRevision)||v.sourceRevision<1)throw new Error('Invalid voice metadata');
+ return {provider:v.provider,duration:v.duration,createdAt:v.createdAt,sourceRevision:v.sourceRevision};
+}
+export interface ProjectAsset { assetId:string; name:string; blob:Blob; voice?:VoiceAssetMetadata }
 async function assetDigest(blob:Blob):Promise<string>{
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
 }
 export class ProjectStorage {
- async saveMasterVoiceover(workspaceId:WorkspaceId,projectId:string,expectedRevision:number,blob:Blob,authorized:()=>boolean):Promise<void>{
+ async saveMasterVoiceover(workspaceId:WorkspaceId,projectId:string,expectedRevision:number,blob:Blob,authorized:()=>boolean,metadata:VoiceAssetMetadata):Promise<void>{
   if(blob.type!=='audio/mpeg'||blob.size<4||blob.size>32*1024*1024)throw new Error('Invalid voice asset');
-  const record={projectId,assetId:'master-voiceover',name:'master_voiceover.mp3',blob,sha256:await assetDigest(blob)};
+  const record={projectId,assetId:'master-voiceover',name:'master_voiceover.mp3',blob,voice:voiceMetadata(metadata),sha256:await assetDigest(blob)};
   if(!authorized())throw new Error('Voice authorization expired');
   return transaction(this.db,['projects','project_assets'],'readwrite',(tx,done,fail)=>{
    const r=tx.objectStore('projects').get(projectId);
    r.onsuccess=()=>{try{
     const p=projectMetadata(r.result);
     if(p.workspaceId!==workspaceId||p.revision!==expectedRevision||p.archived||!authorized())throw new Error('Voice publication conflict');
-    tx.objectStore('project_assets').put(record);done(undefined);
+    const write=tx.objectStore('project_assets').put(record);
+    write.onsuccess=()=>{if(!authorized())fail(new Error('Voice authorization expired'));else done(undefined);};
    }catch(e){fail(e);}};
   });
  }
@@ -107,12 +114,12 @@ export class ProjectStorage {
    const r=tx.objectStore('projects').get(projectId);
    r.onsuccess=()=>{try{if(!r.result||projectMetadata(r.result).workspaceId!==workspaceId){done(null);return;}
     const a=tx.objectStore('project_assets').get([projectId,assetId]);
-    a.onsuccess=()=>{try{const v=a.result;if(!v){done(null);return;}if(!(v.blob instanceof Blob))throw new Error('Invalid stored asset');done({assetId:v.assetId,name:v.name,blob:v.blob,sha256:v.sha256});}catch(e){fail(e);}};
+    a.onsuccess=()=>{try{const v=a.result;if(!v){done(null);return;}if(!(v.blob instanceof Blob))throw new Error('Invalid stored asset');done({assetId:v.assetId,name:v.name,blob:v.blob,sha256:v.sha256,...(v.voice===undefined?{}:{voice:voiceMetadata(v.voice)})});}catch(e){fail(e);}};
    }catch(e){fail(e);}};
   });
   if(!result)return null;
   if(result.sha256!==undefined && await assetDigest(result.blob)!==result.sha256)throw new Error('Asset checksum mismatch');
-  return {assetId:result.assetId,name:result.name,blob:result.blob};
+  return {assetId:result.assetId,name:result.name,blob:result.blob,...(result.voice?{voice:result.voice}:{})};
  }
  // Hash outside the IndexedDB transaction to avoid transaction inactivity.
  constructor(private readonly db:IDBDatabase){}
@@ -140,7 +147,7 @@ export class ProjectStorage {
    const binary=atob(a.base64),bytes=Uint8Array.from(binary,ch=>ch.charCodeAt(0));
    const blob=new Blob([bytes],{type:a.mime});
    if(typeof a.sha256!=='string'||blob.size!==a.size||await assetDigest(blob)!==a.sha256)throw new Error('Asset checksum mismatch');
-   ids.add(a.assetId);assets.push({projectId:copy.projectId,assetId:a.assetId,name:a.name,blob,sha256:a.sha256});
+   ids.add(a.assetId);assets.push({projectId:copy.projectId,assetId:a.assetId,name:a.name,blob,sha256:a.sha256,...(a.assetId==='master-voiceover'&&a.voice!==undefined?{voice:voiceMetadata(a.voice)}:{})});
   }
   return transaction(this.db,['projects','project_assets'],'readwrite',(tx,done)=>{
    tx.objectStore('projects').add({...copy,...(payload===undefined?{}:{payload})});
@@ -149,7 +156,7 @@ export class ProjectStorage {
   });
  }
  async exportProject(workspaceId:WorkspaceId,projectId:string,expectedRevision:number){
-  const snapshot=await transaction<{project:ProjectRecord;payload:ProjectPayload|null;assets:{assetId:string;name:string;blob:Blob;sha256?:string}[]}>(this.db,['projects','project_assets'],'readonly',(tx,done,fail)=>{
+  const snapshot=await transaction<{project:ProjectRecord;payload:ProjectPayload|null;assets:{assetId:string;name:string;blob:Blob;sha256?:string;voice?:VoiceAssetMetadata}[]}>(this.db,['projects','project_assets'],'readonly',(tx,done,fail)=>{
    const r=tx.objectStore('projects').get(projectId);
    r.onsuccess=()=>{try{
     const project=projectMetadata(r.result);
@@ -167,7 +174,7 @@ export class ProjectStorage {
    const bytes=new Uint8Array(await a.blob.arrayBuffer());
    let binary='';
    for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-   assets.push({assetId:a.assetId,name:a.name,mime:a.blob.type,size:bytes.length,sha256,base64:btoa(binary)});
+   assets.push({assetId:a.assetId,name:a.name,mime:a.blob.type,size:bytes.length,sha256,base64:btoa(binary),...(a.assetId==='master-voiceover'&&a.voice!==undefined?{voice:voiceMetadata(a.voice)}:{})});
   }
   const content={project:snapshot.project,payload:snapshot.payload,assets};
   return {format:'story-nexus-project',version:1,content,sha256:await assetDigest(new Blob([JSON.stringify(content)]))};
