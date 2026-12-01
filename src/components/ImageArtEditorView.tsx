@@ -5,6 +5,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion } from 'motion/react';
+import { VisualAssetLibrary } from './art/VisualAssetLibrary';
 import { ArtHistory } from './art/artHistory';
 import { ArtRevisionGate, createArtSource, createArtDocument, type ArtSource } from './art/artDocument';
 import { pushMaskSnapshot, popMaskSnapshot } from './art/maskHistory';
@@ -2054,7 +2055,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
         if (pngBlob && pngBlob.size <= MAX_YT_BANNER_BYTES) {
           downloadBlob(pngBlob, `${baseName}_yt.png`);
           onNotify(
-            `✅ Файл оптимизирован для YouTube (< 6 МБ): ${(pngBlob.size / (1024 * 1024)).toFixed(2)} МБ (PNG Lossless)`,
+            tr(`✅ Файл оптимизирован для YouTube (< 6 МБ): ${(pngBlob.size / (1024 * 1024)).toFixed(2)} МБ (PNG Lossless)`,`✅ File optimized for YouTube (< 6 MB): ${(pngBlob.size / (1024 * 1024)).toFixed(2)} MB (PNG Lossless)`),
             'success'
           );
           return;
@@ -2111,6 +2112,9 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       void handleExportYouTubeOptimized6Mb();
       return;
     }
+    const epoch=exportEpoch.current;
+    const source=sourceCanvasRef.current;
+    const valid=()=>epoch===exportEpoch.current&&source===sourceCanvasRef.current;
     const baseName = `aether_art_${targetWidth}x${targetHeight}`;
 
     if (format === 'svg') {
@@ -2129,7 +2133,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       const off = buildFullResExportCanvas(exportBackdropColor || '#090D16');
       off.toBlob(
         blob => {
-          if (!blob) return;
+          if (!blob || !valid()) return;
           downloadBlob(blob, `${baseName}.jpg`);
           onNotify(tr(`📥 JPEG (${targetWidth}×${targetHeight}, качество ${jpegQuality}%) скачан!`, `📥 JPEG (${targetWidth}×${targetHeight}, quality ${jpegQuality}%) downloaded!`), 'success');
         },
@@ -2144,7 +2148,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     const ext = format === 'webp' ? 'webp' : 'png';
     off.toBlob(
       blob => {
-        if (!blob) return;
+        if (!blob || !valid()) return;
         downloadBlob(blob, `${baseName}.${ext}`);
         if (format === 'png' && targetWidth === 2560 && targetHeight === 1440) {
           onNotify(tr("🖼️ Баннер 2560×1440 экспортирован в PNG","🖼️ Banner 2560×1440 exported to PNG"), 'success');
@@ -2261,7 +2265,9 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   };
 
   const handleDownloadTimelinePngTransparent = async () => {
+    const epoch=exportEpoch.current;
     await ensureFontEntryLoaded(timelineFontEntry);
+    if(epoch!==exportEpoch.current)return;
     const [rw, rh] = timelineResolution === '3840x2160' ? [3840, 2160] : [1920, 1080];
     const out = renderTimelineCanvasTransparent({
       events: parsedTimelineEvents,
@@ -2271,7 +2277,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       fontEntry: timelineFontEntry
     });
     out.toBlob(blob => {
-      if (!blob) return;
+      if (!blob || epoch!==exportEpoch.current) return;
       downloadBlob(blob, `timeline_overlay_${rw}x${rh}_alpha.png`);
       onNotify(
         tr(`📥 Прозрачный PNG-оверлей (${rw}×${rh}, «${timelineFontEntry.primaryFamily}») скачан для FFmpeg!`, `📥 Transparent PNG overlay (${rw}×${rh}, “${timelineFontEntry.primaryFamily}”) downloaded for FFmpeg!`),
@@ -2287,6 +2293,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
         <button type="button" data-art-global-redo disabled={!history.current.canRedo} onClick={()=>replayEdit(true)} className="min-h-[44px] px-3 rounded-xl border border-white/20 disabled:opacity-40">{tr('Повторить операцию','Redo edit')}</button>
         <button type="button" data-art-original-restore disabled={!originalSource.current} onClick={()=>{const original=originalSource.current;if(!original)return;loadDataUrlIntoEditor(original.dataUrl,original.label,false,sourceGate.current.begin(),true,true);}} className="min-h-[44px] px-3 rounded-xl border border-white/20 disabled:opacity-40">{tr('Восстановить оригинал','Restore original')}</button>
       </div>
+      <VisualAssetLibrary language={artLanguage} onOpen={handleUploadFile}/>
       <span hidden data-art-document-version={artDocument?.version} data-art-source-revision={artDocument?.source.revision} />
       {/* Верхний заголовок и быстрая панель загрузки / возврата */}
       <div data-art-tool="import" tabIndex={-1} className="aether-surface rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4 border border-cyan-400/20">
