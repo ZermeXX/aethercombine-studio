@@ -1437,11 +1437,32 @@ with sync_playwright() as p:
     expect(inspector).not_to_have_attribute("open","")
     page.keyboard.press("Enter")
     expect(inspector).to_have_attribute("open","")
+    for language,help_name,more,summary_text in [("en","Help","Learn more","Visual asset provenance."),("ru","Справка","Подробнее","Происхождение визуального ресурса.")]:
+        page.locator(f'[data-art-language="{language}"]').click()
+        trigger=inspector.get_by_role("button",name=help_name,exact=True)
+        summary.focus()
+        page.keyboard.press("Tab")
+        expect(trigger).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(inspector.get_by_text(summary_text,exact=True)).to_be_visible()
+        page.keyboard.press("Tab")
+        expect(inspector.get_by_role("button",name=more,exact=True)).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(inspector.locator(".nexus-help-panel dl")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(trigger).to_be_focused()
+        for selector in ["[data-art-provenance-type]",'[data-art-provenance-field="sourceUrl"]','[data-art-provenance-field="author"]','[data-art-provenance-field="license"]','[data-art-provenance-field="comment"]',"[data-art-provenance-reconstruction]","[data-art-provenance-save]"]:
+            page.keyboard.press("Tab")
+            expect(inspector.locator(selector)).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(inspector.get_by_role("button",name="Verify SHA-256" if language=="en" else "Проверить SHA-256")).to_be_focused()
     viewport=page.viewport_size
     try:
-        page.set_viewport_size({"width":390,"height":844})
-        expect(inspector.locator('[data-art-provenance-field="author"]')).to_be_visible()
-        assert inspector.evaluate("(e)=>e.scrollWidth<=e.clientWidth+2")
+        for width in [360,390,768,1440]:
+            page.set_viewport_size({"width":width,"height":844})
+            expect(inspector.locator('[data-art-provenance-field="author"]')).to_be_visible()
+            assert inspector.evaluate("(e)=>e.scrollWidth<=e.clientWidth+2")
+            assert inspector.evaluate("(e)=>Array.from(e.querySelectorAll('input,select,button')).filter(x=>x.getClientRects().length).every(x=>x.getBoundingClientRect().width<=e.clientWidth+2)")
     finally:
         if viewport: page.set_viewport_size(viewport)
     print("CI320_ART_INSPECTOR_UI_BROWSER_PASS")

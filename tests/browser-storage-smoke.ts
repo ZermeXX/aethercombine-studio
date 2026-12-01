@@ -136,6 +136,18 @@ async function main(){
   await lifecycle.saveProvenance(updated,original.id,{...provenance,author:'B'},provenance,2);
   await reject(lifecycle.saveProvenance(updated,original.id,provenance,provenance,1),'Metadata conflict');
   if((await lifecycle.list(updated))[0].metadata?.provenanceRevision!==3)throw new Error('ABA revision failed');
+  const peer=await AssetStore.open();
+  try{
+   const snapshot=(await peer.list(updated))[0].metadata!;
+   const results=await Promise.allSettled([
+    lifecycle.saveProvenance(updated,original.id,provenance,{...provenance,author:'Concurrent A'},3),
+    peer.saveProvenance(updated,original.id,snapshot.provenance,{...provenance,author:'Concurrent B'},snapshot.provenanceRevision)
+   ]);
+   if(results.filter(r=>r.status==='fulfilled').length!==1||results.filter(r=>r.status==='rejected'&&String(r.reason).includes('Metadata conflict')).length!==1)throw new Error('Concurrent CAS failed');
+   const winner=(await peer.list(updated))[0].metadata!;
+   if(winner.provenanceRevision!==4||!winner.provenance)throw new Error('Concurrent revision failed');
+   await peer.saveProvenance(updated,original.id,winner.provenance,provenance,4);
+  }finally{peer.close();}
   await reject(lifecycle.saveProvenance(owner,original.id,provenance,provenance),'Project revision conflict');
   await lifecycle.addDerivative(updated,derived,()=>true);
   const inherited=(await lifecycle.list(updated)).find(a=>a.id===derived.id);
