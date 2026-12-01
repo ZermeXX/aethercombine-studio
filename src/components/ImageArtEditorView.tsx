@@ -3040,7 +3040,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981] shrink-0" />
-                <span className="text-xs font-bold text-[#f8fafc] truncate">{sourceLabel}</span>
+                <span className="text-xs font-bold text-[#f8fafc] truncate">{sourceLabel==='Студийный образец (Aether Lantern)'?tr('Студийный образец (Aether Lantern)','Studio sample (Aether Lantern)'):sourceLabel}</span>
               </div>
               <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums">
                 <span className="text-amber-300 font-semibold">

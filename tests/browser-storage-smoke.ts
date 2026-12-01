@@ -1,3 +1,4 @@
+import {AssetStore} from '../src/components/art/assetStore';
 import {WorkspaceProjectContext,WorkspaceSwitchCoordinator,emptyProjectPayload} from '../src/utils/workspaceProjectContext';
 import {saveModulePatch} from '../src/utils/scopedModulePersistence';
 import {attachMigrationAsset,auditMigrationAssets,persistExternalAssetReferences,readExternalAssetReferences} from '../src/utils/migrationAssets';
@@ -90,6 +91,29 @@ async function main(){
  let refused=false;try{await sw.switchTo(hs,async()=>{throw new Error('Fixture flush error');});}catch{refused=true;}
  if(!refused||sw.scope?.projectId!==w.project.projectId)throw new Error('Failed flush changed context');
  }finally{scoped.close();}
+ // Actual IndexedDB transactions in the isolated browser smoke origin.
+ const catalogs=Array.from({length:5},(_,i)=>createProject(i===4?'the_whisker_trio':'histoviva','Quota '+i));
+ const store=await AssetStore.open();
+ const mib=1024*1024;
+ const asset=(size:number)=>({id:crypto.randomUUID(),file:new File([new Uint8Array(size)],'quota.png',{type:'image/png'}),category:'image' as const});
+ const reject=async (work:Promise<void>,message:string)=>{let error:unknown;try{await work;}catch(e){error=e;}if(!(error instanceof Error)||error.message!==message)throw new Error('Expected quota rejection: '+message+'; got '+String(error));};
+ try{
+  for(let i=0;i<30;i++)await store.add(catalogs[0],asset(1));
+  await reject(store.add(catalogs[0],asset(1)),'asset-limit-or-type');
+  const count=await store.list(catalogs[0]);if(count.length!==30)throw new Error('Count quota rollback');
+  await store.remove(catalogs[0],count[0].id);await store.add(catalogs[0],asset(1));
+  await store.clear(catalogs[0]);
+  const full=asset(32*mib);
+  for(let i=0;i<4;i++)await store.add(catalogs[i],full);
+  await reject(store.add(catalogs[0],asset(1)),'asset-limit-or-type');
+  await reject(store.add(catalogs[4],asset(1)),'global quota');
+  if((await store.list(catalogs[4])).length!==0||(await store.list(catalogs[0])).length!==1)throw new Error('Quota rollback');
+  await store.remove(catalogs[0],full.id);
+  await store.add(catalogs[4],asset(1));
+  if((await store.list(catalogs[4])).length!==1)throw new Error('Global quota recovery');
+  await store.add(catalogs[0],asset(32*mib-1));
+  console.log('CI319_ART_QUOTAS_BROWSER_PASS');
+ }finally{try{for(const p of catalogs)await store.clear(p);}finally{store.close();}}
  document.body.textContent='BROWSER_STORAGE_PASS';
 }
 main().catch(e=>{document.body.textContent='BROWSER_STORAGE_FAIL: '+String(e);});

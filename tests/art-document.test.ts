@@ -14,3 +14,5 @@ test('new request invalidates previous revision',()=>{
  expect(gate.current(first)).toBe(false);expect(gate.current(second)).toBe(true);
  console.log('CI314_ART_DOCUMENT_PASS');
 });
+
+test('delayed export cannot publish after a newer source request',async()=>{const gate=new ArtRevisionGate();gate.begin();const token=gate.snapshot();let release!:()=>void;const pending=new Promise<void>(r=>{release=r;});let downloads=0;const exportJob=pending.then(()=>{if(gate.current(token))downloads++;});gate.begin();release();await exportJob;expect(downloads).toBe(0);const fresh=gate.snapshot();await Promise.resolve().then(()=>{if(gate.current(fresh))downloads++;});expect(downloads).toBe(1);console.log('CI319_ART_EXPORT_REVISION_PASS');});
