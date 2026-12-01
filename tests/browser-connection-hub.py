@@ -1,9 +1,12 @@
 from playwright.sync_api import sync_playwright, expect
+import subprocess
+import json
 with sync_playwright() as p:
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":390,"height":844})
     base="http://127.0.0.1:8765/aethercombine-studio/"
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base) else r.abort())
+    page.add_init_script("""const NativeAudio=window.Audio; window.Audio=function(...args){const audio=new NativeAudio(...args);window.__ci302Preview=audio;return audio;};window.Audio.prototype=NativeAudio.prototype;""")
     page.goto(base+"?v9-project-preview=1")
     page.get_by_role("button",name="Open isolated project editor",exact=True).click()
     toggle=page.get_by_role("button",name="Connection Hub",exact=True).or_(page.get_by_role("button",name="Центр подключений",exact=True))
@@ -68,7 +71,50 @@ with sync_playwright() as p:
     expect(selector.locator("option")).to_have_count(1)
     grant.click()
     expect(selector.locator("option")).to_have_count(2)
+    mp3=subprocess.check_output(["ffmpeg","-v","error","-f","lavfi","-i","sine=frequency=440:duration=8","-ar","22050","-ac","1","-b:a","24k","-f","mp3","pipe:1"])
+    cors={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET,POST,OPTIONS"}
+    def catalog(route):
+        route.fulfill(json={"voices":[{"voice_id":"ci302-fixture","name":"CI302 Fixture","labels":{"language":"en","accent":"american","gender":"male"},"preview_url":"https://api.elevenlabs.io/ci302-preview.mp3"}]},headers=cors)
+    def synth(route):
+        if route.request.method=="OPTIONS":
+            route.fulfill(status=204,headers=cors)
+            return
+        assert route.request.headers.get("xi-api-key")==sentinel
+        route.fulfill(body=mp3,content_type="audio/mpeg",headers=cors)
+    page.route("https://api.elevenlabs.io/v1/voices",catalog)
+    page.route("https://api.elevenlabs.io/v1/text-to-speech/ci302-fixture",synth)
+    page.route("https://api.elevenlabs.io/ci302-preview.mp3",lambda r:r.fulfill(body=mp3,content_type="audio/mpeg",headers=cors))
     selector.select_option(index=1)
+    voice=page.locator("#voice_id_select")
+    expect(voice.locator("option[value=ci302-fixture]")).to_have_count(1,timeout=15000)
+    voice.select_option("ci302-fixture")
+    preview=page.locator('button[title="Оригинальное демо ElevenLabs"]').first
+    expect(preview).to_be_enabled()
+    preview.click()
+    page.wait_for_function("window.__ci302Preview && !window.__ci302Preview.paused")
+    deny.evaluate("(button)=>{button.click();if(!window.__ci302Preview.paused)throw Error('Preview not stopped synchronously');}")
+    expect(selector.locator("option")).to_have_count(1)
+    grant.click()
+    selector.select_option(index=1)
+    expect(voice.locator("option[value=ci302-fixture]")).to_have_count(1,timeout=15000)
+    voice.select_option("ci302-fixture")
+    page.get_by_label("Nexus Voice narration script").fill("History preserves remarkable discoveries.")
+    page.get_by_role("button",name="Сгенерировать master_voiceover.mp3",exact=False).click()
+    stored=page.get_by_label("Stored master voiceover")
+    expect(stored).to_be_visible(timeout=60000)
+    page.wait_for_function("document.querySelector('[aria-label=\\\"Stored master voiceover\\\"]').readyState >= 1")
+    page.locator(".nexus-project-card").filter(has_text="Permission B").locator(":scope > button").click()
+    expect(stored).to_have_count(0)
+    page.locator(".nexus-project-card").filter(has_text="Permission A").locator(":scope > button").click()
+    expect(stored).to_be_visible(timeout=15000)
+    card=page.locator(".nexus-project-card").filter(has_text="Permission A")
+    card.locator("summary").click()
+    with page.expect_download() as download:
+        card.get_by_role("button",name="Export project",exact=True).click()
+    backup=json.loads(download.value.path().read_text())
+    assert sentinel not in json.dumps(backup)
+    assert "master-voiceover" in json.dumps(backup)
+    print("CI302_UI_VOICE_ASSET_PASS")
     page.get_by_label("Isolated workspace").select_option("the_whisker_trio")
     expect(deny).to_be_disabled()
     expect(panel.get_by_role("button",name="Revoke account 1")).to_be_visible()
