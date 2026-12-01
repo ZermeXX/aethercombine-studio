@@ -1,6 +1,6 @@
 import {openProjectDatabase,ProjectStorage} from '../../utils/projectStorage';
 import {inspectVisualAsset} from './visualAssets';
-import {verifyAssetIntegrity} from './assetMetadata';
+import {verifyAssetIntegrity,validateProvenance,type Provenance} from './assetMetadata';
 import {validateProject,type ProjectRecord} from '../../design-system/projectRegistry';
 import {addVisualAsset,type VisualAsset} from './visualAssets';
 export function assetScope(project:ProjectRecord){if(!validateProject(project)||project.archived)throw new Error('Invalid project');return JSON.stringify([project.workspaceId,project.projectId]);}
@@ -32,6 +32,22 @@ export class AssetStore {
     await this.change(project,items=>items.filter(a=>!(a.id===asset.id&&a.metadata?.sha256===asset.metadata?.sha256&&a.metadata?.parentAssetId===asset.metadata?.parentAssetId)));
     throw e;
    }
+  }finally{storage.close();}
+ }
+ async saveProvenance(project:ProjectRecord,id:string,expected:Provenance|undefined,provenance:Provenance){
+  validateProvenance(provenance);
+  const storage=new ProjectStorage(await openProjectDatabase());
+  try{
+   const current=await storage.getProject(project.workspaceId,project.projectId);
+   if(!current||current.archived||current.revision!==project.revision)throw new Error('Project revision conflict');
+   const asset=(await this.list(project)).find(a=>a.id===id);
+   if(!asset?.metadata)throw new Error('Metadata required');
+   await verifyAssetIntegrity(asset);
+   await this.change(project,items=>items.map(a=>{
+    if(a.id!==id)return a;
+    if(!a.metadata||a.metadata.sha256!==asset.metadata?.sha256||JSON.stringify(a.metadata.provenance)!==JSON.stringify(expected))throw new Error('Metadata conflict');
+    return {...a,metadata:{...a.metadata,provenance:{...provenance}}};
+   }));
   }finally{storage.close();}
  }
  remove(project:ProjectRecord,id:string){return this.change(project,items=>{if(items.some(a=>a.metadata?.parentAssetId===id))throw new Error('Original has derivatives');return items.filter(a=>a.id!==id);});}
