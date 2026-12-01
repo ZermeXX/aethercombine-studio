@@ -25,6 +25,13 @@ export class AssetStore {
    const latest=await storage.getProject(project.workspaceId,project.projectId);
    if(!latest||latest.archived||latest.revision!==project.revision)throw new Error('Project revision conflict');
    await this.change(project,items=>{const live=items.find(a=>a.id===parent.id);if(!live||live.metadata?.sha256!==parent.metadata?.sha256)throw new Error('Original changed');return addVisualAsset(items,{...asset,...inspected});},authorized);
+   try{
+    const confirmed=await storage.getProject(project.workspaceId,project.projectId);
+    if(!confirmed||confirmed.archived||confirmed.revision!==project.revision||!authorized())throw new Error('Project revision conflict after write');
+   }catch(e){
+    await this.change(project,items=>items.filter(a=>!(a.id===asset.id&&a.metadata?.sha256===asset.metadata?.sha256&&a.metadata?.parentAssetId===asset.metadata?.parentAssetId)));
+    throw e;
+   }
   }finally{storage.close();}
  }
  remove(project:ProjectRecord,id:string){return this.change(project,items=>{if(items.some(a=>a.metadata?.parentAssetId===id))throw new Error('Original has derivatives');return items.filter(a=>a.id!==id);});}

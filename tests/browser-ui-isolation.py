@@ -1366,7 +1366,7 @@ with sync_playwright() as p:
     expect(library.get_by_text("history-only.png",exact=False)).to_be_visible()
     original=library.locator('[data-art-asset-kind="original"]')
     original.locator("[data-art-library-open]").click()
-    page.wait_for_timeout(500)
+    expect(library.locator("[data-art-save-derivative]")).to_be_enabled()
     library.locator("[data-art-save-derivative]").click()
     derivative=library.locator('[data-art-asset-kind="derivative"]')
     expect(derivative).to_have_count(1)

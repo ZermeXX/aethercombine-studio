@@ -8,3 +8,6 @@ AssetStore uses separate nexus-art-assets-v1/catalogs, transactional quotas and 
 3. Add bilingual inspector, provenance (unknown by default), browser acceptance, and document backup compatibility. ProjectStorage modifications require separate approval; no claims of atomic registry/catalog updates.
 ## Acceptance
 Metadata, immutable original, derivative lineage, integrity, revision guard, storage compatibility, provenance/localization/lifecycle browser tests. Retain all CI319 markers and Live Edge. Verify both freeze refs. No AI provider calls, protected module edits, merge or deployment.
+
+## Compensation boundary
+After derivative commit, re-read project and source authorization; on failure remove only the matching newly written derivative. This is best-effort compensation, not atomic across databases: another tab can observe the write before confirmation, a crash can interrupt cleanup, and project changes after confirmation remain possible. Full isolation requires a shared transaction or a protocol honored by all writers; protected ProjectStorage is unchanged.
