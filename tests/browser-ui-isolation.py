@@ -1213,6 +1213,52 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Close native module").click()
     print("CI319_ART_RELOAD_BROWSER_PASS")
 
+    # Exercise real project catalogs through the native editor, not mocked storage.
+    ws=page.get_by_label("Isolated workspace")
+    page.get_by_label("New project name").fill("CI319 second catalog")
+    page.get_by_role("button",name="Create isolated project").click()
+    expect(page.locator(".nexus-project-card").filter(has_text="CI319 second catalog")).to_have_count(1)
+    def open_catalog(label):
+        page.get_by_role("button",name="Open native Image Art Editor").click()
+        lib=page.locator("[data-art-library]")
+        lib.locator("summary").click()
+        lib.get_by_role("button",name="Загрузить каталоги проектов").click()
+        sel=lib.locator("[data-art-library-project]")
+        expect(sel.locator("option",has_text=label)).to_have_count(1)
+        sel.select_option(label=label)
+        expect(lib.get_by_text("Сохранённые ресурсы проекта",exact=False)).to_be_visible()
+        return lib,sel
+    library,selector=open_catalog("History UI")
+    library.locator("[data-art-library-import]").set_input_files({"name":"history-only.png","mimeType":"image/png","buffer":fixture})
+    expect(library.get_by_text("history-only.png",exact=False)).to_be_visible()
+    selector.select_option(label="CI319 second catalog")
+    expect(library.locator("[data-art-library-open]")).to_have_count(0)
+    library.locator("[data-art-library-import]").set_input_files({"name":"second-only.png","mimeType":"image/png","buffer":fixture})
+    expect(library.get_by_text("second-only.png",exact=False)).to_be_visible()
+    selector.select_option(label="History UI")
+    expect(library.get_by_text("history-only.png",exact=False)).to_be_visible()
+    expect(library.get_by_text("second-only.png",exact=False)).to_have_count(0)
+    page.get_by_role("button",name="Close native module").click()
+    ws.select_option("the_whisker_trio")
+    library,selector=open_catalog("Ambient UI")
+    expect(selector.locator("option",has_text="History UI")).to_have_count(0)
+    expect(selector.locator("option",has_text="CI319 second catalog")).to_have_count(0)
+    expect(library.locator("[data-art-library-open]")).to_have_count(0)
+    page.get_by_role("button",name="Close native module").click()
+    ws.select_option("histoviva")
+    library,selector=open_catalog("CI319 second catalog")
+    expect(library.get_by_text("second-only.png",exact=False)).to_be_visible()
+    expect(library.get_by_text("history-only.png",exact=False)).to_have_count(0)
+    library.get_by_role("button",name="Удалить",exact=True).click()
+    expect(library.locator("[data-art-library-open]")).to_have_count(0)
+    selector.select_option(label="History UI")
+    expect(library.get_by_text("history-only.png",exact=False)).to_be_visible()
+    library.get_by_role("button",name="Удалить",exact=True).click()
+    expect(library.locator("[data-art-library-open]")).to_have_count(0)
+    page.get_by_role("button",name="Close native module").click()
+    print("CI319_ART_CATALOG_ISOLATION_BROWSER_PASS")
+
+
 
 
     assert page.evaluate("() => {window.__auditEnabled=false;try{return localStorage.getItem('aether_voice_settings')}finally{window.__auditEnabled=true}}")=="voice-fixture"
