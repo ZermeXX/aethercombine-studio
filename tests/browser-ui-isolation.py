@@ -1016,6 +1016,28 @@ with sync_playwright() as p:
     expect(error_toast).to_have_count(0)
     expect(page.get_by_alt_text("Stored project image A",exact=True)).to_be_visible()
     print("NEXUS_TOAST_ERROR_PERSISTENCE_PASS")
+    # CI308: exercise actual canvas exports before refactoring, without changing saved slots.
+    import struct
+    canvas=art.locator("canvas")
+    expect(canvas).to_have_count(1)
+    expect(canvas).to_be_visible()
+    art.get_by_role("button",name="Flip H",exact=True).click()
+    art.get_by_role("button",name="Flip H",exact=True).click()
+    art.get_by_role("button",name="+90°",exact=True).click()
+    art.get_by_role("button",name="-90°",exact=True).click()
+    with page.expect_download() as png_download:
+        art.get_by_role("button",name="Скачать PNG (Lossless)",exact=True).click()
+    with open(png_download.value.path(),"rb") as f:
+        image_bytes=f.read()
+    assert image_bytes[:8]==bytes.fromhex("89504e470d0a1a0a")
+    width,height=struct.unpack(">II",image_bytes[16:24])
+    assert width>0 and height>0
+    with page.expect_download() as webp_download:
+        art.get_by_role("button",name="Скачать WebP",exact=True).click()
+    with open(webp_download.value.path(),"rb") as f:
+        webp=f.read()
+    assert webp[:4]==b"RIFF" and webp[8:12]==b"WEBP"
+    print("CI308_ART_FUNCTIONAL_BASELINE_PASS",width,height)
     page.get_by_role("button",name="Close native module").click()
 
 
