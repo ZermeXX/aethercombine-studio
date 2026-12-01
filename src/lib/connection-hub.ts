@@ -5,13 +5,14 @@ export const PROVIDERS = Object.freeze({
 } as const);
 export type ProviderId = keyof typeof PROVIDERS;
 export type ProjectIdentity = Readonly<{workspaceId:string;projectId:string;revision:string}>;
-type Account = {id:string;provider:ProviderId;secret:string;expiresAt:number};
+type Account = {id:string;provider:ProviderId;secret:string;expiresAt:number;instance:number};
 type Operation = {controller:AbortController;accountId:string;scope:string};
 const scopeKey = (s:ProjectIdentity) => {
  if (![s.workspaceId,s.projectId,s.revision].every(v=>typeof v==='string' && v.trim())) throw new Error('Invalid project scope');
  return JSON.stringify([s.workspaceId,s.projectId,s.revision]);
 };
 export class ConnectionHub {
+ #serial=0;
  #accounts = new Map<string,Account>();
  #grants = new Map<string,Set<string>>();
  #operations = new Set<Operation>();
@@ -25,9 +26,9 @@ export class ConnectionHub {
  addAccount(id:string,provider:ProviderId,secret:string,expiresAt:number) {
   if(!Object.hasOwn(PROVIDERS,provider)||PROVIDERS[provider].auth==='server-managed'||!id.trim()||!secret.trim()||!Number.isFinite(expiresAt)||expiresAt<=Date.now()) throw new Error('Invalid account');
   this.revoke(id);
-  this.#accounts.set(id,{id,provider,secret,expiresAt});
+  this.#accounts.set(id,{id,provider,secret,expiresAt,instance:++this.#serial});
  }
- listAccounts(){return [...this.#accounts.values()].map(({id,provider,expiresAt})=>({id,provider,expiresAt,expired:expiresAt<=Date.now()}));}
+ listAccounts(){return [...this.#accounts.values()].map(({id,provider,expiresAt,instance})=>({id,provider,expiresAt,instance,expired:expiresAt<=Date.now()}));}
  grant(scope:ProjectIdentity,id:string){
   const key=scopeKey(scope);
   if(key!==this.#scope) throw new Error('Inactive project');
