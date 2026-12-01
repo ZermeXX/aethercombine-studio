@@ -1306,9 +1306,12 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   // Export & Canvas sharpness/resizer settings
   const artDocument = originalSource.current ? createArtDocument(originalSource.current, {width:targetWidth,height:targetHeight,fit:cropFitMode,zoom:zoomPct,x:panX,y:panY,rotation:rotationDeg,flipH,flipV}, {...effects}, maskRevision) : null;
   type EditSnapshot = {source:ArtSource; raster:HTMLCanvasElement; mask:Uint8ClampedArray; originalAlpha:Uint8ClampedArray; geometry:NonNullable<typeof artDocument>['geometry']; effects:ImageEffectsState; feather:number; label:string};
-  const history = useRef(new ArtHistory<EditSnapshot>(v => v.raster.width*v.raster.height*4+v.mask.byteLength+v.originalAlpha.byteLength));
+  const history = useRef(new ArtHistory<EditSnapshot>(() => 512,64*1024*1024,30,v=>[{key:v.raster,bytes:v.raster.width*v.raster.height*4},{key:v.mask,bytes:v.mask.byteLength},{key:v.originalAlpha,bytes:v.originalAlpha.byteLength}]));
   const lastSnapshot = useRef<EditSnapshot|null>(null);
   const replaying = useRef(false);
+  const gesture = useRef({active:false,recorded:false});
+  const exportEpoch = useRef(0);
+  useEffect(()=>{const end=()=>{gesture.current={active:false,recorded:false};};window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);return()=>{window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);exportEpoch.current++;};},[]);
   const [, refreshHistory] = useState(0);
   useEffect(() => {
     if (!artDocument || !sourceCanvasRef.current || !alphaMaskRef.current || !origAlphaRef.current) return;
@@ -1316,7 +1319,8 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     const prev=lastSnapshot.current;
     if (replaying.current) { replaying.current=false; lastSnapshot.current=next; return; }
     if (prev && prev.source===next.source && prev.raster===next.raster && prev.mask===next.mask && prev.feather===next.feather && JSON.stringify(prev.geometry)===JSON.stringify(next.geometry) && JSON.stringify(prev.effects)===JSON.stringify(next.effects)) return;
-    if (!prev || prev.source!==next.source) history.current.reset(next); else history.current.record(next);
+    exportEpoch.current++;
+    if (!prev || prev.source!==next.source) {history.current.reset(next);gesture.current.recorded=false;} else {history.current.record(next,gesture.current.active&&gesture.current.recorded);if(gesture.current.active)gesture.current.recorded=true;}
     lastSnapshot.current=next;
     refreshHistory(n=>n+1);
   }, [artDocument, effects, featherPx, sourceLabel]);
@@ -1324,6 +1328,8 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     const next=redo?history.current.redo():history.current.undo();
     if (!next) return;
     sourceGate.current.begin();
+    exportEpoch.current++;
+    gesture.current={active:false,recorded:false};
     replaying.current=true;
     sourceCanvasRef.current=next.raster;
     alphaMaskRef.current=next.mask;
@@ -2032,6 +2038,9 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   // Бинарный подбор максимального качества (< 5.8 МБ) для YouTube Баннеров и 4K/QHD экспорта
   const handleExportYouTubeOptimized6Mb = async () => {
     if (!sourceCanvasRef.current || isOptimizingYtExport) return;
+    const epoch=exportEpoch.current;
+    const source=sourceCanvasRef.current;
+    const valid=()=>epoch===exportEpoch.current&&source===sourceCanvasRef.current;
     setIsOptimizingYtExport(true);
     const MAX_YT_BANNER_BYTES = Math.floor(5.8 * 1024 * 1024); // строго < 5.8 МБ (лимит YouTube 6 МБ)
     const baseName = `aether_art_${targetWidth}x${targetHeight}`;
@@ -2041,6 +2050,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       if (targetWidth <= 800 && targetHeight <= 800) {
         const pngCanvas = buildFullResExportCanvas();
         const pngBlob = await canvasToBlobAsync(pngCanvas, 'image/png');
+        if (!valid()) return;
         if (pngBlob && pngBlob.size <= MAX_YT_BANNER_BYTES) {
           downloadBlob(pngBlob, `${baseName}_yt.png`);
           onNotify(
@@ -2077,6 +2087,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
         }
       }
 
+      if (!valid()) return;
       if (!bestBlob) {
         onNotify(tr("Не удалось сформировать оптимизированный файл для YouTube.","Could not create optimized YouTube file."), 'error');
         return;
@@ -2086,7 +2097,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       const qPct = Math.round(bestQ * 100);
       downloadBlob(bestBlob, `${baseName}_youtube.jpg`);
       onNotify(
-        `✅ Оптимизировано для YouTube (< 6 МБ): ${mbText} МБ (качество ${qPct}%)`,
+        tr(`✅ Оптимизировано для YouTube (< 6 МБ): ${mbText} МБ (качество ${qPct}%)`,`✅ Optimized for YouTube (< 6 MB): ${mbText} MB (quality ${qPct}%)`),
         'success'
       );
     } finally {
@@ -2108,7 +2119,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
       downloadBlob(blob, `${baseName}.svg`);
       onNotify(
-        `📥 SVG (${svgExportMode === 'vector_trace' ? 'векторный контур' : 'High-Res viewBox'}) экспортирован!`,
+        tr(`📥 SVG (${svgExportMode === 'vector_trace' ? 'векторный контур' : 'High-Res viewBox'}) экспортирован!`,`📥 SVG (${svgExportMode === 'vector_trace' ? 'vector trace' : 'High-Res viewBox'}) exported!`),
         'success'
       );
       return;
@@ -2416,7 +2427,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   <span className="font-mono font-bold text-emerald-300 tabular-nums">{tolerance}</span>
                 </div>
                 <input
-                  type="range"
+                  type="range" onPointerDown={() => {gesture.current={active:true,recorded:false};}}
                   min={5}
                   max={120}
                   step={1}
@@ -2432,7 +2443,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   <span className="font-mono font-bold text-cyan-300 tabular-nums">{featherPx} px</span>
                 </div>
                 <input
-                  type="range"
+                  type="range" onPointerDown={() => {gesture.current={active:true,recorded:false};}}
                   min={0}
                   max={12}
                   step={1}
@@ -2697,7 +2708,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   <span className="font-mono font-bold text-cyan-300 tabular-nums">{effects.sharpness}%</span>
                 </div>
                 <input
-                  type="range"
+                  type="range" onPointerDown={() => {gesture.current={active:true,recorded:false};}}
                   min={0}
                   max={100}
                   step={5}
@@ -2814,7 +2825,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                     </span>
                   </div>
                   <input
-                    type="range"
+                    type="range" onPointerDown={() => {gesture.current={active:true,recorded:false};}}
                     min={slider.min}
                     max={slider.max}
                     step={slider.step}
@@ -3353,7 +3364,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               </div>
 
               <input
-                type="range"
+                type="range" onPointerDown={() => {gesture.current={active:true,recorded:false};}}
                 min={20}
                 max={250}
                 step={1}
@@ -3418,7 +3429,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   <span className="font-mono font-bold text-amber-300 tabular-nums">{jpegQuality}%</span>
                 </div>
                 <input
-                  type="range"
+                  type="range" onPointerDown={() => {gesture.current={active:true,recorded:false};}}
                   min={70}
                   max={100}
                   step={1}

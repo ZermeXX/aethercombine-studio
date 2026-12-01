@@ -1101,6 +1101,25 @@ with sync_playwright() as p:
     workspace.locator('[data-art-language="ru"]').click()
     expect(canvas).to_have_attribute("data-ci309-identity","retained")
     print("CI312_ART_UI_ACCEPTANCE_PASS")
+    # CI316: compare actual preview pixel bytes after undo and redo.
+    workspace.locator('[data-art-nav="transform"]').click()
+    page.wait_for_timeout(300)
+    before=canvas.evaluate("el => el.toDataURL()")
+    art.get_by_role("button",name="+90°",exact=True).click()
+    page.wait_for_timeout(300)
+    rotated=canvas.evaluate("el => el.toDataURL()")
+    assert rotated!=before
+    workspace.locator("[data-art-global-undo]").click()
+    page.wait_for_timeout(300)
+    assert canvas.evaluate("el => el.toDataURL()")==before
+    workspace.locator("[data-art-global-redo]").click()
+    page.wait_for_timeout(300)
+    assert canvas.evaluate("el => el.toDataURL()")==rotated
+    workspace.locator("[data-art-original-restore]").click()
+    expect(workspace.locator("[data-art-global-undo]")).to_be_enabled()
+    page.wait_for_timeout(500)
+    expect(canvas).to_have_attribute("data-ci309-identity","retained")
+    print("CI316_ART_HISTORY_BROWSER_PASS")
     page.get_by_role("button",name="Close native module").click()
 
 
