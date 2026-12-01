@@ -1,3 +1,4 @@
+import {createAssetMetadata,createDerivative} from '../src/components/art/assetMetadata';
 import {AssetStore} from '../src/components/art/assetStore';
 import {WorkspaceProjectContext,WorkspaceSwitchCoordinator,emptyProjectPayload} from '../src/utils/workspaceProjectContext';
 import {saveModulePatch} from '../src/utils/scopedModulePersistence';
@@ -114,6 +115,23 @@ async function main(){
   await store.add(catalogs[0],asset(32*mib-1));
   console.log('CI319_ART_QUOTAS_BROWSER_PASS');
  }finally{try{for(const p of catalogs)await store.clear(p);}finally{store.close();}}
+ const registry=new ProjectStorage(await openProjectDatabase()), lifecycle=await AssetStore.open();
+ const owner=createProject('histoviva','Lifecycle owner'),other=createProject('the_whisker_trio','Lifecycle other');
+ try{
+  await registry.createProject(owner);await registry.createProject(other);
+  const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;const ctx=canvas.getContext('2d')!;ctx.fillRect(0,0,1,1);
+  const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('encode'))));
+  const file=new File([blob],'original.png',{type:'image/png'});
+  const original={id:crypto.randomUUID(),file,category:'image' as const,metadata:await createAssetMetadata(file)};
+  await lifecycle.add(owner,original);
+  const derived=await createDerivative(original,file,crypto.randomUUID());
+  await reject(lifecycle.addDerivative(other,derived,()=>true),'Missing original');
+  await reject(lifecycle.addDerivative(owner,derived,()=>false),'Project revision conflict');
+  await registry.archiveProject(owner.workspaceId,owner.projectId,owner.revision);
+  await reject(lifecycle.addDerivative(owner,derived,()=>true),'Project revision conflict');
+  if((await lifecycle.list(owner)).length!==1||(await lifecycle.list(other)).length!==0)throw new Error('Lifecycle rollback failed');
+  console.log('CI320_ART_REVISION_GUARD_PASS');
+ }finally{try{await lifecycle.clear(owner);await lifecycle.clear(other);}finally{lifecycle.close();registry.close();}}
  document.body.textContent='BROWSER_STORAGE_PASS';
 }
 main().catch(e=>{document.body.textContent='BROWSER_STORAGE_FAIL: '+String(e);});

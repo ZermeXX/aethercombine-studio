@@ -1367,10 +1367,28 @@ with sync_playwright() as p:
     original=library.locator('[data-art-asset-kind="original"]')
     original.locator("[data-art-library-open]").click()
     expect(library.locator("[data-art-save-derivative]")).to_be_enabled()
+    async_catalog="""async key=>{const db=await new Promise((ok,no)=>{const r=indexedDB.open('nexus-art-assets-v1',1);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});try{const items=await new Promise((ok,no)=>{const r=db.transaction('catalogs').objectStore('catalogs').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});return await Promise.all(items.map(async a=>{const b=await createImageBitmap(a.file);const c=document.createElement('canvas');c.width=b.width;c.height=b.height;const ctx=c.getContext('2d');ctx.drawImage(b,0,0);b.close();return {id:a.id,kind:a.metadata.kind,hash:a.metadata.sha256,actual:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await a.file.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join(''),pixels:Array.from(ctx.getImageData(0,0,c.width,c.height).data)};}));}finally{db.close();}}"""
+    catalog_key=selector.input_value()
+    before=page.evaluate(async_catalog,catalog_key)[0]
+    page.locator('[data-art-nav="transform"]').click()
+    page.get_by_role("button",name="Flip H",exact=True).click()
     library.locator("[data-art-save-derivative]").click()
     derivative=library.locator('[data-art-asset-kind="derivative"]')
     expect(derivative).to_have_count(1)
     expect(original).to_have_count(1)
+    after=page.evaluate(async_catalog,catalog_key)
+    saved_original=next(a for a in after if a["kind"]=="original")
+    saved_derived=next(a for a in after if a["kind"]=="derivative")
+    assert saved_original==before and before["hash"]==before["actual"]
+    assert saved_derived["hash"]==saved_derived["actual"] and saved_derived["pixels"]!=before["pixels"]
+    page.get_by_role("button",name="Close native module").click()
+    page.reload()
+    library,selector=open_catalog("History UI")
+    expect(library.locator('[data-art-asset-kind="derivative"]')).to_have_count(1)
+    assert page.evaluate(async_catalog,catalog_key)==after
+    print("CI320_ART_STORAGE_COMPATIBILITY_PASS")
+    original=library.locator('[data-art-asset-kind="original"]')
+    derivative=library.locator('[data-art-asset-kind="derivative"]')
     original.get_by_role("button",name="Удалить",exact=True).click()
     expect(library.get_by_role("alert")).to_be_visible()
     expect(original).to_have_count(1)
