@@ -589,11 +589,11 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
    return()=>controller.abort();
   },[projectIdentity,projectHub,projectScope,projectAccount,provider]);
   const projectExecute=useCallback(async <T,>(transport:(secret:string,signal:AbortSignal)=>Promise<T>,signal:AbortSignal):Promise<T>=>{
-    if(!projectHub||!projectScope||!projectIdentity)throw new Error('Project account required');
+    if(!projectHub||!projectScope||!projectIdentity||projectHub.grantIdentity(projectScope,projectAccount)!==grantIdentity)throw new Error('Project account required');
     let value!:T;
     await executeProjectVoice(projectHub,projectScope,projectAccount,provider,transport,v=>{value=v;},signal);
     return value;
-  },[projectHub,projectScope,projectIdentity,projectAccount,provider]);
+  },[projectHub,projectScope,projectIdentity,projectAccount,provider,grantIdentity]);
   // 2. Каскадный фильтр голосов: Язык и Пол
   const [selectedLanguage, setSelectedLanguage] = useState<VoiceLanguage>(
     () => initialSavedConfig.selectedLang || 'English US'
@@ -1035,6 +1035,19 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     stopVoiceDemo();
     return stopVoiceDemo;
   }, [activeKeySlot, activeElevenLabsKey, provider, isolatedEditing, catalogVerified, edgeVoices, edgeAccessToken, projectIdentity, stopVoiceDemo]);
+
+  useEffect(()=>{
+    if(!isolatedEditing||!projectHub||!projectScope||grantIdentity===undefined)return;
+    const invalidate=()=>{
+      if(projectHub.grantIdentity(projectScope,projectAccount)===grantIdentity)return;
+      stopVoiceDemo();generationAbort.current?.abort();catalogAbort.current?.abort();
+      refreshAccounts(v=>v+1);
+    };
+    const unsubscribe=projectHub.subscribe(invalidate);
+    const timer=setTimeout(invalidate,Math.max(0,Math.min(2147483647,(selectedProjectAccount?.expiresAt??Date.now())-Date.now())));
+    invalidate();
+    return()=>{unsubscribe();clearTimeout(timer);};
+  },[isolatedEditing,projectHub,projectScope,projectAccount,grantIdentity,selectedProjectAccount?.expiresAt,stopVoiceDemo]);
 
   const toggleDemoPause = () => {
     const audio = audioPlayerRef.current;
