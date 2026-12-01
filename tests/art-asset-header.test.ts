@@ -1,3 +1,5 @@
 import {test,expect} from 'bun:test';
 import {inspectHeader} from '../src/components/art/assetHeader';
 test('PNG preflight rejects oversized and wrong MIME',()=>{const b=new Uint8Array(33);b.set([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82]);const v=new DataView(b.buffer);v.setUint32(16,4096);v.setUint32(20,2160);expect(inspectHeader(b,'image/png')).toEqual([4096,2160]);v.setUint32(20,8192);expect(()=>inspectHeader(b,'image/png')).toThrow();expect(()=>inspectHeader(b,'image/jpeg')).toThrow();console.log('CI319_ART_HEADER_PASS');});
+
+test('JPEG and WebP headers',()=>{const jpeg=Uint8Array.from([255,216,255,192,0,11,8,0,64,0,96,1,1,17,0]);expect(inspectHeader(jpeg,'image/jpeg')).toEqual([96,64]);expect(()=>inspectHeader(jpeg.slice(0,8),'image/jpeg')).toThrow();const webp=new Uint8Array(30);webp.set(new TextEncoder().encode('RIFF'),0);webp.set(new TextEncoder().encode('WEBPVP8X'),8);webp[16]=10;webp[24]=95;webp[27]=63;expect(inspectHeader(webp,'image/webp')).toEqual([96,64]);webp[20]=2;expect(()=>inspectHeader(webp,'image/webp')).toThrow();console.log('CI319_ART_HEADER_FORMATS_PASS');});
