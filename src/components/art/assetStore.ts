@@ -23,6 +23,21 @@ export class AssetStore {
   }finally{storage.close();}
   });
  }
+ /** Read-only lifecycle snapshot, including archived projects; never exposes deleted catalogs. */
+ async lifecycleSnapshot(project:ProjectRecord):Promise<VisualAsset[]>{
+  if(!validateProject(project))throw new Error('Invalid project');
+  return this.exclusive(async()=>{
+   const storage=new ProjectStorage(await openProjectDatabase());
+   try{
+    const check=async()=>{const current=await storage.getProject(project.workspaceId,project.projectId);if(!current||current.revision!==project.revision||!!current.archived!==!!project.archived)throw new Error('Project revision conflict');};
+    await check();
+    const items=await this.list({...project,archived:false});
+    for(const item of items)await verifyAssetIntegrity(item);
+    await check();
+    return items;
+   }finally{storage.close();}
+  });
+ }
  async add(project:ProjectRecord,asset:VisualAsset){if(asset.metadata?.kind==='derivative')throw new Error('Use derivative save');await verifyAssetIntegrity(asset);return this.checkedChange(project,items=>addVisualAsset(items,asset));}
  async addDerivative(project:ProjectRecord,asset:VisualAsset,authorized:()=>boolean){
   if(asset.metadata?.kind!=='derivative')throw new Error('Derivative required');

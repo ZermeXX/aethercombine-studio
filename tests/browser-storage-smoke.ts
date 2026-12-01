@@ -211,6 +211,17 @@ async function main(){
   await reject(lifecycle.addDerivative(owner,derived,()=>true),'Project revision conflict');
   if((await lifecycle.list(owner)).length!==1||(await lifecycle.list(other)).length!==0)throw new Error('Lifecycle rollback failed');
   console.log('CI320_ART_REVISION_GUARD_PASS');
+  const archived=await registry.getProject(updated.workspaceId,updated.projectId);
+  if(!archived?.archived)throw new Error('Expected archived project');
+  const archivedAssets=await lifecycle.lifecycleSnapshot(archived);
+  if(archivedAssets.length!==1||archivedAssets[0].metadata?.sha256!==original.metadata.sha256)throw new Error('Archived snapshot lost original');
+  let staleRejected=false;
+  try{await lifecycle.lifecycleSnapshot(updated);}catch(e){staleRejected=e instanceof Error&&e.message==='Project revision conflict';}
+  if(!staleRejected)throw new Error('Stale lifecycle snapshot accepted');
+  let crossRejected=false;
+  try{await lifecycle.lifecycleSnapshot({...archived,workspaceId:other.workspaceId});}catch(e){crossRejected=e instanceof Error&&e.message==='Project revision conflict';}
+  if(!crossRejected)throw new Error('Cross workspace snapshot accepted');
+  console.log('CI321_ART_LIFECYCLE_SNAPSHOT_BROWSER_PASS');
  }finally{try{await lifecycle.clear(owner);await lifecycle.clear(other);}finally{lifecycle.close();registry.close();}}
  document.body.textContent='BROWSER_STORAGE_PASS';
 }
