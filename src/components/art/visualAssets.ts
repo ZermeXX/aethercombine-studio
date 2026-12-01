@@ -1,3 +1,4 @@
+import {inspectHeader} from './assetHeader';
 export const ASSET_LIMIT=32*1024*1024;
 export const ASSET_TYPES=['image/png','image/jpeg','image/webp'] as const;
 export type VisualAsset={id:string;file:File;width?:number;height?:number;thumbnail?:string;category:'image'|'background'|'overlay'|'texture'|'reference'};
@@ -10,6 +11,7 @@ export function searchVisualAssets(items:readonly VisualAsset[],query:string,cat
 export function validAssetDimensions(w:number,h:number){return Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&w<=8192&&h<=8192&&w*h<=24000000;}
 export async function inspectVisualAsset(file:File){
  if(!ASSET_TYPES.some(t=>t===file.type)||!file.size||file.size>ASSET_LIMIT)throw new Error('invalid file');
+ inspectHeader(new Uint8Array(await file.slice(0,1024*1024).arrayBuffer()),file.type);
  const bitmap=await createImageBitmap(file);
  try{
   const {width,height}=bitmap;
