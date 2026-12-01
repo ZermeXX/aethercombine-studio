@@ -32,9 +32,23 @@ with sync_playwright() as p:
         page.get_by_role("button",name="Create isolated project").click()
         expect(page.locator(".nexus-project-card").filter(has_text=name).locator(":scope > button")).to_have_attribute("aria-pressed","true")
     create("Permission A")
+    check=panel.get_by_role("button",name="Test connection 1")
+    expect(check).to_be_disabled()
+    diagnostic_calls=[]
+    def subscription(route):
+        diagnostic_calls.append(route.request.method)
+        assert route.request.headers.get("xi-api-key")==sentinel
+        route.fulfill(json={"character_count":12,"character_limit":100,"private":sentinel},headers={"access-control-allow-origin":"*"})
+    page.route("https://api.elevenlabs.io/v1/user/subscription",subscription)
     grant.click()
     expect(deny).to_be_enabled()
+    check.click()
+    expect(panel.get_by_text("12 / 100",exact=False)).to_be_visible()
+    assert diagnostic_calls==["GET"]
+    assert sentinel not in page.content()
     create("Permission B")
+    expect(check).to_be_disabled()
+    expect(panel.get_by_text("12 / 100",exact=False)).to_have_count(0)
     expect(deny).to_be_disabled()
     expect(grant).to_be_enabled()
     page.locator(".nexus-project-card").filter(has_text="Permission A").locator(":scope > button").click()
@@ -52,6 +66,7 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Open isolated project editor",exact=True).click()
     toggle.click()
     expect(panel.get_by_role("button",name="Revoke account 1")).to_have_count(0)
+    print("CI297_DIAGNOSTICS_BROWSER_PASS")
     print("CI296_PROJECT_PERMISSIONS_BROWSER_PASS")
     print("CI294_CONNECTION_HUB_BROWSER_PASS")
     browser.close()
