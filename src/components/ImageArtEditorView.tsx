@@ -5,6 +5,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion } from 'motion/react';
+import { ArtRevisionGate, createArtSource, createArtDocument, type ArtSource } from './art/artDocument';
 import { pushMaskSnapshot, popMaskSnapshot } from './art/maskHistory';
 import { ArtWorkspace, ArtInspector, ArtCanvasViewport } from './art/ArtWorkspace';
 import {
@@ -1255,6 +1256,12 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   const [artLanguage, setArtLanguage] = useState<'ru' | 'en'>('ru');
   const tr = (ru: string, en: string) => artLanguage === 'en' ? en : ru;
   const presetLabel = (label: string) => artLanguage === 'en' ? ({"🖼️ Баннер канала (2560 × 1440 px)":"🖼️ Channel banner (2560 × 1440 px)","👤 Аватарка канала (800 × 800 px)":"👤 Channel avatar (800 × 800 px)","💧 Водяной знак видео / Логотип (150 × 150 px)":"💧 Video watermark / logo (150 × 150 px)","🎬 Превью видео 4K (3840 × 2160 px)":"🎬 4K video thumbnail (3840 × 2160 px)","📺 Превью FullHD (1920 × 1080 px)":"📺 FullHD thumbnail (1920 × 1080 px)","1000×1000 Аватар/Обложка":"1000×1000 Avatar/Cover","512×512 Стикер":"512×512 Sticker"} as Record<string,string>)[label] || label : label;
+  const languageRef = useRef(artLanguage);
+  languageRef.current = artLanguage;
+  const notifyRef = useRef(onNotify);
+  notifyRef.current = onNotify;
+  const sourceGate = useRef(new ArtRevisionGate());
+  const originalSource = useRef<ArtSource | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasFrameRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1296,6 +1303,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   const [effects, setEffects] = useState<ImageEffectsState>({ ...DEFAULT_EFFECTS });
 
   // Export & Canvas sharpness/resizer settings
+  const artDocument = originalSource.current ? createArtDocument(originalSource.current, {width:targetWidth,height:targetHeight,fit:cropFitMode,zoom:zoomPct,x:panX,y:panY,rotation:rotationDeg,flipH,flipV}, {...effects}, maskRevision) : null;
   const [jpegQuality, setJpegQuality] = useState<number>(92);
   const [exportBackdropColor, setExportBackdropColor] = useState<string>('#090D16');
   const [svgExportMode, setSvgExportMode] = useState<SvgExportMode>('embedded_hires');
@@ -1325,10 +1333,11 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   }, [timelineFontEntry]);
 
   const loadDataUrlIntoEditor = useCallback(
-    (dataUrl: string, label: string, preserveTargetDimensions: boolean = false) => {
+    (dataUrl: string, label: string, preserveTargetDimensions: boolean = false, token = sourceGate.current.begin(), preserveOriginal = false) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
+        if (!sourceGate.current.current(token)) return;
         const w = Math.max(1, img.naturalWidth || img.width || 1280);
         const h = Math.max(1, img.naturalHeight || img.height || 720);
 
@@ -1345,6 +1354,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
           initMask[i] = data[i * 4 + 3];
         }
 
+        if (!preserveOriginal || !originalSource.current) originalSource.current = createArtSource(dataUrl,label,w,h,token);
         sourceCanvasRef.current = off;
         origAlphaRef.current = new Uint8ClampedArray(initMask);
         alphaMaskRef.current = initMask;
@@ -1366,12 +1376,14 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
         setMaskRevision(r => r + 1);
       };
       img.onerror = () => {
-        onNotify(tr("Не удалось декодировать изображение для Арт-Редактора.","Could not decode image for Art Editor."), 'error');
+        if (sourceGate.current.current(token)) notifyRef.current(languageRef.current === "en" ? "Could not decode image for Art Editor." : "Не удалось декодировать изображение для Арт-Редактора.", "error");
       };
       img.src = dataUrl;
     },
-    [onNotify, artLanguage]
+    []
   );
+
+  useEffect(() => () => { sourceGate.current.begin(); }, []);
 
   // Initialize with a built-in studio sample on first mount
   useEffect(() => {
@@ -1394,7 +1406,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       `🖼️ Изображение «${incomingAsset.label || 'Обложка'}» открыто в Арт-Редакторе!`,
       'success'
     );
-  }, [incomingAsset, loadDataUrlIntoEditor, onNotify]);
+  }, [incomingAsset, loadDataUrlIntoEditor]);
 
   // Mouse wheel zoom on the canvas container (non-passive so page does not scroll while zooming)
   useEffect(() => {
@@ -1573,21 +1585,23 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       onNotify(tr("Пожалуйста, выберите файл изображения (PNG, JPEG, WebP, SVG).","Select an image file (PNG, JPEG, WebP, SVG)."), 'error');
       return;
     }
+    const token = sourceGate.current.begin();
     const reader = new FileReader();
     reader.onload = ev => {
+      if (!sourceGate.current.current(token)) return;
       if (typeof ev.target?.result === 'string') {
         const isBannerOrAvatarActive =
           (targetWidth === 2560 && targetHeight === 1440) ||
           (targetWidth === 800 && targetHeight === 800);
         const keepDims = keepPresetDimensionsOnLoad || isBannerOrAvatarActive;
-        loadDataUrlIntoEditor(ev.target.result, file.name, keepDims);
+        loadDataUrlIntoEditor(ev.target.result, file.name, keepDims, token);
         if (isBannerOrAvatarActive) {
           setShowSafeZones(true);
         }
         onNotify(
           keepDims
-            ? `📂 Изображение «${file.name}» загружено в холст ${targetWidth}×${targetHeight} px!`
-            : `📂 Изображение «${file.name}» загружено в Арт-Редактор`,
+            ? tr(`📂 Изображение «${file.name}» загружено в холст ${targetWidth}×${targetHeight} px!`,`📂 Image “${file.name}” loaded into ${targetWidth}×${targetHeight} px canvas!`)
+            : tr(`📂 Изображение «${file.name}» загружено в Арт-Редактор`,`📂 Image “${file.name}” loaded into Art Editor`),
           'success'
         );
       }
@@ -1626,9 +1640,11 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     const ctx = srcCanvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
 
+    const token = sourceGate.current.begin();
     setIsRemovingBg(true);
     window.requestAnimationFrame(() => {
       try {
+        if (!sourceGate.current.current(token) || sourceCanvasRef.current !== srcCanvas || alphaMaskRef.current !== curMask) return;
         pushMaskHistory();
         const imgData = ctx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
         const segmented = runAutoBackgroundSegmentation(
@@ -1954,6 +1970,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       nextMask.fill(255);
     }
 
+    sourceGate.current.begin();
     sourceCanvasRef.current = resizedRgb;
     origAlphaRef.current = new Uint8ClampedArray(nextMask);
     alphaMaskRef.current = nextMask;
@@ -1972,7 +1989,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     }
     setMaskRevision(r => r + 1);
     onNotify(
-      `🔍 Базовый кадр и холст приведены к ${newW}×${newH} px (High-Quality Canvas)`,
+      tr(`🔍 Базовый кадр и холст приведены к ${newW}×${newH} px (High-Quality Canvas)`,`🔍 Source and canvas resized to ${newW}×${newH} px (High-Quality Canvas)`),
       'success'
     );
   };
@@ -2121,7 +2138,9 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   );
 
   const handleLoadTimelineSvgToCanvas = async () => {
+    const token = sourceGate.current.begin();
     await ensureFontEntryLoaded(timelineFontEntry);
+    if (!sourceGate.current.current(token)) return;
     const [rw, rh] = timelineResolution === '3840x2160' ? [3840, 2160] : [1920, 1080];
     setLockAspect(false);
     setKeepPresetDimensionsOnLoad(true);
@@ -2142,13 +2161,15 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       true
     );
     onNotify(
-      `📊 Таймлайн (${rw}×${rh}, шрифт «${timelineFontEntry.primaryFamily}») загружен на холст — можно двигать и масштабировать!`,
+      tr(`📊 Таймлайн (${rw}×${rh}, шрифт «${timelineFontEntry.primaryFamily}») загружен на холст — можно двигать и масштабировать!`,`📊 Timeline (${rw}×${rh}, font “${timelineFontEntry.primaryFamily}”) loaded — pan and zoom available!`),
       'success'
     );
   };
 
   const handleOverlayTimelineOnCurrentArt = async () => {
+    const token = sourceGate.current.begin();
     await ensureFontEntryLoaded(timelineFontEntry);
+    if (!sourceGate.current.current(token)) return;
     const baseArtCanvas = buildFullResExportCanvas();
     const w = baseArtCanvas.width;
     const h = baseArtCanvas.height;
@@ -2178,7 +2199,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
     const compositedUrl = comp.toDataURL('image/png');
     setEffects({ ...DEFAULT_EFFECTS });
-    loadDataUrlIntoEditor(compositedUrl, `${sourceLabel} + таймлайн`, true);
+    loadDataUrlIntoEditor(compositedUrl, `${sourceLabel} + ${tr('таймлайн','timeline')}`, true, token, true);
     onNotify(tr("🖼️ Таймлайн со шрифтом наложен поверх текущего арта!","🖼️ Timeline overlaid on current artwork!"), 'success');
   };
 
@@ -2215,6 +2236,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
   return (
     <ArtWorkspace language={artLanguage} onLanguageChange={setArtLanguage}>
+      <span hidden data-art-document-version={artDocument?.version} data-art-source-revision={artDocument?.source.revision} />
       {/* Верхний заголовок и быстрая панель загрузки / возврата */}
       <div data-art-tool="import" tabIndex={-1} className="aether-surface rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4 border border-cyan-400/20">
         <div className="space-y-1">
