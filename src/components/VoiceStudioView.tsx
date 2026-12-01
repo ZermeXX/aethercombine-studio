@@ -1041,6 +1041,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     const invalidate=()=>{
       if(projectHub.grantIdentity(projectScope,projectAccount)===grantIdentity)return;
       stopVoiceDemo();generationAbort.current?.abort();catalogAbort.current?.abort();
+      setProjectAccount('');
       refreshAccounts(v=>v+1);
     };
     const unsubscribe=projectHub.subscribe(invalidate);
