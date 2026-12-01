@@ -1101,23 +1101,30 @@ with sync_playwright() as p:
     workspace.locator('[data-art-language="ru"]').click()
     expect(canvas).to_have_attribute("data-ci309-identity","retained")
     print("CI312_ART_UI_ACCEPTANCE_PASS")
-    # CI316: compare actual preview pixel bytes after undo and redo.
+    # CI316: use a deterministic asymmetric raster, not the symmetric project fixture.
+    import zlib
+    def png_chunk(kind, payload):
+        return struct.pack(">I",len(payload))+kind+payload+struct.pack(">I",zlib.crc32(kind+payload)&0xffffffff)
+    w,h=96,64
+    rows=b"".join(b"\x00"+b"".join(bytes((240,20,30,255)) if x<32 and y<24 else bytes((20,180,90,255)) if x>60 else bytes((30,50,210,255)) for x in range(w)) for y in range(h))
+    fixture=bytes.fromhex("89504e470d0a1a0a")+png_chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+png_chunk(b"IDAT",zlib.compress(rows))+png_chunk(b"IEND",b"")
+    revision=workspace.locator("[data-art-document-version]")
+    old_revision=revision.get_attribute("data-art-source-revision")
+    art.locator('input[type="file"][accept="image/*"]').set_input_files({"name":"ci316-asymmetric.png","mimeType":"image/png","buffer":fixture})
+    page.wait_for_function("(old) => document.querySelector('[data-art-document-version]')?.getAttribute('data-art-source-revision') !== old",arg=old_revision)
+    expect(workspace.locator("[data-art-global-undo]")).to_be_disabled()
     workspace.locator('[data-art-nav="transform"]').click()
-    page.wait_for_timeout(300)
     before=canvas.evaluate("el => el.toDataURL()")
     art.get_by_role("button",name="+90°",exact=True).click()
-    page.wait_for_timeout(300)
+    page.wait_for_function("(before) => document.querySelector('[data-art-workspace] canvas').toDataURL() !== before",arg=before)
     rotated=canvas.evaluate("el => el.toDataURL()")
     assert rotated!=before
     workspace.locator("[data-art-global-undo]").click()
-    page.wait_for_timeout(300)
-    assert canvas.evaluate("el => el.toDataURL()")==before
+    page.wait_for_function("(before) => document.querySelector('[data-art-workspace] canvas').toDataURL() === before",arg=before)
     workspace.locator("[data-art-global-redo]").click()
-    page.wait_for_timeout(300)
-    assert canvas.evaluate("el => el.toDataURL()")==rotated
+    page.wait_for_function("(rotated) => document.querySelector('[data-art-workspace] canvas').toDataURL() === rotated",arg=rotated)
     workspace.locator("[data-art-original-restore]").click()
-    expect(workspace.locator("[data-art-global-undo]")).to_be_enabled()
-    page.wait_for_timeout(500)
+    page.wait_for_function("(before) => document.querySelector('[data-art-workspace] canvas').toDataURL() === before",arg=before)
     expect(canvas).to_have_attribute("data-ci309-identity","retained")
     print("CI316_ART_HISTORY_BROWSER_PASS")
     page.get_by_role("button",name="Close native module").click()

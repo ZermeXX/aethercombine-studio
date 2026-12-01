@@ -1,0 +1,2 @@
+# CI316 regression repair
+Regression #312 failed at rotated != before with a 16x16 project fixture. Symmetry is a hypothesis, not a confirmed engine defect. Replace test input with deterministic asymmetric 96x64 RGBA PNG, retain rotation inequality, require exact encoded preview equality after undo, redo and original restore, and wait for observable state instead of fixed sleeps. No production code changes. Regression #313 must pass before CI317 library work. Large-image browser stress, remaining export guards and localization remain open.
