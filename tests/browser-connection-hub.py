@@ -39,6 +39,9 @@ with sync_playwright() as p:
     expect(check).to_be_disabled()
     diagnostic_calls=[]
     def subscription(route):
+        if route.request.method=="OPTIONS":
+            route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-headers":"xi-api-key","access-control-allow-methods":"GET,OPTIONS"})
+            return
         diagnostic_calls.append(route.request.method)
         assert route.request.headers.get("xi-api-key")==sentinel
         route.fulfill(json={"character_count":12,"character_limit":100,"private":sentinel},headers={"access-control-allow-origin":"*"})
@@ -72,8 +75,12 @@ with sync_playwright() as p:
     grant.click()
     expect(selector.locator("option")).to_have_count(2)
     mp3=subprocess.check_output(["ffmpeg","-v","error","-f","lavfi","-i","sine=frequency=440:duration=8","-ar","22050","-ac","1","-b:a","24k","-f","mp3","pipe:1"])
-    cors={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET,POST,OPTIONS"}
+    cors={"access-control-allow-origin":"*","access-control-allow-headers":"xi-api-key,content-type,accept","access-control-allow-methods":"GET,POST,OPTIONS"}
     def catalog(route):
+        if route.request.method=="OPTIONS":
+            route.fulfill(status=204,headers=cors)
+            return
+        assert route.request.headers.get("xi-api-key")==sentinel
         route.fulfill(json={"voices":[{"voice_id":"ci302-fixture","name":"CI302 Fixture","labels":{"language":"en","accent":"american","gender":"male"},"preview_url":"https://api.elevenlabs.io/ci302-preview.mp3"}]},headers=cors)
     def synth(route):
         if route.request.method=="OPTIONS":
@@ -85,6 +92,8 @@ with sync_playwright() as p:
     page.route("https://api.elevenlabs.io/v1/text-to-speech/ci302-fixture",synth)
     page.route("https://api.elevenlabs.io/ci302-preview.mp3",lambda r:r.fulfill(body=mp3,content_type="audio/mpeg",headers=cors))
     selector.select_option(index=1)
+    page.locator("#voice_lang_select").select_option("all")
+    page.get_by_label("Пол диктора").select_option("all")
     voice=page.locator("#voice_id_select")
     expect(voice.locator("option[value=ci302-fixture]")).to_have_count(1,timeout=15000)
     voice.select_option("ci302-fixture")
@@ -115,7 +124,7 @@ with sync_playwright() as p:
         card.get_by_role("button",name="Export project",exact=True).click()
     backup=json.loads(download.value.path().read_text())
     assert sentinel not in json.dumps(backup)
-    assert "master-voiceover" in json.dumps(backup)
+    assert "master_voiceover.mp3" in json.dumps(backup)
     page.get_by_role("button",name="Open native Voice Studio").or_(page.get_by_role("button",name="Открыть Voice Studio")).click()
     expect(stored).to_be_visible(timeout=15000)
     print("CI302_UI_VOICE_ASSET_PASS")
