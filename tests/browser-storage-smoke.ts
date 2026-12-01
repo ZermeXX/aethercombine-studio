@@ -94,6 +94,8 @@ async function main(){
  }finally{scoped.close();}
  // Actual IndexedDB transactions in the isolated browser smoke origin.
  const catalogs=Array.from({length:5},(_,i)=>createProject(i===4?'the_whisker_trio':'histoviva','Quota '+i));
+ const quotaRegistry=new ProjectStorage(await openProjectDatabase());
+ try{for(const p of catalogs)await quotaRegistry.createProject(p);}finally{quotaRegistry.close();}
  const store=await AssetStore.open();
  const mib=1024*1024;
  const asset=(size:number)=>({id:crypto.randomUUID(),file:new File([new Uint8Array(size)],'quota.png',{type:'image/png'}),category:'image' as const});
@@ -128,6 +130,10 @@ async function main(){
   await reject(lifecycle.addDerivative(other,derived,()=>true),'Missing original');
   await reject(lifecycle.addDerivative(owner,derived,()=>false),'Project revision conflict');
   const updated=await registry.saveProject({...owner,name:'Updated lifecycle owner'},owner.revision);
+  await reject(lifecycle.add(owner,{...original,id:crypto.randomUUID()}),'Project revision conflict');
+  await reject(lifecycle.remove(owner,original.id),'Project revision conflict');
+  await reject(lifecycle.recategorize(owner,original.id,'reference'),'Project revision conflict');
+  if((await lifecycle.list(updated)).length!==1||(await lifecycle.list(updated))[0].category!==original.category)throw new Error('Stale mutation changed catalog');
   await reject(lifecycle.addDerivative(owner,derived,()=>true),'Project revision conflict');
   const provenance={sourceType:'archival' as const,sourceUrl:'https://example.org/archive',author:'Author',license:'Unknown',comment:'Context',reconstruction:true};
   await lifecycle.saveProvenance(updated,original.id,undefined,provenance);

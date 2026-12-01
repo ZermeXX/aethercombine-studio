@@ -10,7 +10,15 @@ export class AssetStore {
  close(){this.db.close();}
  list(project:ProjectRecord):Promise<VisualAsset[]>{const key=assetScope(project);return new Promise((resolve,reject)=>{const tx=this.db.transaction('catalogs','readonly');const r=tx.objectStore('catalogs').get(key);tx.oncomplete=()=>resolve(r.result??[]);tx.onabort=()=>reject(tx.error);});}
  private change(project:ProjectRecord,update:(items:VisualAsset[])=>VisualAsset[],authorized:()=>boolean=()=>true):Promise<void>{const key=assetScope(project);return new Promise((resolve,reject)=>{const tx=this.db.transaction('catalogs','readwrite'),s=tx.objectStore('catalogs'),r=s.get(key);let error:unknown; r.onsuccess=()=>{try{if(!authorized())throw new Error('Authorization expired');const next=update(r.result??[]);const all=s.openCursor();let total=next.reduce((n,a)=>n+a.file.size+(a.thumbnail?.length??0)*2,0);all.onsuccess=()=>{try{const c=all.result;if(c){if(c.key!==key)total+=(c.value as VisualAsset[]).reduce((n,a)=>n+a.file.size+(a.thumbnail?.length??0)*2,0);c.continue();}else{if(total>128*1024*1024)throw new Error('global quota');if(!authorized())throw new Error('Authorization expired');const write=s.put(next,key);write.onsuccess=()=>{if(!authorized()){error=new Error('Authorization expired');tx.abort();}};}}catch(e){error=e;tx.abort();}};}catch(e){error=e;tx.abort();}};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(error??tx.error);});}
- async add(project:ProjectRecord,asset:VisualAsset){if(asset.metadata?.kind==='derivative')throw new Error('Use derivative save');await verifyAssetIntegrity(asset);return this.change(project,items=>addVisualAsset(items,asset));}
+ private async checkedChange(project:ProjectRecord,update:(items:VisualAsset[])=>VisualAsset[]){
+  const storage=new ProjectStorage(await openProjectDatabase());
+  try{
+   const current=await storage.getProject(project.workspaceId,project.projectId);
+   if(!current||current.archived||current.revision!==project.revision)throw new Error('Project revision conflict');
+   await this.change(project,update);
+  }finally{storage.close();}
+ }
+ async add(project:ProjectRecord,asset:VisualAsset){if(asset.metadata?.kind==='derivative')throw new Error('Use derivative save');await verifyAssetIntegrity(asset);return this.checkedChange(project,items=>addVisualAsset(items,asset));}
  async addDerivative(project:ProjectRecord,asset:VisualAsset,authorized:()=>boolean){
   if(asset.metadata?.kind!=='derivative')throw new Error('Derivative required');
   await verifyAssetIntegrity(asset);
@@ -62,7 +70,7 @@ export class AssetStore {
    }
   }finally{storage.close();}
  }
- remove(project:ProjectRecord,id:string){return this.change(project,items=>{if(items.some(a=>a.metadata?.parentAssetId===id))throw new Error('Original has derivatives');return items.filter(a=>a.id!==id);});}
- recategorize(project:ProjectRecord,id:string,category:VisualAsset['category']){return this.change(project,items=>items.map(a=>a.id===id?{...a,category}:a));}
+ remove(project:ProjectRecord,id:string){return this.checkedChange(project,items=>{if(items.some(a=>a.metadata?.parentAssetId===id))throw new Error('Original has derivatives');return items.filter(a=>a.id!==id);});}
+ recategorize(project:ProjectRecord,id:string,category:VisualAsset['category']){return this.checkedChange(project,items=>items.map(a=>a.id===id?{...a,category}:a));}
  clear(project:ProjectRecord){return this.change(project,()=>[]);}
 }
