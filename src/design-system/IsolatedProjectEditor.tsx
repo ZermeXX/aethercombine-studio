@@ -291,10 +291,10 @@ export function IsolatedProjectEditor({onExit}:{onExit:()=>void}){
   }).catch(()=>{});
   return()=>{cancelled=true;if(url)URL.revokeObjectURL(url);};
  },[active,imageRefresh]);
- async function persistVoiceAsset(file:File,_duration:number,authorized:()=>boolean){
+ async function persistVoiceAsset(file:File,duration:number,authorized:()=>boolean,provider:'elevenlabs'|'edgetts'){
   if(!active||!storage.current||!authorized()||!acquireAssetWrite())throw new Error('Project voice publication unavailable');
   const db=storage.current,p=active.project;
-  try{await db.saveMasterVoiceover(p.workspaceId,p.projectId,p.revision,file,authorized);setImageRefresh(v=>v+1);setNotice(t('Project voiceover saved','Озвучка проекта сохранена'),'success');}
+  try{await db.saveMasterVoiceover(p.workspaceId,p.projectId,p.revision,file,authorized,{provider,duration,createdAt:Date.now(),sourceRevision:p.revision});setImageRefresh(v=>v+1);setNotice(t('Project voiceover saved','Озвучка проекта сохранена'),'success');}
   finally{releaseAssetWrite();}
  }
  async function attachReleaseThumbnail(blob:Blob){
