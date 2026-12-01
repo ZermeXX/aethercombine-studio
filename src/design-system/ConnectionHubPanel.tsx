@@ -1,14 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
-import {ConnectionHub,PROVIDERS,type ProviderId} from '../lib/connection-hub';
+import {ConnectionHub,PROVIDERS,type ProviderId,type ProjectIdentity} from '../lib/connection-hub';
 const names={elevenlabs:'ElevenLabs',edgetts:'Microsoft Edge TTS',gemini:'Google Gemini'};
-export function ConnectionHubPanel({language}:{language:'ru'|'en'}){
- const [hub]=useState(()=>new ConnectionHub());
+export function ConnectionHubPanel({language,hub,scope,projectName}:{language:'ru'|'en';hub:ConnectionHub;scope:ProjectIdentity|null;projectName?:string}){
  const [provider,setProvider]=useState<ProviderId>('elevenlabs');
  const [accounts,setAccounts]=useState(()=>hub.listAccounts());
  const [notice,setNotice]=useState('');
  const input=useRef<HTMLInputElement>(null);
  const t=(en:string,ru:string)=>language==='ru'?ru:en;
- useEffect(()=>{const timer=setInterval(()=>setAccounts(hub.listAccounts()),1000);return()=>{clearInterval(timer);hub.clear();};},[hub]);
+ useEffect(()=>{const timer=setInterval(()=>setAccounts(hub.listAccounts()),1000);return()=>{clearInterval(timer);};},[hub]);
  function add(){
   const secret=input.current?.value??'';
   if(input.current)input.current.value='';
@@ -20,5 +19,5 @@ export function ConnectionHubPanel({language}:{language:'ru'|'en'}){
  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{(Object.keys(PROVIDERS) as ProviderId[]).map(id=><article key={id} className="rounded-xl border border-slate-500/30 p-4 space-y-2"><h3 className="font-semibold">{names[id]}</h3><p className="text-xs opacity-70">{PROVIDERS[id].capabilities.join(' · ')} · {PROVIDERS[id].auth}</p><p className="text-sm">{id==='gemini'?t('Server configuration not verified','Серверная настройка не проверена'):accounts.some(a=>a.provider===id&&!a.expired)?t('Configured · not verified','Настроено · не проверено'):t('Not configured','Не настроено')}</p></article>)}</div>
  <div className="rounded-xl border border-slate-500/30 p-4 space-y-3"><h3 className="font-semibold">{t('Session account manager','Менеджер сессионных аккаунтов')}</h3><label className="block">{t('Provider','Провайдер')}<select aria-label="Connection provider" value={provider} onChange={e=>{if(input.current)input.current.value='';setProvider(e.currentTarget.value as ProviderId);}}><option value="elevenlabs">ElevenLabs</option><option value="edgetts">Microsoft Edge TTS</option></select></label><label className="block">{t('API key or access token','API-ключ или токен доступа')}<input ref={input} aria-label="Connection credential" type="password" autoComplete="off" spellCheck={false} className="w-full" /></label><button type="button" onClick={add}>{t('Add session account','Добавить сессионный аккаунт')}</button><p role="status">{notice}</p><p className="text-xs opacity-70">{t('Expires after one hour. No project permission is granted automatically.','Срок действия — один час. Разрешения проектам автоматически не выдаются.')}</p>
  {accounts.map((a,i)=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-500/30 py-2"><span>{names[a.provider]} · #{i+1} · {a.expired?t('Expired','Истёк'):t('Not verified','Не проверено')}</span><button type="button" aria-label={'Revoke account '+(i+1)} onClick={()=>{hub.revoke(a.id);setAccounts(hub.listAccounts());}}>{t('Revoke','Отозвать')}</button></div>)}
- <button type="button" onClick={()=>{hub.clear();if(input.current)input.current.value='';setAccounts([]);setNotice('');}}>{t('Clear session','Очистить сессию')}</button></div></section>;
+ <button type="button" onClick={()=>{hub.clear();if(scope)hub.activate(scope);if(input.current)input.current.value='';setAccounts([]);setNotice('');}}>{t('Clear session','Очистить сессию')}</button></div><div className="rounded-xl border border-slate-500/30 p-4 space-y-3" aria-label="Project permissions"><h3>{t('Project permissions','Разрешения проекта')}</h3><p>{scope?projectName:t('No active project','Нет активного проекта')}</p><p>{t('Permissions apply to the current saved revision only.','Разрешения действуют только для текущей сохранённой ревизии.')}</p>{accounts.map((a,i)=><div key={a.id} className="flex flex-wrap gap-2 items-center"><span>{names[a.provider]} · #{i+1}</span><button type="button" aria-label={'Grant project account '+(i+1)} disabled={!scope||a.expired||hub.hasGrant(scope,a.id)} onClick={()=>{try{if(scope)hub.grant(scope,a.id);setAccounts(hub.listAccounts());}catch{setNotice(t('Permission rejected','Разрешение отклонено'));}}}>{t('Grant access','Разрешить доступ')}</button><button type="button" aria-label={'Deny project account '+(i+1)} disabled={!scope||!hub.hasGrant(scope,a.id)} onClick={()=>{if(scope)hub.deny(scope,a.id);setAccounts(hub.listAccounts());}}>{t('Revoke access','Отозвать доступ')}</button></div>)}</div></section>;
 }
