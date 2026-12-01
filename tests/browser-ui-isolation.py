@@ -1383,6 +1383,7 @@ with sync_playwright() as p:
     assert saved_derived["hash"]==saved_derived["actual"] and saved_derived["pixels"]!=before["pixels"]
     page.get_by_role("button",name="Close native module").click()
     page.reload()
+    page.get_by_role("button",name="Open isolated project editor").click()
     library,selector=open_catalog("History UI")
     expect(library.locator('[data-art-asset-kind="derivative"]')).to_have_count(1)
     assert page.evaluate(async_catalog,catalog_key)==after
@@ -1394,6 +1395,23 @@ with sync_playwright() as p:
     expect(original).to_have_count(1)
     derivative.get_by_role("button",name="Удалить",exact=True).click()
     expect(derivative).to_have_count(0)
+    original.locator("[data-art-library-open]").click()
+    expect(library.locator("[data-art-save-derivative]")).to_be_enabled()
+    page.evaluate("""() => {const original=HTMLCanvasElement.prototype.toBlob;window.__ci320Callbacks=[];HTMLCanvasElement.prototype.toBlob=function(cb,...args){original.call(this,b=>window.__ci320Callbacks.push(()=>cb(b)),...args)};window.__ci320Restore=()=>{HTMLCanvasElement.prototype.toBlob=original}}""")
+    try:
+        library.locator("[data-art-save-derivative]").click()
+        page.wait_for_function("window.__ci320Callbacks.length===1")
+        page.locator('[data-art-document-version]').get_attribute("data-art-source-revision")
+        old=page.locator('[data-art-document-version]').get_attribute("data-art-source-revision")
+        page.locator('input[type="file"][accept="image/*"]').set_input_files({"name":"ci320-replacement.png","mimeType":"image/png","buffer":fixture})
+        page.wait_for_function("(old)=>document.querySelector('[data-art-document-version]')?.getAttribute('data-art-source-revision')!==old",arg=old)
+        page.evaluate("window.__ci320Callbacks.shift()()")
+        expect(library.get_by_role("alert")).to_be_visible()
+        expect(derivative).to_have_count(0)
+        assert page.evaluate(async_catalog,catalog_key)==[before]
+    finally:
+        page.evaluate("window.__ci320Restore()")
+    print("CI320_ART_SOURCE_RACE_BROWSER_PASS")
     print("CI320_ART_LIFECYCLE_BROWSER_PASS")
     selector.select_option(label="CI319 second catalog")
     expect(library.locator("[data-art-library-open]")).to_have_count(0)
