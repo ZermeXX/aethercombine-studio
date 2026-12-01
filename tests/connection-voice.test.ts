@@ -15,3 +15,8 @@ test('caller cancellation prevents publication',async()=>{
  const hub=setup();hub.grant(scope,'b');const c=new AbortController();let published=false;
  await expect(executeProjectVoice(hub,scope,'b','edgetts',async(_,s)=>{c.abort();expect(s.aborted).toBe(true);return 1;},()=>{published=true;},c.signal)).rejects.toThrow();expect(published).toBe(false);
 });
+
+test('replacement account cannot inherit resume identity or grant',()=>{
+ const hub=setup();hub.grant(scope,'a');const old=hub.listAccounts().find(a=>a.id==='a')!;
+ hub.addAccount('a','elevenlabs','replacement',old.expiresAt);expect(hub.hasGrant(scope,'a')).toBe(false);hub.grant(scope,'a');expect(hub.listAccounts().find(a=>a.id==='a')!.instance).not.toBe(old.instance);
+});
