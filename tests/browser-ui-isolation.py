@@ -1158,6 +1158,38 @@ with sync_playwright() as p:
     page.wait_for_function("(before) => document.querySelector('[data-art-workspace] canvas').toDataURL() === before",arg=before)
     expect(canvas).to_have_attribute("data-ci309-identity","retained")
     print("CI316_ART_HISTORY_BROWSER_PASS")
+    # Delay the real encoder callback, then replace the source before releasing it.
+    workspace.locator('[data-art-nav="export"]').click()
+    page.evaluate("""() => {
+      const original=HTMLCanvasElement.prototype.toBlob;
+      window.__artExportCallbacks=[];
+      window.__artExportClicks=0;
+      const click=HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click=function(){if(this.download)window.__artExportClicks++;return click.call(this);};
+      HTMLCanvasElement.prototype.toBlob=function(cb,...args){
+        original.call(this,blob=>window.__artExportCallbacks.push(()=>cb(blob)),...args);
+      };
+      window.__restoreArtEncoder=()=>{HTMLCanvasElement.prototype.toBlob=original;HTMLAnchorElement.prototype.click=click;};
+    }""")
+    for export_name,extension in (("Скачать WebP",".webp"),("Скачать JPEG (",".jpg")):
+        previous_clicks=page.evaluate("window.__artExportClicks")
+        art.get_by_role("button",name=export_name,exact=extension==".webp").click()
+        page.wait_for_function("window.__artExportCallbacks.length === 1")
+        old_revision=revision.get_attribute("data-art-source-revision")
+        art.locator('input[type="file"][accept="image/*"]').set_input_files({"name":"ci319-new-source.png","mimeType":"image/png","buffer":fixture})
+        page.wait_for_function("(old) => document.querySelector('[data-art-document-version]')?.getAttribute('data-art-source-revision') !== old",arg=old_revision)
+        page.evaluate("window.__artExportCallbacks.shift()()")
+        assert page.evaluate("window.__artExportClicks") == previous_clicks
+        art.get_by_role("button",name=export_name,exact=extension==".webp").click()
+        page.wait_for_function("window.__artExportCallbacks.length === 1")
+        with page.expect_download() as fresh_export:
+            page.evaluate("window.__artExportCallbacks.shift()()")
+        assert fresh_export.value.failure() is None
+        assert fresh_export.value.suggested_filename.endswith(extension)
+
+    page.evaluate("window.__restoreArtEncoder()")
+    print("CI319_ART_SOURCE_EXPORT_RACE_BROWSER_PASS")
+
     library=workspace.locator("[data-art-library]")
     library.locator("summary").click()
     library.locator("[data-art-library-import]").set_input_files({"name":"ci317-library.png","mimeType":"image/png","buffer":fixture})

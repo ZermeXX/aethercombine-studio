@@ -1444,11 +1444,11 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     setKeepPresetDimensionsOnLoad(false);
     loadDataUrlIntoEditor(
       incomingAsset.dataUrl,
-      incomingAsset.label || 'Из 4K Превью & Арт-цех',
+      incomingAsset.label || tr('Из 4K Превью & Арт-цех','From 4K Thumbnail & Art'),
       false
     );
     onNotify(
-      `🖼️ Изображение «${incomingAsset.label || 'Обложка'}» открыто в Арт-Редакторе!`,
+      tr(`🖼️ Изображение «${incomingAsset.label || 'Обложка'}» открыто в Арт-Редакторе!`,`🖼️ Image “${incomingAsset.label || 'Cover'}” opened in Art Editor!`),
       'success'
     );
   }, [incomingAsset, loadDataUrlIntoEditor]);
@@ -1791,7 +1791,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     alphaMaskRef.current = nextMask;
     setMaskRevision(r => r + 1);
     onNotify(
-      `🪄 Область удалена (${wandScope === 'contiguous' ? 'смежная' : 'весь цвет'}, допуск ${tolerance})!`,
+      tr(`🪄 Область удалена (${wandScope === 'contiguous' ? 'смежная' : 'весь цвет'}, допуск ${tolerance})!`,`🪄 Area removed (${wandScope === 'contiguous' ? 'contiguous' : 'all matching color'}, tolerance ${tolerance})!`),
       'success'
     );
   };
@@ -2212,7 +2212,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     });
     loadDataUrlIntoEditor(
       renderedCanvas.toDataURL('image/png'),
-      `SVG-таймлайн (${timelineResolution}, ${timelineFontEntry.title})`,
+      tr(`SVG-таймлайн (${timelineResolution}, ${timelineFontEntry.title})`,`SVG timeline (${timelineResolution}, ${timelineFontEntry.title})`),
       true
     );
     onNotify(
