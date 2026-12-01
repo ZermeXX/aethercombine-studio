@@ -1,9 +1,11 @@
+import {type AssetMetadata,validateAssetLineage} from './assetMetadata';
 import {inspectHeader} from './assetHeader';
 export const ASSET_LIMIT=32*1024*1024;
 export const ASSET_TYPES=['image/png','image/jpeg','image/webp'] as const;
-export type VisualAsset={id:string;file:File;width?:number;height?:number;thumbnail?:string;category:'image'|'background'|'overlay'|'texture'|'reference'};
+export type VisualAsset={id:string;file:File;metadata?:AssetMetadata;width?:number;height?:number;thumbnail?:string;category:'image'|'background'|'overlay'|'texture'|'reference'};
 export function addVisualAsset(items:readonly VisualAsset[],asset:VisualAsset):VisualAsset[]{
  if(!ASSET_TYPES.some(t=>t===asset.file.type)||asset.file.size===0||items.length>=30||items.reduce((n,a)=>n+a.file.size,0)+asset.file.size>ASSET_LIMIT)throw new Error('asset-limit-or-type');
+ validateAssetLineage(items,asset);
  return [...items,asset];
 }
 export function searchVisualAssets(items:readonly VisualAsset[],query:string,category:string){const q=query.trim().toLowerCase();return items.filter(a=>(category==='all'||a.category===category)&&a.file.name.toLowerCase().includes(q));}

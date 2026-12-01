@@ -1,0 +1,24 @@
+import {test,expect} from 'bun:test';
+import {createAssetMetadata,createDerivative,verifyAssetIntegrity,assetDigest} from '../src/components/art/assetMetadata';
+import {addVisualAsset,type VisualAsset} from '../src/components/art/visualAssets';
+test('metadata and immutable original bytes',async()=>{
+ const file=new File(['abc'],'original.png',{type:'image/png'});
+ const metadata=await createAssetMetadata(file);
+ expect(metadata.sha256).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+ expect(Object.isFrozen(metadata)).toBe(true);
+ expect(metadata.sourceType).toBe('unknown');
+ expect(metadata.licenseStatus).toBe('unknown');
+ const original:VisualAsset={id:'original',file,category:'image',metadata};
+ const derived=await createDerivative(original,new File(['edited'],'edited.png',{type:'image/png'}),'derived');
+ expect(derived.metadata?.parentAssetId).toBe(original.id);
+ expect(await assetDigest(original.file)).toBe(metadata.sha256);
+ expect(addVisualAsset([original],derived)).toHaveLength(2);
+ expect(()=>addVisualAsset([],derived)).toThrow('Missing original');
+ expect(()=>addVisualAsset([original],original)).toThrow('Duplicate asset ID');
+ await expect(verifyAssetIntegrity({...original,file:new File(['xyz'],'original.png',{type:'image/png'})})).rejects.toThrow('Asset integrity mismatch');
+ await verifyAssetIntegrity(original);
+ console.log('CI320_ART_METADATA_PASS');
+ console.log('CI320_ART_IMMUTABLE_ORIGINAL_PASS');
+ console.log('CI320_ART_DERIVATIVE_LINEAGE_PASS');
+ console.log('CI320_ART_INTEGRITY_PASS');
+});
