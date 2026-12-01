@@ -67,6 +67,23 @@ async function main(){
  await scoped.removeProjectThumbnail(hs.workspaceId,hs.projectId,'C');
  if(await scoped.getAsset(hs.workspaceId,hs.projectId,'project-image:C')||!await scoped.getAsset(ws.workspaceId,ws.projectId,'project-image:C'))throw new Error('Thumbnail deletion isolation failed');
  console.log('THUMBNAIL_ASSET_OWNERSHIP_PASS');
+ const voice=new Blob([new Uint8Array([255,251,144,0,1])],{type:'audio/mpeg'});
+ const meta={provider:'edgetts' as const,duration:1,createdAt:Date.now(),sourceRevision:h.project.revision};
+ await scoped.saveMasterVoiceover(hs.workspaceId,hs.projectId,h.project.revision,voice,()=>true,meta);
+ let checks=0,aborted=false;
+ try{await scoped.saveMasterVoiceover(hs.workspaceId,hs.projectId,h.project.revision,new Blob([new Uint8Array([255,251,144,0,2])],{type:'audio/mpeg'}),()=>++checks<3,meta);}catch{aborted=true;}
+ if(!aborted||checks!==3)throw new Error('Voice atomic authorization failed');
+ const backup=await scoped.exportProject(hs.workspaceId,hs.projectId,h.project.revision);
+ const copy=await scoped.importProject(hs.workspaceId,JSON.parse(JSON.stringify(backup)));
+ const reopenedVoice=new ProjectStorage(await openProjectDatabase());
+ try{
+ for(const id of [hs.projectId,copy.projectId]){
+ const asset=await reopenedVoice.getAsset(hs.workspaceId,id,'master-voiceover');
+ if(!asset||JSON.stringify(asset.voice)!==JSON.stringify(meta)||new Uint8Array(await asset.blob.arrayBuffer())[4]!==1)throw new Error('Voice recovery or metadata mismatch');
+ }
+ if(await reopenedVoice.getAsset(ws.workspaceId,hs.projectId,'master-voiceover')||await reopenedVoice.getAsset(ws.workspaceId,ws.projectId,'master-voiceover'))throw new Error('Voice isolation failed');
+ }finally{reopenedVoice.close();}
+ console.log('CI300_VOICE_ASSET_BROWSER_PASS');
  await sw.switchTo(hs,async()=>{});
  await sw.switchTo(ws,async old=>{await saveModulePatch(c,old,h.project.revision,{module:'verbaflow',script:'History',chapters:'Intro'});});
  if((await c.read(hs)).payload?.script!=='History'||JSON.stringify((await c.read(ws)).payload)!==JSON.stringify(emptyProjectPayload()))throw new Error('Scoped persistence isolation failed');
