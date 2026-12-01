@@ -26,3 +26,9 @@ test('deny and regrant cannot revive old permission or in-flight synthesis',asyn
  const run=executeProjectVoice(hub,scope,'b','edgetts',()=>new Promise<number>(r=>finish=r),()=>{published=true;});
  hub.deny(scope,'b');hub.grant(scope,'b');expect(hub.grantIdentity(scope,'b')).not.toBe(old);finish(1);await expect(run).rejects.toThrow();expect(published).toBe(false);
 });
+
+test('permission observers see revocation synchronously and cannot revive old grant',()=>{
+ const hub=setup();hub.grant(scope,'a');const old=hub.grantIdentity(scope,'a');let stopped=false;
+ const unsubscribe=hub.subscribe(()=>{if(hub.grantIdentity(scope,'a')!==old)stopped=true;});
+ hub.deny(scope,'a');expect(stopped).toBe(true);hub.grant(scope,'a');expect(hub.grantIdentity(scope,'a')).not.toBe(old);unsubscribe();
+});
