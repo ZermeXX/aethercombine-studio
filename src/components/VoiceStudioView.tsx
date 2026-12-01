@@ -83,6 +83,7 @@ interface VoiceStudioViewProps {
   onPreferencesChange?: (prefs: Omit<AetherVoiceSettings, 'elevenKey1' | 'elevenKey2'>) => void;
   scriptText: string;
   onScriptTextChange: (text: string) => void;
+  onProjectVoiceAsset?: (file:File,duration:number,authorized:()=>boolean)=>Promise<void>;
   onMasterVoiceoverReady: (fileName: string, audioFile?: File, durationSec?: number) => void;
   onNotify: (msg: string, type?: 'info' | 'error' | 'success') => void;
 }
@@ -535,6 +536,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   onPreferencesChange,
   scriptText,
   onScriptTextChange,
+  onProjectVoiceAsset,
   onMasterVoiceoverReady,
   onNotify
 }) => {
@@ -1199,6 +1201,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       controller.signal.throwIfAborted();
       if(isolatedEditing&&(!projectHub||!projectScope||!projectHub.hasGrant(projectScope,projectAccount)||!projectHub.listAccounts().some(a=>a.id===projectAccount&&a.instance===selectedProjectAccount?.instance)))throw new Error('Project account revoked');
       const file = new File([blob], 'master_voiceover.mp3', { type: 'audio/mpeg' });
+      if(isolatedEditing){
+        if(!onProjectVoiceAsset)throw new Error('Project asset storage unavailable');
+        await onProjectVoiceAsset(file,duration,()=>!controller.signal.aborted&&!!projectHub&&!!projectScope&&projectHub.hasGrant(projectScope,projectAccount)&&projectHub.listAccounts().some(a=>a.id===projectAccount&&a.instance===selectedProjectAccount?.instance));
+      }
       const url = URL.createObjectURL(blob);
       if (generatedAudioUrl) URL.revokeObjectURL(generatedAudioUrl);
       setGeneratedAudioUrl(url);
