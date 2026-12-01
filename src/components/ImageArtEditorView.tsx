@@ -5,6 +5,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion } from 'motion/react';
+import { ArtHistory } from './art/artHistory';
 import { ArtRevisionGate, createArtSource, createArtDocument, type ArtSource } from './art/artDocument';
 import { pushMaskSnapshot, popMaskSnapshot } from './art/maskHistory';
 import { ArtWorkspace, ArtInspector, ArtCanvasViewport } from './art/ArtWorkspace';
@@ -1304,6 +1305,39 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
   // Export & Canvas sharpness/resizer settings
   const artDocument = originalSource.current ? createArtDocument(originalSource.current, {width:targetWidth,height:targetHeight,fit:cropFitMode,zoom:zoomPct,x:panX,y:panY,rotation:rotationDeg,flipH,flipV}, {...effects}, maskRevision) : null;
+  type EditSnapshot = {source:ArtSource; raster:HTMLCanvasElement; mask:Uint8ClampedArray; originalAlpha:Uint8ClampedArray; geometry:NonNullable<typeof artDocument>['geometry']; effects:ImageEffectsState; feather:number; label:string};
+  const history = useRef(new ArtHistory<EditSnapshot>(v => v.raster.width*v.raster.height*4+v.mask.byteLength+v.originalAlpha.byteLength));
+  const lastSnapshot = useRef<EditSnapshot|null>(null);
+  const replaying = useRef(false);
+  const [, refreshHistory] = useState(0);
+  useEffect(() => {
+    if (!artDocument || !sourceCanvasRef.current || !alphaMaskRef.current || !origAlphaRef.current) return;
+    const next:EditSnapshot = {source:artDocument.source,raster:sourceCanvasRef.current,mask:alphaMaskRef.current,originalAlpha:origAlphaRef.current,geometry:artDocument.geometry,effects:{...effects},feather:featherPx,label:sourceLabel};
+    const prev=lastSnapshot.current;
+    if (replaying.current) { replaying.current=false; lastSnapshot.current=next; return; }
+    if (prev && prev.source===next.source && prev.raster===next.raster && prev.mask===next.mask && prev.feather===next.feather && JSON.stringify(prev.geometry)===JSON.stringify(next.geometry) && JSON.stringify(prev.effects)===JSON.stringify(next.effects)) return;
+    if (!prev || prev.source!==next.source) history.current.reset(next); else history.current.record(next);
+    lastSnapshot.current=next;
+    refreshHistory(n=>n+1);
+  }, [artDocument, effects, featherPx, sourceLabel]);
+  const replayEdit = (redo:boolean) => {
+    const next=redo?history.current.redo():history.current.undo();
+    if (!next) return;
+    sourceGate.current.begin();
+    replaying.current=true;
+    sourceCanvasRef.current=next.raster;
+    alphaMaskRef.current=next.mask;
+    origAlphaRef.current=next.originalAlpha;
+    maskHistoryRef.current=[];
+    setHistoryCount(0);
+    setNaturalSize({w:next.raster.width,h:next.raster.height});
+    setSourceLabel(next.label);
+    const g=next.geometry;
+    setTargetWidth(g.width);setTargetHeight(g.height);setCropFitMode(g.fit as CropFitMode);
+    setZoomPct(g.zoom);setPanX(g.x);setPanY(g.y);setRotationDeg(g.rotation);setFlipH(g.flipH);setFlipV(g.flipV);
+    setEffects({...next.effects});setFeatherPx(next.feather);setMaskRevision(n=>n+1);
+    refreshHistory(n=>n+1);
+  };
   const [jpegQuality, setJpegQuality] = useState<number>(92);
   const [exportBackdropColor, setExportBackdropColor] = useState<string>('#090D16');
   const [svgExportMode, setSvgExportMode] = useState<SvgExportMode>('embedded_hires');
@@ -1333,7 +1367,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   }, [timelineFontEntry]);
 
   const loadDataUrlIntoEditor = useCallback(
-    (dataUrl: string, label: string, preserveTargetDimensions: boolean = false, token = sourceGate.current.begin(), preserveOriginal = false) => {
+    (dataUrl: string, label: string, preserveTargetDimensions: boolean = false, token = sourceGate.current.begin(), preserveOriginal = false, resetEffects = false) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
@@ -1360,6 +1394,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
         alphaMaskRef.current = initMask;
         maskHistoryRef.current = [];
 
+        if (resetEffects) { setEffects({...DEFAULT_EFFECTS}); setFeatherPx(2); }
         setHistoryCount(0);
         setSourceLabel(label);
         setNaturalSize({ w, h });
@@ -2236,6 +2271,11 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
   return (
     <ArtWorkspace language={artLanguage} onLanguageChange={setArtLanguage}>
+      <div className="flex flex-wrap gap-2" aria-label={tr('История редактирования','Edit history')}>
+        <button type="button" data-art-global-undo disabled={!history.current.canUndo} onClick={()=>replayEdit(false)} className="min-h-[44px] px-3 rounded-xl border border-white/20 disabled:opacity-40">{tr('Отменить операцию','Undo edit')}</button>
+        <button type="button" data-art-global-redo disabled={!history.current.canRedo} onClick={()=>replayEdit(true)} className="min-h-[44px] px-3 rounded-xl border border-white/20 disabled:opacity-40">{tr('Повторить операцию','Redo edit')}</button>
+        <button type="button" data-art-original-restore disabled={!originalSource.current} onClick={()=>{const original=originalSource.current;if(!original)return;loadDataUrlIntoEditor(original.dataUrl,original.label,false,sourceGate.current.begin(),true,true);}} className="min-h-[44px] px-3 rounded-xl border border-white/20 disabled:opacity-40">{tr('Восстановить оригинал','Restore original')}</button>
+      </div>
       <span hidden data-art-document-version={artDocument?.version} data-art-source-revision={artDocument?.source.revision} />
       {/* Верхний заголовок и быстрая панель загрузки / возврата */}
       <div data-art-tool="import" tabIndex={-1} className="aether-surface rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4 border border-cyan-400/20">
