@@ -1,0 +1,2 @@
+# CI311 — Art localization and visual polish
+Controlled session-local RU/EN shared by workspace and editor; translated primary controls, labels, tooltips and placeholders; expanded offline help and scoped visual tokens. Legacy notifications, dynamic labels, font selector internals and some canvas overlays remain untranslated; full localization and manual visual acceptance are not claimed. No processing, provider or storage changes. Browser checks verify English and Russian primary controls and canvas identity. Regression #307 required.

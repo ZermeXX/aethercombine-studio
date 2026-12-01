@@ -1082,6 +1082,14 @@ with sync_playwright() as p:
         assert workspace.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     page.set_viewport_size({"width":1280,"height":800})
     print("CI310_ART_ADVANCED_UI_PASS")
+    workspace.locator('[data-art-language="en"]').click()
+    expect(art.get_by_role("button",name="Upload image",exact=True)).to_be_visible()
+    expect(art.get_by_role("button",name="Download PNG (Lossless)",exact=True)).to_be_visible()
+    expect(art.get_by_text("Visual effects and color correction",exact=True)).to_be_visible()
+    workspace.locator('[data-art-language="ru"]').click()
+    expect(art.get_by_role("button",name="Загрузить изображение",exact=True)).to_be_visible()
+    expect(canvas).to_have_attribute("data-ci309-identity","retained")
+    print("CI311_ART_LOCALIZATION_PASS")
     page.get_by_role("button",name="Close native module").click()
 
 

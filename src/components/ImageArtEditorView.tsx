@@ -1251,6 +1251,8 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   onApplyToThumbnailCoverA,
   onNotify
 }) => {
+  const [artLanguage, setArtLanguage] = useState<'ru' | 'en'>('ru');
+  const tr = (ru: string, en: string) => artLanguage === 'en' ? en : ru;
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasFrameRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -2213,7 +2215,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   };
 
   return (
-    <ArtWorkspace>
+    <ArtWorkspace language={artLanguage} onLanguageChange={setArtLanguage}>
       {/* Верхний заголовок и быстрая панель загрузки / возврата */}
       <div data-art-tool="import" tabIndex={-1} className="aether-surface rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4 border border-cyan-400/20">
         <div className="space-y-1">
@@ -2222,14 +2224,14 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               <ImageIcon className="w-5 h-5 text-cyan-300" />
             </span>
             <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-[#f8fafc]">
-              🖼️ Арт-Редактор &amp; Удаление фона
+              {tr("🖼️ Арт-Редактор & Удаление фона", "🖼️ Art Editor & Background Removal")}
             </h2>
             <span className="text-[11px] font-mono text-cyan-300/80">
               Canvas Engine
             </span>
           </div>
           <p className="text-xs text-white/60">
-            Удаление фона в 1 клик + Волшебная палочка, обрезка, цветокоррекция, резкость и экспорт в PNG / JPEG / WebP / SVG.
+            {tr("Удаление фона в 1 клик + Волшебная палочка, обрезка, цветокоррекция, резкость и экспорт в PNG / JPEG / WebP / SVG.", "One-click background removal, magic wand, crop, color correction, sharpening and PNG / JPEG / WebP / SVG export.")}
           </p>
         </div>
 
@@ -2241,7 +2243,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/40 text-amber-300 text-xs font-bold flex items-center gap-2 cursor-pointer transition"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
-              <span>Применить к Обложке A</span>
+              <span>{tr("Применить к Обложке A", "Apply to Cover A")}</span>
             </button>
           )}
           <input
@@ -2261,7 +2263,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             className="min-h-[44px] btn-primary-action px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer"
           >
             <Upload className="w-4 h-4 shrink-0" />
-            <span>Загрузить изображение</span>
+            <span>{tr("Загрузить изображение", "Upload image")}</span>
           </button>
         </div>
       </div>
@@ -2280,7 +2282,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <span className="text-xs font-bold uppercase tracking-wider text-[#f8fafc] flex items-center gap-2">
                 <Scissors className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Маска и удаление фона</span>
+                <span>{tr("Маска и удаление фона", "Mask and background removal")}</span>
               </span>
               <span className="text-[10px] font-mono text-white/55 tabular-nums">
                 История: {historyCount}
@@ -2295,7 +2297,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 className="min-h-[44px] btn-primary-action px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 <Scissors className="w-4 h-4 shrink-0" />
-                <span>{isRemovingBg ? 'Сегментация...' : '✂️ Удалить фон'}</span>
+                <span>{isRemovingBg ? tr("Сегментация...", "Segmenting...") : tr("✂️ Удалить фон", "✂️ Remove background")}</span>
               </button>
 
               <button
@@ -2309,7 +2311,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 }`}
               >
                 <Wand2 className="w-4 h-4 shrink-0" />
-                <span>{wandActive ? 'Палочка: ВКЛ (клик)' : '🪄 Волшебная палочка'}</span>
+                <span>{wandActive ? tr("Палочка: ВКЛ (клик)", "Wand: ON (click)") : tr("🪄 Волшебная палочка", "🪄 Magic wand")}</span>
               </button>
             </div>
 
@@ -2317,7 +2319,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-3.5 py-2.5 space-y-2">
                 <div className="text-[11px] font-semibold text-amber-200 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span>Кликните по цвету фона на холсте справа, чтобы сделать его прозрачным.</span>
+                  <span>{tr("Кликните по цвету фона на холсте справа, чтобы сделать его прозрачным.", "Click the background color on the canvas to make it transparent.")}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -2329,7 +2331,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                         : 'bg-[#090D16]/70 border-white/[0.08] text-white/60'
                     }`}
                   >
-                    Смежная область
+                    {tr("Смежная область", "Contiguous area")}
                   </button>
                   <button
                     type="button"
@@ -2340,7 +2342,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                         : 'bg-[#090D16]/70 border-white/[0.08] text-white/60'
                     }`}
                   >
-                    Весь похожий цвет
+                    {tr("Весь похожий цвет", "All similar colors")}
                   </button>
                 </div>
               </div>
@@ -2349,7 +2351,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#090D16]/75 border border-white/[0.08] rounded-xl p-3.5">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-white/75 font-semibold">Допуск (Tolerance)</span>
+                  <span className="text-white/75 font-semibold">{tr("Допуск (Tolerance)", "Tolerance")}</span>
                   <span className="font-mono font-bold text-emerald-300 tabular-nums">{tolerance}</span>
                 </div>
                 <input
@@ -2365,7 +2367,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-white/75 font-semibold">Сглаживание (Feather)</span>
+                  <span className="text-white/75 font-semibold">{tr("Сглаживание (Feather)", "Feather")}</span>
                   <span className="font-mono font-bold text-cyan-300 tabular-nums">{featherPx} px</span>
                 </div>
                 <input
@@ -2388,7 +2390,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 className="flex-1 min-h-[40px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-white/80 disabled:opacity-40 flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Undo2 className="w-3.5 h-3.5" />
-                <span>Отменить шаг</span>
+                <span>{tr("Отменить шаг", "Undo step")}</span>
               </button>
               <button
                 type="button"
@@ -2396,7 +2398,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 className="flex-1 min-h-[40px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-white/80 flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Eraser className="w-3.5 h-3.5" />
-                <span>Восстановить фон</span>
+                <span>{tr("Восстановить фон", "Restore background")}</span>
               </button>
             </div>
           </motion.div>
@@ -2411,7 +2413,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <span className="text-xs font-bold uppercase tracking-wider text-[#f8fafc] flex items-center gap-2">
                 <Maximize2 className="w-4 h-4 text-cyan-400 shrink-0" />
-                <span>Размер и кадрирование</span>
+                <span>{tr("Размер и кадрирование", "Size and crop")}</span>
               </span>
               <span className="text-[10px] font-mono text-white/55 tabular-nums">
                 Исходник: {naturalSize.w}×{naturalSize.h}
@@ -2422,7 +2424,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             <div className="flex items-end gap-2">
               <div className="flex-1 space-y-1">
                 <label className="text-[10px] text-white/55 uppercase font-semibold block">
-                  Ширина (px)
+                  {tr("Ширина (px)", "Width (px)")}
                 </label>
                 <input
                   type="number"
@@ -2438,7 +2440,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 type="button"
                 aria-pressed={lockAspect}
                 onClick={() => setLockAspect(prev => !prev)}
-                title={lockAspect ? 'Пропорции заблокированы' : 'Свободные пропорции'}
+                title={lockAspect ? tr("Пропорции заблокированы", "Aspect ratio locked") : tr("Свободные пропорции", "Free aspect ratio")}
                 className={`min-h-[42px] min-w-[44px] px-3 rounded-xl border flex items-center justify-center cursor-pointer transition ${
                   lockAspect
                     ? 'bg-amber-500/20 border-amber-400/50 text-amber-300'
@@ -2450,7 +2452,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
               <div className="flex-1 space-y-1">
                 <label className="text-[10px] text-white/55 uppercase font-semibold block">
-                  Высота (px)
+                  {tr("Высота (px)", "Height (px)")}
                 </label>
                 <input
                   type="number"
@@ -2465,7 +2467,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
             <div className="space-y-2 bg-[#090D16]/70 border border-white/[0.08] rounded-xl p-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/70">
-                <span>🔗 Сохранять пропорции: {lockAspect ? 'ВКЛ' : 'ВЫКЛ'}</span>
+                <span>🔗 Сохранять пропорции: {lockAspect ? tr("ВКЛ", "ON") : tr("ВЫКЛ", "OFF")}</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -2484,17 +2486,17 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               </div>
               <div className="space-y-1.5">
                 <span className="text-[10px] text-white/55 uppercase font-semibold block">
-                  Режим вписывания изображения в холст:
+                  {tr("Режим вписывания изображения в холст:", "Canvas fit mode:")}
                 </span>
                 <div className="grid grid-cols-1 gap-1.5">
                   {(
                     [
                       {
                         id: 'contain',
-                        label: 'Вписать с прозрачными полями (Contain / Transparent)'
+                        label: tr("Вписать с прозрачными полями (Contain / Transparent)", "Contain / transparent")
                       },
-                      { id: 'cover', label: 'Заполнить весь холст (Cover)' },
-                      { id: 'stretch', label: 'Растянуть точно по пикселям (Stretch)' }
+                      { id: 'cover', label: tr("Заполнить весь холст (Cover)", "Cover canvas") },
+                      { id: 'stretch', label: tr("Растянуть точно по пикселям (Stretch)", "Stretch to dimensions") }
                     ] as Array<{ id: CropFitMode; label: string }>
                   ).map(mode => (
                     <button
@@ -2519,9 +2521,9 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                   <Tv className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                  <span>📺 Брендинг YouTube-канала</span>
+                  <span>{tr("📺 Брендинг YouTube-канала", "📺 YouTube channel branding")}</span>
                 </span>
-                <span className="text-[10px] font-mono text-white/55">Спецификации</span>
+                <span className="text-[10px] font-mono text-white/55">{tr("Спецификации", "Specifications")}</span>
               </div>
               <div className="flex flex-col gap-1.5">
                 {YOUTUBE_BRANDING_PRESETS.map(preset => {
@@ -2559,7 +2561,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               >
                 <span className="flex items-center gap-1.5 text-left">
                   <Eye className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                  <span>📐 Показать сетку безопасных зон YouTube</span>
+                  <span>{tr("📐 Показать сетку безопасных зон YouTube", "📐 Show YouTube safe zones")}</span>
                 </span>
                 <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/40 shrink-0">
                   {showSafeZones ? 'ON' : 'OFF'}
@@ -2570,7 +2572,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             {/* Дополнительные форматы (Shorts / Стикеры / Аватар) */}
             <div className="space-y-1.5">
               <span className="text-[10px] text-white/55 uppercase font-semibold block">
-                Дополнительные форматы:
+                {tr("Дополнительные форматы:", "Additional formats:")}
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {EXTRA_SIZE_PRESETS.map(preset => {
@@ -2598,15 +2600,15 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-200 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                  <span>🔍 Разрешение и чёткость холста</span>
+                  <span>{tr("🔍 Разрешение и чёткость холста", "🔍 Canvas resolution and clarity")}</span>
                 </span>
-                <span className="text-[10px] font-mono text-white/55">100% локально Canvas</span>
+                <span className="text-[10px] font-mono text-white/55">{tr("100% локально Canvas", "100% local Canvas")}</span>
               </div>
 
               <div className="grid grid-cols-3 gap-1.5">
                 {[
                   { w: 1920, h: 1080, tag: 'Full HD' },
-                  { w: 2560, h: 1440, tag: '2K / Баннер' },
+                  { w: 2560, h: 1440, tag: tr("2K / Баннер", "2K / Banner") },
                   { w: 3840, h: 2160, tag: '4K UHD' }
                 ].map(res => {
                   const isMatch = naturalSize.w === res.w && naturalSize.h === res.h;
@@ -2630,7 +2632,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-white/80 font-semibold">Резкость / микроконтраст (Unsharp 3×3)</span>
+                  <span className="text-white/80 font-semibold">{tr("Резкость / микроконтраст (Unsharp 3×3)", "Sharpness / microcontrast (Unsharp 3×3)")}</span>
                   <span className="font-mono font-bold text-cyan-300 tabular-nums">{effects.sharpness}%</span>
                 </div>
                 <input
@@ -2698,7 +2700,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <span className="text-xs font-bold uppercase tracking-wider text-[#f8fafc] flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Визуальные эффекты и цветокоррекция</span>
+                <span>{tr("Визуальные эффекты и цветокоррекция", "Visual effects and color correction")}</span>
               </span>
               <button
                 type="button"
@@ -2710,7 +2712,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 }}
                 className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 underline cursor-pointer"
               >
-                Сбросить эффекты
+                {tr("Сбросить эффекты", "Reset effects")}
               </button>
             </div>
 
@@ -2733,13 +2735,13 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             <div className="space-y-3 bg-[#090D16]/75 border border-white/[0.08] rounded-xl p-3.5">
               {(
                 [
-                  { key: 'brightness', label: 'Яркость', min: 50, max: 160, step: 1, unit: '%' },
-                  { key: 'contrast', label: 'Контраст', min: 50, max: 170, step: 1, unit: '%' },
-                  { key: 'saturation', label: 'Насыщенность', min: 0, max: 200, step: 1, unit: '%' },
-                  { key: 'warmth', label: 'Теплота (Warmth)', min: -50, max: 50, step: 1, unit: '' },
-                  { key: 'sharpness', label: 'Резкость / Чёткость', min: 0, max: 100, step: 5, unit: '%' },
-                  { key: 'vignette', label: 'Виньетка', min: 0, max: 100, step: 1, unit: '%' },
-                  { key: 'blur', label: 'Размытие (Blur)', min: 0, max: 20, step: 0.5, unit: 'px' }
+                  { key: 'brightness', label: tr("Яркость", "Brightness"), min: 50, max: 160, step: 1, unit: '%' },
+                  { key: 'contrast', label: tr("Контраст", "Contrast"), min: 50, max: 170, step: 1, unit: '%' },
+                  { key: 'saturation', label: tr("Насыщенность", "Saturation"), min: 0, max: 200, step: 1, unit: '%' },
+                  { key: 'warmth', label: tr("Теплота (Warmth)", "Warmth"), min: -50, max: 50, step: 1, unit: '' },
+                  { key: 'sharpness', label: tr("Резкость / Чёткость", "Sharpness / clarity"), min: 0, max: 100, step: 5, unit: '%' },
+                  { key: 'vignette', label: tr("Виньетка", "Vignette"), min: 0, max: 100, step: 1, unit: '%' },
+                  { key: 'blur', label: tr("Размытие (Blur)", "Blur"), min: 0, max: 20, step: 0.5, unit: 'px' }
                 ] as const
               ).map(slider => (
                 <div key={slider.key} className="space-y-1">
@@ -2776,7 +2778,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <span className="text-xs font-bold uppercase tracking-wider text-[#f8fafc] flex items-center gap-2">
                 <GitBranch className="w-4 h-4 text-cyan-400 shrink-0" />
-                <span>📊 Генератор SVG-схем и таймлайнов</span>
+                <span>{tr("📊 Генератор SVG-схем и таймлайнов", "📊 SVG diagram and timeline generator")}</span>
               </span>
               <span className="text-[10px] font-mono bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 px-2 py-0.5 rounded tabular-nums">
                 {parsedTimelineEvents.length} узлов • Alpha Overlay
@@ -2787,19 +2789,19 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] text-white/60 uppercase font-semibold block mb-1">
-                    Заголовок схемы (опционально)
+                    {tr("Заголовок схемы (опционально)", "Diagram title (optional)")}
                   </label>
                   <input
                     type="text"
                     value={timelineHeaderTitle}
                     onChange={e => setTimelineHeaderTitle(e.target.value)}
-                    placeholder="ХРОНОЛОГИЯ СОБЫТИЙ"
+                    placeholder={tr("ХРОНОЛОГИЯ СОБЫТИЙ", "EVENT TIMELINE")}
                     className="w-full bg-[#090D16] border border-white/[0.1] focus:border-cyan-400 rounded-xl px-3 py-2 text-xs font-bold text-[#f8fafc] outline-none"
                   />
                 </div>
                 <div>
                   <label className="text-[10px] text-white/60 uppercase font-semibold block mb-1">
-                    Разрешение (16:9 прозрачный)
+                    {tr("Разрешение (16:9 прозрачный)", "Resolution (16:9 transparent)")}
                   </label>
                   <div className="grid grid-cols-2 gap-1.5">
                     {(['1920x1080', '3840x2160'] as TimelineSvgResolution[]).map(res => (
@@ -2828,7 +2830,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   rows={2}
                   value={timelineEventsText}
                   onChange={e => setTimelineEventsText(e.target.value)}
-                  placeholder="1908 — Находка алмазов -> 1920 — Расцвет города -> 1956 — Исход жителей"
+                  placeholder={tr("1908 — Находка алмазов -> 1920 — Расцвет города -> 1956 — Исход жителей", "1908 — Diamond discovery -> 1920 — City growth -> 1956 — Residents depart")}
                   className="w-full bg-[#090D16] border border-white/[0.1] focus:border-amber-400 rounded-xl p-2.5 text-xs text-[#f8fafc] leading-relaxed outline-none"
                 />
               </div>
@@ -2836,7 +2838,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               {/* Выбор стиля */}
               <div className="space-y-1.5">
                 <span className="text-[10px] text-white/60 uppercase font-semibold block">
-                  Визуальный стиль инфографики:
+                  {tr("Визуальный стиль инфографики:", "Infographic style:")}
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                   {(
@@ -2867,7 +2869,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 selectedFontId={timelineFontEntry.id}
                 onSelectFont={entry => setTimelineFontEntry(entry)}
                 onNotify={onNotify}
-                label="Шрифт титров и схем (Кино/Игры 25+ • ИИ • Google Fonts • .ttf)"
+                label={tr("Шрифт титров и схем (Кино/Игры 25+ • ИИ • Google Fonts • .ttf)", "Title and diagram font (Cinema/Games 25+ • AI • Google Fonts • .ttf)")}
                 accentTone="cyan"
               />
 
@@ -2896,7 +2898,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   className="min-h-[40px] px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition"
                 >
                   <Move className="w-3.5 h-3.5 shrink-0" />
-                  <span>На холст (двигать / зум)</span>
+                  <span>{tr("На холст (двигать / зум)", "To canvas (pan / zoom)")}</span>
                 </button>
 
                 <button
@@ -2905,7 +2907,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   className="min-h-[40px] px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-[#FDE047] text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition"
                 >
                   <Layers2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>Наложить поверх арта</span>
+                  <span>{tr("Наложить поверх арта", "Overlay on artwork")}</span>
                 </button>
 
                 <button
@@ -2914,7 +2916,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-white/90 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition"
                 >
                   <Download className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                  <span>Скачать .SVG (Alpha)</span>
+                  <span>{tr("Скачать .SVG (Alpha)", "Download .SVG (Alpha)")}</span>
                 </button>
 
                 <button
@@ -2923,7 +2925,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition"
                 >
                   <Download className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span>Скачать .PNG (FFmpeg)</span>
+                  <span>{tr("Скачать .PNG (FFmpeg)", "Download .PNG (FFmpeg)")}</span>
                 </button>
               </div>
             </div>
@@ -2967,13 +2969,13 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
             {wandActive && (
               <div className="rounded-xl bg-amber-500/15 border border-amber-400/60 text-amber-200 text-[11px] font-bold px-3 py-2 flex items-center justify-between gap-2">
-                <span>🪄 Режим Волшебной палочки активен — кликните по фону на холсте</span>
+                <span>{tr("🪄 Режим Волшебной палочки активен — кликните по фону на холсте", "🪄 Magic wand active — click the canvas background")}</span>
                 <button
                   type="button"
                   onClick={() => setWandActive(false)}
                   className="text-[10px] underline text-amber-300 cursor-pointer shrink-0"
                 >
-                  Выкл
+                  {tr("Выкл", "Off")}
                 </button>
               </div>
             )}
@@ -3150,7 +3152,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   transition={{ type: 'spring', stiffness: 380, damping: 28 }}
                   className="pointer-events-auto max-w-full overflow-x-auto no-scrollbar backdrop-blur-xl bg-[#090D16]/88 border border-white/10 rounded-2xl shadow-2xl px-2 py-1.5 flex flex-nowrap items-center justify-start sm:justify-center gap-1.5"
                   role="toolbar"
-                  aria-label="Быстрые инструменты холста Арт-Редактора"
+                  aria-label={tr("Быстрые инструменты холста Арт-Редактора", "Art editor canvas quick tools")}
                 >
                   <motion.button
                     type="button"
@@ -3159,11 +3161,11 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                     transition={{ type: 'spring', stiffness: 460, damping: 24 }}
                     onClick={handleAutoRemoveBackground}
                     disabled={isRemovingBg}
-                    title="Автоматически удалить фон (1 клик)"
+                    title={tr("Автоматически удалить фон (1 клик)", "Automatically remove background (one click)")}
                     className="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                   >
                     <Scissors className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                    <span>{isRemovingBg ? 'Маска...' : '✂️ Удалить фон'}</span>
+                    <span>{isRemovingBg ? tr("Маска...", "Masking...") : tr("✂️ Удалить фон", "✂️ Remove background")}</span>
                   </motion.button>
 
                   <motion.button
@@ -3181,7 +3183,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                     }`}
                   >
                     <Eye className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                    <span>📐 Сетка YouTube</span>
+                    <span>{tr("📐 Сетка YouTube", "📐 YouTube grid")}</span>
                   </motion.button>
 
                   <motion.button
@@ -3194,7 +3196,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                     className="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-[#FDE047] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Target className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    <span>🎯 Вписать в центр</span>
+                    <span>{tr("🎯 Вписать в центр", "🎯 Fit to center")}</span>
                   </motion.button>
 
                   <motion.button
@@ -3207,13 +3209,13 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                     className="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-white/85 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <RotateCcw className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-                    <span>🔄 Сброс</span>
+                    <span>{tr("🔄 Сброс", "🔄 Reset")}</span>
                   </motion.button>
 
                   {/* Компактный переключатель режима экспорта рядом с кнопкой сохранения */}
                   <div
                     role="group"
-                    aria-label="Режим веса экспорта"
+                    aria-label={tr("Режим веса экспорта", "Export file size mode")}
                     className="flex items-center bg-[#080c14]/90 border border-white/[0.1] rounded-xl p-0.5 shrink-0"
                   >
                     <button
@@ -3261,7 +3263,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                     <Download className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {isOptimizingYtExport
-                        ? 'Оптимизация...'
+                        ? tr("Оптимизация...", "Optimizing...")
                         : dockExportMode === 'youtube_optimized'
                         ? '📦 Экспорт YT < 6МБ'
                         : '💾 PNG'}
@@ -3276,7 +3278,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#f8fafc]">
                   <ZoomIn className="w-4 h-4 text-cyan-400 shrink-0" />
-                  <span>🔍 Масштаб и сдвиг (Drag = позиция • Wheel = Zoom)</span>
+                  <span>{tr("🔍 Масштаб и сдвиг (Drag = позиция • Wheel = Zoom)", "🔍 Zoom and pan (Drag = position • Wheel = Zoom)")}</span>
                 </div>
                 <div className="flex items-center gap-2.5 text-[11px] font-mono tabular-nums">
                   <span className="text-white/60">
@@ -3305,7 +3307,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   className="min-h-[42px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500/20 to-amber-500/20 hover:brightness-110 border border-amber-400/50 text-[#FDE047] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition"
                 >
                   <Target className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span>🎯 Вписать в безопасную зону (1546×423)</span>
+                  <span>{tr("🎯 Вписать в безопасную зону (1546×423)", "🎯 Fit safe zone (1546×423)")}</span>
                 </button>
 
                 <button
@@ -3313,7 +3315,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   onClick={fillEntireBannerCanvas}
                   className="min-h-[42px] px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-cyan-400/35 text-cyan-200 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition"
                 >
-                  <span>↔️ Заполнить всю шапку (2560×1440)</span>
+                  <span>{tr("↔️ Заполнить всю шапку (2560×1440)", "↔️ Fill banner (2560×1440)")}</span>
                 </button>
 
                 <button
@@ -3321,13 +3323,13 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   onClick={resetLayerPosition}
                   className="min-h-[42px] px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.1] text-white/75 text-[11px] font-semibold cursor-pointer transition sm:ml-auto"
                 >
-                  Сбросить позицию
+                  {tr("Сбросить позицию", "Reset position")}
                 </button>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/55">
-              <span>Перетащите сюда файл изображения (Drag &amp; Drop) или загрузите кнопкой сверху</span>
+              <span>{tr("Перетащите сюда файл изображения (Drag & Drop) или загрузите кнопкой сверху", "Drag and drop an image here or use the upload button above")}</span>
               <span className="font-mono">
                 Поворот: {rotationDeg}° {flipH ? '• Flip H' : ''} {flipV ? '• Flip V' : ''}
               </span>
@@ -3339,7 +3341,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <span className="text-xs font-bold uppercase tracking-wider text-[#f8fafc] flex items-center gap-2">
                 <Download className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Экспорт в нужном формате</span>
+                <span>{tr("Экспорт в нужном формате", "Export format")}</span>
               </span>
               <span className="text-[11px] font-mono text-emerald-300 tabular-nums">
                 Финал: {targetWidth}×{targetHeight} px
@@ -3350,7 +3352,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#090D16]/75 border border-white/[0.08] rounded-xl p-3.5">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-white/75 font-semibold">Качество JPEG</span>
+                  <span className="text-white/75 font-semibold">{tr("Качество JPEG", "JPEG quality")}</span>
                   <span className="font-mono font-bold text-amber-300 tabular-nums">{jpegQuality}%</span>
                 </div>
                 <input
@@ -3366,7 +3368,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
               <div className="space-y-1.5">
                 <label className="text-[11px] text-white/75 font-semibold block">
-                  Заливка фона для JPEG
+                  {tr("Заливка фона для JPEG", "JPEG background fill")}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -3381,7 +3383,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
               <div className="space-y-1.5">
                 <label className="text-[11px] text-white/75 font-semibold block">
-                  Режим SVG
+                  {tr("Режим SVG", "SVG mode")}
                 </label>
                 <div className="flex gap-1.5">
                   <button
@@ -3418,7 +3420,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 className="min-h-[48px] btn-primary-action px-4 py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4 shrink-0" />
-                <span>Скачать PNG (Lossless)</span>
+                <span>{tr("Скачать PNG (Lossless)", "Download PNG (Lossless)")}</span>
               </button>
 
               <button
@@ -3430,7 +3432,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 <Download className="w-4 h-4 text-amber-300 shrink-0" />
                 <span>
                   {isOptimizingYtExport
-                    ? 'Подбор качества...'
+                    ? tr("Подбор качества...", "Selecting quality...")
                     : '📦 YouTube Optimized (< 6 МБ)'}
                 </span>
               </button>
@@ -3450,7 +3452,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 className="min-h-[48px] bg-white/[0.06] hover:bg-white/[0.12] border border-emerald-400/40 text-emerald-200 px-4 py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition"
               >
                 <Download className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Скачать WebP</span>
+                <span>{tr("Скачать WebP", "Download WebP")}</span>
               </button>
 
               <button
@@ -3459,7 +3461,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 className="min-h-[48px] bg-white/[0.06] hover:bg-white/[0.12] border border-cyan-400/40 text-cyan-200 px-4 py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition"
               >
                 <Layers className="w-4 h-4 text-cyan-400 shrink-0" />
-                <span>Скачать SVG</span>
+                <span>{tr("Скачать SVG", "Download SVG")}</span>
               </button>
             </div>
           </div>

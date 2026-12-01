@@ -1,11 +1,11 @@
 import React, { useRef, useState, useLayoutEffect } from 'react';
 
 const tools = [
-  ['import','Импорт','Import','Загрузите исходное изображение.','Load a source image.'],
-  ['geometry','Размер','Geometry','Настройте размер, кадрирование и масштаб.','Adjust dimensions, crop and scale.'],
+  ['import','Импорт','Import','Загрузите исходное изображение. Применение к обложке A передаёт готовый арт.','Load a source image. Use Apply to Cover A to send the flattened artwork to the cover.'],
+  ['geometry','Размер','Geometry','Настройте размер, кадрирование и масштаб. Contain сохраняет весь кадр, Cover заполняет холст.','Adjust dimensions, crop and scale. Contain preserves the whole image; Cover fills the frame.'],
   ['transform','Поворот','Transform','Поверните или отразите изображение.','Rotate or flip the image.'],
-  ['mask','Маска','Mask','Удалите фон или настройте волшебную палочку.','Remove the background or adjust the magic wand.'],
-  ['effects','Эффекты','Effects','Настройте цвет и резкость.','Adjust color and sharpness.'],
+  ['mask','Маска','Mask','Удалите фон или настройте волшебную палочку. Начните с малого допуска; ошибку можно отменить.','Remove the background or adjust the magic wand. Start with low tolerance and undo unwanted changes.'],
+  ['effects','Эффекты','Effects','Настройте цвет и резкость.','Adjust color and sharpness. Reset effects restores the default values.'],
   ['timeline','Таймлайн','Timeline','Создайте историческую схему или прозрачную вставку.','Create a historical timeline or transparent overlay.'],
   ['export','Экспорт','Export','Скачивание файла не равно сохранению в проект.','Downloading a file is not the same as saving to the project.'],
 ] as const;
@@ -19,9 +19,8 @@ export function ArtToolRail({language, active, onSelect}: {language: Language; a
   </nav>;
 }
 
-export function ArtWorkspace({children}: React.PropsWithChildren) {
+export function ArtWorkspace({children, language, onLanguageChange}: React.PropsWithChildren<{language: Language; onLanguageChange: (language: Language) => void}>) {
   const root = useRef<HTMLDivElement>(null);
-  const [language, setLanguage] = useState<Language>('ru');
   const [active, setActive] = useState<Tool>('import');
   const [help, setHelp] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -54,6 +53,9 @@ export function ArtWorkspace({children}: React.PropsWithChildren) {
       [data-art-workspace][data-art-compact="true"][data-art-active="timeline"] [data-art-inspector] > [data-art-tool="timeline"],
       [data-art-workspace][data-art-compact="true"][data-art-active="import"] [data-art-inspector] > [data-art-tool],
       [data-art-workspace][data-art-compact="true"][data-art-active="export"] [data-art-inspector] > [data-art-tool] { display:block; }
+      [data-art-workspace] { --art-accent:#67e8f9; --art-panel-radius:16px; }
+      [data-art-workspace] [data-art-shell] { border-radius:var(--art-panel-radius); }
+      [data-art-workspace] [data-art-nav] { overflow-wrap:anywhere; }
       [data-art-workspace] button:focus-visible { outline:2px solid #67e8f9; outline-offset:2px; }
       @media(min-width:1280px) {
         [data-art-workspace] { display:grid; grid-template-columns: minmax(104px, 132px) minmax(0,1fr); gap:12px; }
@@ -65,7 +67,7 @@ export function ArtWorkspace({children}: React.PropsWithChildren) {
       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
         <h2 className="text-base font-bold text-cyan-100">Nexus Art · {language === 'ru' ? 'Рабочая область' : 'Workspace'}</h2>
         <div className="flex flex-wrap gap-2">
-          {(['ru','en'] as const).map(lang => <button key={lang} type="button" aria-pressed={language === lang} data-art-language={lang} onClick={() => setLanguage(lang)} className="min-h-[44px] px-3 rounded-lg border border-white/15 focus-visible:outline focus-visible:outline-cyan-300">{lang.toUpperCase()}</button>)}
+          {(['ru','en'] as const).map(lang => <button key={lang} type="button" aria-pressed={language === lang} data-art-language={lang} onClick={() => onLanguageChange(lang)} className="min-h-[44px] px-3 rounded-lg border border-white/15 focus-visible:outline focus-visible:outline-cyan-300">{lang.toUpperCase()}</button>)}
           <button type="button" data-art-help-toggle aria-expanded={help} onClick={() => setHelp(v => !v)} className="min-h-[44px] px-3 rounded-lg border border-white/15 focus-visible:outline focus-visible:outline-cyan-300">{language === 'ru' ? 'Помощь' : 'Smart Help'}</button>
         </div>
       </div>
