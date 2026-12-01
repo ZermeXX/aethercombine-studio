@@ -16,9 +16,11 @@ export class ConnectionHub {
  #grants = new Map<string,Set<string>>();
  #operations = new Set<Operation>();
  #scope: string | null = null;
+ deactivate(){this.#scope=null;this.#cancel(()=>true);}
+ hasGrant(scope:ProjectIdentity,id:string){const key=scopeKey(scope);const a=this.#accounts.get(id);return this.#scope===key&&!!a&&a.expiresAt>Date.now()&&!!this.#grants.get(key)?.has(id);}
  activate(scope:ProjectIdentity) {
   const key=scopeKey(scope);
-  if(key!==this.#scope){this.#cancel(()=>true);this.#scope=key;}
+  if(key!==this.#scope){this.#scope=key;this.#cancel(()=>true);}
  }
  addAccount(id:string,provider:ProviderId,secret:string,expiresAt:number) {
   if(!Object.hasOwn(PROVIDERS,provider)||PROVIDERS[provider].auth==='server-managed'||!id.trim()||!secret.trim()||!Number.isFinite(expiresAt)||expiresAt<=Date.now()) throw new Error('Invalid account');
