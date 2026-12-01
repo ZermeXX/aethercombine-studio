@@ -129,6 +129,32 @@ async function main(){
   await reject(lifecycle.addDerivative(owner,derived,()=>false),'Project revision conflict');
   const updated=await registry.saveProject({...owner,name:'Updated lifecycle owner'},owner.revision);
   await reject(lifecycle.addDerivative(owner,derived,()=>true),'Project revision conflict');
+  const provenance={sourceType:'archival' as const,sourceUrl:'https://example.org/archive',author:'Author',license:'Unknown',comment:'Context',reconstruction:true};
+  await lifecycle.saveProvenance(updated,original.id,undefined,provenance);
+  await reject(lifecycle.saveProvenance(updated,original.id,undefined,{...provenance,author:'Conflict'}),'Metadata conflict');
+  await reject(lifecycle.saveProvenance(owner,original.id,provenance,provenance),'Project revision conflict');
+  await lifecycle.addDerivative(updated,derived,()=>true);
+  const inherited=(await lifecycle.list(updated)).find(a=>a.id===derived.id);
+  if(JSON.stringify(inherited?.metadata?.provenance)!==JSON.stringify(provenance))throw new Error('Provenance inheritance failed');
+  await lifecycle.remove(updated,derived.id);
+  const provenanceOwner=createProject('histoviva','Provenance race');
+  await registry.createProject(provenanceOwner);
+  await lifecycle.add(provenanceOwner,original);
+  const readProject=ProjectStorage.prototype.getProject;
+  let provenanceReads=0,provenanceObserved=false;
+  ProjectStorage.prototype.getProject=async function(workspaceId,projectId){
+   if(projectId===provenanceOwner.projectId&&++provenanceReads===3){
+    provenanceObserved=(await lifecycle.list(provenanceOwner))[0].metadata?.provenance?.author==='Author';
+    await registry.archiveProject(provenanceOwner.workspaceId,provenanceOwner.projectId,provenanceOwner.revision);
+   }
+   return readProject.call(this,workspaceId,projectId);
+  };
+  try{
+   await reject(lifecycle.saveProvenance(provenanceOwner,original.id,undefined,provenance),'Project revision conflict after write');
+   const restored=(await lifecycle.list(provenanceOwner))[0];
+   if(!provenanceObserved||provenanceReads!==3||restored.metadata?.provenance!==undefined||restored.metadata?.sha256!==original.metadata.sha256)throw new Error('Provenance compensation failed');
+  }finally{ProjectStorage.prototype.getProject=readProject;await lifecycle.clear(provenanceOwner);}
+  console.log('CI320_ART_PROVENANCE_SAFETY_BROWSER_PASS');
   // Intercept only the third real registry read (postcommit), archive through the public API.
   const originalGet=ProjectStorage.prototype.getProject;
   let reads=0,observed=false;
