@@ -159,6 +159,10 @@ async function main(){
   const inherited=(await lifecycle.list(updated)).find(a=>a.id===derived.id);
   if(JSON.stringify(inherited?.metadata?.provenance)!==JSON.stringify(provenance))throw new Error('Provenance inheritance failed');
   await lifecycle.remove(updated,derived.id);
+  await reject(lifecycle.addDerivative(updated,derived,()=>true),'Asset ID already used');
+  const reopenedIds=await AssetStore.open();
+  try{await reject(reopenedIds.addDerivative(updated,derived,()=>true),'Asset ID already used');}finally{reopenedIds.close();}
+  const raceDerived=await createDerivative(original,file,crypto.randomUUID());
   const provenanceOwner=createProject('histoviva','Provenance race');
   await registry.createProject(provenanceOwner);
   await lifecycle.add(provenanceOwner,original);
@@ -182,15 +186,15 @@ async function main(){
   let reads=0,observed=false;
   ProjectStorage.prototype.getProject=async function(workspaceId,projectId){
    if(projectId===owner.projectId&&++reads===3){
-    observed=(await lifecycle.list(updated)).some(a=>a.id===derived.id);
+    observed=(await lifecycle.list(updated)).some(a=>a.id===raceDerived.id);
     await registry.archiveProject(updated.workspaceId,updated.projectId,updated.revision);
    }
    return originalGet.call(this,workspaceId,projectId);
   };
   try{
-   await reject(lifecycle.addDerivative(updated,derived,()=>true),'Project revision conflict after write');
+   await reject(lifecycle.addDerivative(updated,raceDerived,()=>true),'Project revision conflict after write');
   }finally{ProjectStorage.prototype.getProject=originalGet;}
-  if(!observed||reads!==3||(await lifecycle.list(updated)).some(a=>a.id===derived.id))throw new Error('Compensation did not remove committed derivative');
+  if(!observed||reads!==3||(await lifecycle.list(updated)).some(a=>a.id===raceDerived.id))throw new Error('Compensation did not remove committed derivative');
   console.log('CI320_ART_COMPENSATION_BROWSER_PASS');
   await reject(lifecycle.addDerivative(owner,derived,()=>true),'Project revision conflict');
   if((await lifecycle.list(owner)).length!==1||(await lifecycle.list(other)).length!==0)throw new Error('Lifecycle rollback failed');
