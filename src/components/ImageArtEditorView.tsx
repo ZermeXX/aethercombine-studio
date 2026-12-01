@@ -1252,6 +1252,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   const notifyRef = useRef(onNotify);
   notifyRef.current = onNotify;
   const sourceGate = useRef(new ArtRevisionGate());
+  const decodedToken=useRef(-1);
   const originalSource = useRef<ArtSource | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasFrameRef = useRef<HTMLDivElement | null>(null);
@@ -1387,6 +1388,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
         if (!preserveOriginal || !originalSource.current) originalSource.current = createArtSource(dataUrl,label,w,h,token);
         sourceCanvasRef.current = off;
+        decodedToken.current=token;
         origAlphaRef.current = new Uint8ClampedArray(initMask);
         alphaMaskRef.current = initMask;
         maskHistoryRef.current = [];
@@ -2289,7 +2291,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
         <button type="button" data-art-global-redo disabled={!history.current.canRedo} onClick={()=>replayEdit(true)} className="min-h-[44px] px-3 rounded-xl border border-white/20 disabled:opacity-40">{tr('Повторить операцию','Redo edit')}</button>
         <button type="button" data-art-original-restore disabled={!originalSource.current} onClick={()=>{const original=originalSource.current;if(!original)return;loadDataUrlIntoEditor(original.dataUrl,original.label,false,sourceGate.current.begin(),true,true);}} className="min-h-[44px] px-3 rounded-xl border border-white/20 disabled:opacity-40">{tr('Восстановить оригинал','Restore original')}</button>
       </div>
-      <VisualAssetLibrary key={workspace??'session'} workspace={workspace} language={artLanguage} onOpen={handleUploadFile}/>
+      <VisualAssetLibrary key={workspace??'session'} workspace={workspace} language={artLanguage} onOpen={file=>{handleUploadFile(file);return sourceGate.current.snapshot();}} renderDerivative={async token=>{if(!sourceGate.current.current(token)||decodedToken.current!==token)throw new Error('Source changed');const epoch=exportEpoch.current;const valid=()=>sourceGate.current.current(token)&&decodedToken.current===token&&exportEpoch.current===epoch;const blob=await new Promise<Blob>((resolve,reject)=>buildFullResExportCanvas().toBlob(b=>b?resolve(b):reject(new Error('Encoding failed')),'image/png'));if(!valid())throw new Error('Source changed');return {file:new File([blob],'derived-'+crypto.randomUUID()+'.png',{type:'image/png'}),valid};}}/>
       <span hidden data-art-document-version={artDocument?.version} data-art-source-revision={artDocument?.source.revision} />
       {/* Верхний заголовок и быстрая панель загрузки / возврата */}
       <div data-art-tool="import" tabIndex={-1} className="aether-surface rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4 border border-cyan-400/20">

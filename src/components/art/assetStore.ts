@@ -1,3 +1,5 @@
+import {openProjectDatabase,ProjectStorage} from '../../utils/projectStorage';
+import {inspectVisualAsset} from './visualAssets';
 import {verifyAssetIntegrity} from './assetMetadata';
 import {validateProject,type ProjectRecord} from '../../design-system/projectRegistry';
 import {addVisualAsset,type VisualAsset} from './visualAssets';
@@ -7,8 +9,24 @@ export class AssetStore {
  static async open():Promise<AssetStore>{return new Promise((resolve,reject)=>{const r=indexedDB.open('nexus-art-assets-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('catalogs');r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(new AssetStore(r.result));});}
  close(){this.db.close();}
  list(project:ProjectRecord):Promise<VisualAsset[]>{const key=assetScope(project);return new Promise((resolve,reject)=>{const tx=this.db.transaction('catalogs','readonly');const r=tx.objectStore('catalogs').get(key);tx.oncomplete=()=>resolve(r.result??[]);tx.onabort=()=>reject(tx.error);});}
- private change(project:ProjectRecord,update:(items:VisualAsset[])=>VisualAsset[]):Promise<void>{const key=assetScope(project);return new Promise((resolve,reject)=>{const tx=this.db.transaction('catalogs','readwrite'),s=tx.objectStore('catalogs'),r=s.get(key);let error:unknown; r.onsuccess=()=>{try{const next=update(r.result??[]);const all=s.openCursor();let total=next.reduce((n,a)=>n+a.file.size+(a.thumbnail?.length??0)*2,0);all.onsuccess=()=>{try{const c=all.result;if(c){if(c.key!==key)total+=(c.value as VisualAsset[]).reduce((n,a)=>n+a.file.size+(a.thumbnail?.length??0)*2,0);c.continue();}else{if(total>128*1024*1024)throw new Error('global quota');s.put(next,key);}}catch(e){error=e;tx.abort();}};}catch(e){error=e;tx.abort();}};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(error??tx.error);});}
+ private change(project:ProjectRecord,update:(items:VisualAsset[])=>VisualAsset[],authorized:()=>boolean=()=>true):Promise<void>{const key=assetScope(project);return new Promise((resolve,reject)=>{const tx=this.db.transaction('catalogs','readwrite'),s=tx.objectStore('catalogs'),r=s.get(key);let error:unknown; r.onsuccess=()=>{try{if(!authorized())throw new Error('Authorization expired');const next=update(r.result??[]);const all=s.openCursor();let total=next.reduce((n,a)=>n+a.file.size+(a.thumbnail?.length??0)*2,0);all.onsuccess=()=>{try{const c=all.result;if(c){if(c.key!==key)total+=(c.value as VisualAsset[]).reduce((n,a)=>n+a.file.size+(a.thumbnail?.length??0)*2,0);c.continue();}else{if(total>128*1024*1024)throw new Error('global quota');if(!authorized())throw new Error('Authorization expired');const write=s.put(next,key);write.onsuccess=()=>{if(!authorized()){error=new Error('Authorization expired');tx.abort();}};}}catch(e){error=e;tx.abort();}};}catch(e){error=e;tx.abort();}};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(error??tx.error);});}
  async add(project:ProjectRecord,asset:VisualAsset){await verifyAssetIntegrity(asset);return this.change(project,items=>addVisualAsset(items,asset));}
+ async addDerivative(project:ProjectRecord,asset:VisualAsset,authorized:()=>boolean){
+  if(asset.metadata?.kind!=='derivative')throw new Error('Derivative required');
+  await verifyAssetIntegrity(asset);
+  const inspected=await inspectVisualAsset(asset.file);
+  const db=await openProjectDatabase(),storage=new ProjectStorage(db);
+  try{
+   const current=await storage.getProject(project.workspaceId,project.projectId);
+   if(!current||current.archived||current.revision!==project.revision||!authorized())throw new Error('Project revision conflict');
+   const parent=(await this.list(project)).find(a=>a.id===asset.metadata?.parentAssetId);
+   if(!parent||parent.metadata?.kind!=='original')throw new Error('Missing original');
+   await verifyAssetIntegrity(parent);
+   const latest=await storage.getProject(project.workspaceId,project.projectId);
+   if(!latest||latest.archived||latest.revision!==project.revision)throw new Error('Project revision conflict');
+   await this.change(project,items=>{const live=items.find(a=>a.id===parent.id);if(!live||live.metadata?.sha256!==parent.metadata?.sha256)throw new Error('Original changed');return addVisualAsset(items,{...asset,...inspected});},authorized);
+  }finally{storage.close();}
+ }
  remove(project:ProjectRecord,id:string){return this.change(project,items=>{if(items.some(a=>a.metadata?.parentAssetId===id))throw new Error('Original has derivatives');return items.filter(a=>a.id!==id);});}
  recategorize(project:ProjectRecord,id:string,category:VisualAsset['category']){return this.change(project,items=>items.map(a=>a.id===id?{...a,category}:a));}
  clear(project:ProjectRecord){return this.change(project,()=>[]);}
