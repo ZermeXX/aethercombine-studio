@@ -1038,6 +1038,30 @@ with sync_playwright() as p:
         webp=f.read()
     assert webp[:4]==b"RIFF" and webp[8:12]==b"WEBP"
     print("CI308_ART_FUNCTIONAL_BASELINE_PASS",width,height)
+    # CI309: navigation and help must not remount the live canvas.
+    workspace=art.locator("[data-art-workspace]")
+    expect(workspace).to_be_visible()
+    canvas.evaluate("el => el.dataset.ci309Identity = 'retained'")
+    workspace.locator('[data-art-language="en"]').click()
+    workspace.locator("[data-art-help-toggle]").click()
+    for tool in ("import","geometry","transform","mask","effects","timeline","export"):
+        nav=workspace.locator(f'[data-art-nav="{tool}"]')
+        nav.click()
+        expect(nav).to_have_attribute("aria-pressed","true")
+        expect(workspace.locator(f'[data-art-tool="{tool}"]')).to_be_focused()
+        expect(workspace.locator("[data-art-help]")).not_to_be_empty()
+    expect(workspace.locator("[data-art-help]")).to_contain_text("Downloading a file")
+    workspace.locator('[data-art-language="ru"]').click()
+    expect(workspace.locator("[data-art-help]")).to_contain_text("Скачивание")
+    workspace.locator("[data-art-help-toggle]").click()
+    expect(canvas).to_have_attribute("data-ci309-identity","retained")
+    for viewport_width in (320,390,768,1280):
+        page.set_viewport_size({"width":viewport_width,"height":800})
+        expect(workspace.locator("[data-art-viewport]")).to_be_visible()
+        expect(workspace.locator("[data-art-inspector]")).to_be_visible()
+        assert workspace.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), f"Art workspace overflow at {viewport_width}"
+    page.set_viewport_size({"width":1280,"height":800})
+    print("CI309_ART_PREMIUM_WORKSPACE_PASS")
     page.get_by_role("button",name="Close native module").click()
 
 

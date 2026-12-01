@@ -5,6 +5,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion } from 'motion/react';
+import { ArtWorkspace, ArtInspector, ArtCanvasViewport } from './art/ArtWorkspace';
 import {
   Scissors,
   Wand2,
@@ -2212,9 +2213,9 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 w-full max-w-full overflow-x-hidden">
+    <ArtWorkspace>
       {/* Верхний заголовок и быстрая панель загрузки / возврата */}
-      <div className="aether-surface rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4 border border-cyan-400/20">
+      <div data-art-tool="import" tabIndex={-1} className="aether-surface rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4 border border-cyan-400/20">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
             <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500/25 to-emerald-500/25 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_20px_rgba(34,211,238,0.2)]">
@@ -2266,11 +2267,11 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       </div>
 
       {/* Основная рабочая сетка 12 колонок */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start min-w-0">
         {/* ЛЕВАЯ КОЛОНКА (5/12): Инструменты фона, ресайз, фильтры и экспорт */}
-        <div className="lg:col-span-5 space-y-5 min-w-0">
+        <ArtInspector>
           {/* 1. УДАЛЕНИЕ ФОНА И ВОЛШЕБНАЯ ПАЛОЧКА */}
-          <motion.div
+          <motion.div data-art-tool="mask" tabIndex={-1}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
@@ -2401,7 +2402,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
           </motion.div>
 
           {/* 2. РЕСАЙЗ, ОБРЕЗКА И ТРАНСФОРМАЦИЯ */}
-          <motion.div
+          <motion.div data-art-tool="geometry" tabIndex={-1}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: 'spring', stiffness: 360, damping: 28, delay: 0.04 }}
@@ -2647,7 +2648,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             </div>
 
             {/* Поворот и отражение */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <div data-art-tool="transform" tabIndex={-1} className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setRotationDeg(r => (r + 270) % 360)}
@@ -2688,7 +2689,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
           </motion.div>
 
           {/* 3. ВИЗУАЛЬНЫЕ ЭФФЕКТЫ И ЦВЕТОКОРРЕКЦИЯ */}
-          <motion.div
+          <motion.div data-art-tool="effects" tabIndex={-1}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: 'spring', stiffness: 360, damping: 28, delay: 0.08 }}
@@ -2766,7 +2767,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
           </motion.div>
 
           {/* 4. ГЕНЕРАТОР SVG-СХЕМ И ТАЙМЛАЙНОВ (ИСТОРИЧЕСКИЕ ВСТАВКИ И ИНФОГРАФИКА) */}
-          <motion.div
+          <motion.div data-art-tool="timeline" tabIndex={-1}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: 'spring', stiffness: 360, damping: 28, delay: 0.12 }}
@@ -2927,10 +2928,10 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               </div>
             </div>
           </motion.div>
-        </div>
+        </ArtInspector>
 
         {/* ПРАВАЯ КОЛОНКА (7/12): ХОЛСТ С ШАХМАТНОЙ СЕТКОЙ + МУЛЬТИФОРМАТНЫЙ ЭКСПОРТ */}
-        <div className="lg:col-span-7 space-y-5 min-w-0">
+        <ArtCanvasViewport>
           {/* Интерактивный холст предпросмотра на шахматной сетке прозрачности */}
           <div
             onDragOver={e => {
@@ -3334,7 +3335,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
           </div>
 
           {/* 4. МУЛЬТИФОРМАТНЫЙ ЭКСПОРТ (PNG / JPEG / WebP / SVG) */}
-          <div className="aether-surface rounded-2xl p-5 space-y-4 border border-cyan-400/20">
+          <div data-art-tool="export" tabIndex={-1} className="aether-surface rounded-2xl p-5 space-y-4 border border-cyan-400/20">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <span className="text-xs font-bold uppercase tracking-wider text-[#f8fafc] flex items-center gap-2">
                 <Download className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -3462,8 +3463,8 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </ArtCanvasViewport>
       </div>
-    </div>
+    </ArtWorkspace>
   );
 };
