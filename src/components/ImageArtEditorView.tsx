@@ -1253,6 +1253,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 }) => {
   const [artLanguage, setArtLanguage] = useState<'ru' | 'en'>('ru');
   const tr = (ru: string, en: string) => artLanguage === 'en' ? en : ru;
+  const presetLabel = (label: string) => artLanguage === 'en' ? ({"🖼️ Баннер канала (2560 × 1440 px)":"🖼️ Channel banner (2560 × 1440 px)","👤 Аватарка канала (800 × 800 px)":"👤 Channel avatar (800 × 800 px)","💧 Водяной знак видео / Логотип (150 × 150 px)":"💧 Video watermark / logo (150 × 150 px)","🎬 Превью видео 4K (3840 × 2160 px)":"🎬 4K video thumbnail (3840 × 2160 px)","📺 Превью FullHD (1920 × 1080 px)":"📺 FullHD thumbnail (1920 × 1080 px)","1000×1000 Аватар/Обложка":"1000×1000 Avatar/Cover","512×512 Стикер":"512×512 Sticker"} as Record<string,string>)[label] || label : label;
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasFrameRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1364,11 +1365,11 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
         setMaskRevision(r => r + 1);
       };
       img.onerror = () => {
-        onNotify('Не удалось декодировать изображение для Арт-Редактора.', 'error');
+        onNotify(tr("Не удалось декодировать изображение для Арт-Редактора.","Could not decode image for Art Editor."), 'error');
       };
       img.src = dataUrl;
     },
-    [onNotify]
+    [onNotify, artLanguage]
   );
 
   // Initialize with a built-in studio sample on first mount
@@ -1568,7 +1569,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
   const handleUploadFile = (file: File) => {
     if (!file.type.startsWith('image/')) {
-      onNotify('Пожалуйста, выберите файл изображения (PNG, JPEG, WebP, SVG).', 'error');
+      onNotify(tr("Пожалуйста, выберите файл изображения (PNG, JPEG, WebP, SVG).","Select an image file (PNG, JPEG, WebP, SVG)."), 'error');
       return;
     }
     const reader = new FileReader();
@@ -1609,7 +1610,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     alphaMaskRef.current = prev;
     setHistoryCount(maskHistoryRef.current.length);
     setMaskRevision(r => r + 1);
-    onNotify('↩️ Последнее изменение маски фона отменено.', 'info');
+    onNotify(tr("↩️ Последнее изменение маски фона отменено.","↩️ Last background mask change undone."), 'info');
   };
 
   const handleRestoreOriginalMask = () => {
@@ -1617,7 +1618,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     pushMaskHistory();
     alphaMaskRef.current = new Uint8ClampedArray(origAlphaRef.current);
     setMaskRevision(r => r + 1);
-    onNotify('🔄 Исходный фон полностью восстановлен.', 'info');
+    onNotify(tr("🔄 Исходный фон полностью восстановлен.","🔄 Original background restored."), 'info');
   };
 
   const handleAutoRemoveBackground = () => {
@@ -1642,7 +1643,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
         alphaMaskRef.current = segmented;
         setMaskRevision(r => r + 1);
         onNotify(
-          '✂️ Фон удалён! При необходимости подправьте края «Волшебной палочкой» или ползунком Feather.',
+          tr("✂️ Фон удалён! При необходимости подправьте края «Волшебной палочкой» или ползунком Feather.","✂️ Background removed. Refine edges with Magic Wand or Feather."),
           'success'
         );
       } finally {
@@ -1696,7 +1697,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     const oy = ((py - drawY) / Math.max(1, drawH)) * rotH;
 
     if (ox < 0 || ox >= rotW || oy < 0 || oy >= rotH) {
-      onNotify('Кликните внутри области самого изображения, чтобы удалить цвет.', 'info');
+      onNotify(tr("Кликните внутри области самого изображения, чтобы удалить цвет.","Click inside the image to remove a color."), 'info');
       return;
     }
 
@@ -1848,7 +1849,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     setZoomPct(100);
     setPanX(0);
     setPanY(0);
-    onNotify('↔️ Изображение растянуто на всю шапку YouTube 2560×1440 px (Cover).', 'info');
+    onNotify(tr("↔️ Изображение растянуто на всю шапку YouTube 2560×1440 px (Cover).","↔️ Image fills the YouTube banner 2560×1440 px (Cover)."), 'info');
   };
 
   const handleDockFitCenter = () => {
@@ -1860,14 +1861,14 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     setZoomPct(100);
     setPanX(0);
     setPanY(0);
-    onNotify('🎯 Изображение вписано и отцентрировано на холсте!', 'success');
+    onNotify(tr("🎯 Изображение вписано и отцентрировано на холсте!","🎯 Image fitted and centered on canvas!"), 'success');
   };
 
   const resetLayerPosition = () => {
     setPanX(0);
     setPanY(0);
     setZoomPct(100);
-    onNotify('📍 Позиция и масштаб картинки сброшены по центру.', 'info');
+    onNotify(tr("📍 Позиция и масштаб картинки сброшены по центру.","📍 Image position and zoom reset."), 'info');
   };
 
   const buildFullResExportCanvas = (opaqueBgHex?: string): HTMLCanvasElement => {
@@ -2027,7 +2028,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
       }
 
       if (!bestBlob) {
-        onNotify('Не удалось сформировать оптимизированный файл для YouTube.', 'error');
+        onNotify(tr("Не удалось сформировать оптимизированный файл для YouTube.","Could not create optimized YouTube file."), 'error');
         return;
       }
 
@@ -2085,7 +2086,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
         if (!blob) return;
         downloadBlob(blob, `${baseName}.${ext}`);
         if (format === 'png' && targetWidth === 2560 && targetHeight === 1440) {
-          onNotify('🖼️ Баннер 2560×1440 экспортирован в PNG', 'success');
+          onNotify(tr("🖼️ Баннер 2560×1440 экспортирован в PNG","🖼️ Banner 2560×1440 exported to PNG"), 'success');
         } else {
           onNotify(
             `📥 ${ext.toUpperCase()} (${targetWidth}×${targetHeight}, прозрачный фон) скачан!`,
@@ -2180,7 +2181,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     const compositedUrl = comp.toDataURL('image/png');
     setEffects({ ...DEFAULT_EFFECTS });
     loadDataUrlIntoEditor(compositedUrl, `${sourceLabel} + таймлайн`, true);
-    onNotify('🖼️ Таймлайн со шрифтом наложен поверх текущего арта!', 'success');
+    onNotify(tr("🖼️ Таймлайн со шрифтом наложен поверх текущего арта!","🖼️ Timeline overlaid on current artwork!"), 'success');
   };
 
   const handleDownloadTimelineSvg = () => {
@@ -2285,7 +2286,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 <span>{tr("Маска и удаление фона", "Mask and background removal")}</span>
               </span>
               <span className="text-[10px] font-mono text-white/55 tabular-nums">
-                История: {historyCount}
+                {tr("История:","History:")} {historyCount}
               </span>
             </div>
 
@@ -2416,7 +2417,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 <span>{tr("Размер и кадрирование", "Size and crop")}</span>
               </span>
               <span className="text-[10px] font-mono text-white/55 tabular-nums">
-                Исходник: {naturalSize.w}×{naturalSize.h}
+                {tr("Исходник:","Source:")} {naturalSize.w}×{naturalSize.h}
               </span>
             </div>
 
@@ -2481,7 +2482,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   }}
                   className="text-[10px] font-mono text-cyan-300 hover:underline cursor-pointer"
                 >
-                  По размеру фото ({naturalSize.w}×{naturalSize.h})
+                  {tr("По размеру фото","Match source size")} ({naturalSize.w}×{naturalSize.h})
                 </button>
               </div>
               <div className="space-y-1.5">
@@ -2539,7 +2540,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                           : 'bg-[#090D16]/85 border-white/[0.08] text-white/75 hover:text-white hover:border-white/25'
                       }`}
                     >
-                      <span className="truncate">{preset.label}</span>
+                      <span className="truncate">{presetLabel(preset.label)}</span>
                       <span className="text-[10px] font-mono opacity-80 shrink-0 tabular-nums">
                         {preset.w}×{preset.h}
                       </span>
@@ -2588,7 +2589,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                           : 'bg-[#090D16]/80 border-white/[0.08] text-white/70 hover:text-white hover:border-white/20'
                       }`}
                     >
-                      {preset.label}
+                      {presetLabel(preset.label)}
                     </button>
                   );
                 })}
@@ -2781,7 +2782,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 <span>{tr("📊 Генератор SVG-схем и таймлайнов", "📊 SVG diagram and timeline generator")}</span>
               </span>
               <span className="text-[10px] font-mono bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 px-2 py-0.5 rounded tabular-nums">
-                {parsedTimelineEvents.length} узлов • Alpha Overlay
+                {parsedTimelineEvents.length} {tr("узлов • Alpha Overlay","nodes • Alpha Overlay")}
               </span>
             </div>
 
@@ -2824,7 +2825,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
               <div>
                 <label className="text-[10px] text-white/60 uppercase font-semibold block mb-1">
-                  Ключевые события / этапы (через <code className="text-amber-300">-&gt;</code> или с новой строки)
+                  {tr("Ключевые события / этапы (через","Key events / stages (use")} <code className="text-amber-300">-&gt;</code> {tr("или с новой строки)","or a new line)")}
                 </label>
                 <textarea
                   rows={2}
@@ -2866,6 +2867,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
 
               {/* Компактный селектор шрифтов для графики и таймлайнов */}
               <CompactFontSelector
+                language={artLanguage}
                 selectedFontId={timelineFontEntry.id}
                 onSelectFont={entry => setTimelineFontEntry(entry)}
                 onNotify={onNotify}
@@ -3073,7 +3075,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                           fontWeight="800"
                           fontFamily="Montserrat, Inter, sans-serif"
                         >
-                          АВАТАРКА ({targetWidth}×{targetHeight}) • Углы обрежутся кругом
+                          {tr("АВАТАРКА (","AVATAR (")}{targetWidth}×{targetHeight}) {tr("• Углы обрежутся кругом","• Corners are cropped to a circle")}
                         </text>
                       </svg>
                     ) : (
@@ -3085,7 +3087,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                           className="absolute top-0 left-0 right-0 bg-[#020612]/65 border-b border-dashed border-white/30 flex items-center justify-center px-2"
                         >
                           <span className="bg-[#090D16]/85 border border-white/20 text-white/80 text-[10px] font-bold px-2.5 py-0.5 rounded-md text-center">
-                            Только ТВ (обрезается на ПК и телефонах)
+                            {tr("Только ТВ (обрезается на ПК и телефонах)","TV only (cropped on desktop and phones)")}
                           </span>
                         </div>
 
@@ -3095,7 +3097,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                           className="absolute bottom-0 left-0 right-0 bg-[#020612]/65 border-t border-dashed border-white/30 flex items-center justify-center px-2"
                         >
                           <span className="bg-[#090D16]/85 border border-white/20 text-white/80 text-[10px] font-bold px-2.5 py-0.5 rounded-md text-center">
-                            Только ТВ (обрезается на ПК и телефонах)
+                            {tr("Только ТВ (обрезается на ПК и телефонах)","TV only (cropped on desktop and phones)")}
                           </span>
                         </div>
 
@@ -3108,7 +3110,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                             DESKTOP MAX
                           </span>
                           <span className="text-[9px] font-semibold text-cyan-200/90 text-center leading-tight">
-                            Только ПК / Планшет
+                            {tr("Только ПК / Планшет","Desktop / tablet only")}
                           </span>
                         </div>
 
@@ -3120,7 +3122,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                             DESKTOP MAX
                           </span>
                           <span className="text-[9px] font-semibold text-cyan-200/90 text-center leading-tight">
-                            Только ПК / Планшет
+                            {tr("Только ПК / Планшет","Desktop / tablet only")}
                           </span>
                         </div>
 
@@ -3135,7 +3137,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                           className="absolute border-2 border-dashed border-[#FACC15] shadow-[inset_0_0_24px_rgba(34,211,238,0.22),0_0_18px_rgba(250,204,21,0.35)] flex items-end justify-center p-1.5"
                         >
                           <span className="bg-[#090D16]/90 border border-[#FACC15]/80 text-[#FDE047] text-[9.5px] sm:text-[10px] font-extrabold px-2.5 py-0.5 rounded-md text-center leading-snug shadow-lg">
-                            SAFE ZONE (1546×423): Вся ключевая композиция, лицо, логотип и надписи должны быть здесь — видно на телефонах и ПК
+                            {tr("SAFE ZONE (1546×423): Вся ключевая композиция, лицо, логотип и надписи должны быть здесь — видно на телефонах и ПК","SAFE ZONE (1546×423): Keep key composition, faces, logos and text here — visible on phones and desktop")}
                           </span>
                         </div>
                       </>
@@ -3175,7 +3177,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                     transition={{ type: 'spring', stiffness: 460, damping: 24 }}
                     onClick={() => setShowSafeZones(prev => !prev)}
                     aria-pressed={showSafeZones}
-                    title="Быстрый показ/скрытие сетки YouTube Safe Zones (2560×1440 / 800×800)"
+                    title={tr("Быстрый показ/скрытие сетки YouTube Safe Zones (2560×1440 / 800×800)","Toggle YouTube safe zones (2560×1440 / 800×800)")}
                     className={`min-h-[40px] px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                       showSafeZones
                         ? 'bg-cyan-500/25 border-cyan-400/70 text-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.28)]'
@@ -3192,7 +3194,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                     whileTap={{ scale: 0.94 }}
                     transition={{ type: 'spring', stiffness: 460, damping: 24 }}
                     onClick={handleDockFitCenter}
-                    title="Вписать в безопасную зону баннера или отцентрировать на холсте"
+                    title={tr("Вписать в безопасную зону баннера или отцентрировать на холсте","Fit banner safe zone or center on canvas")}
                     className="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-[#FDE047] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Target className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -3205,7 +3207,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                     whileTap={{ scale: 0.94 }}
                     transition={{ type: 'spring', stiffness: 460, damping: 24 }}
                     onClick={resetLayerPosition}
-                    title="Сбросить позицию (X/Y) и масштаб (100%)"
+                    title={tr("Сбросить позицию (X/Y) и масштаб (100%)","Reset position (X/Y) and zoom (100%)")}
                     className="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-white/85 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <RotateCcw className="w-3.5 h-3.5 text-slate-300 shrink-0" />
@@ -3238,7 +3240,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                           : 'text-white/55 hover:text-white'
                       }`}
                     >
-                      YouTube &lt; 6 МБ
+                      {tr('YouTube < 6 МБ','YouTube < 6 MB')}
                     </button>
                   </div>
 
@@ -3265,7 +3267,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                       {isOptimizingYtExport
                         ? tr("Оптимизация...", "Optimizing...")
                         : dockExportMode === 'youtube_optimized'
-                        ? '📦 Экспорт YT < 6МБ'
+                        ? tr('📦 Экспорт YT < 6МБ','📦 Export YT < 6 MB')
                         : '💾 PNG'}
                     </span>
                   </motion.button>
@@ -3331,7 +3333,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/55">
               <span>{tr("Перетащите сюда файл изображения (Drag & Drop) или загрузите кнопкой сверху", "Drag and drop an image here or use the upload button above")}</span>
               <span className="font-mono">
-                Поворот: {rotationDeg}° {flipH ? '• Flip H' : ''} {flipV ? '• Flip V' : ''}
+                {tr("Поворот:","Rotation:")} {rotationDeg}° {flipH ? '• Flip H' : ''} {flipV ? '• Flip V' : ''}
               </span>
             </div>
           </div>
@@ -3344,7 +3346,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 <span>{tr("Экспорт в нужном формате", "Export format")}</span>
               </span>
               <span className="text-[11px] font-mono text-emerald-300 tabular-nums">
-                Финал: {targetWidth}×{targetHeight} px
+                {tr("Финал:","Output:")} {targetWidth}×{targetHeight} px
               </span>
             </div>
 
@@ -3433,7 +3435,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 <span>
                   {isOptimizingYtExport
                     ? tr("Подбор качества...", "Selecting quality...")
-                    : '📦 YouTube Optimized (< 6 МБ)'}
+                    : tr('📦 YouTube Optimized (< 6 МБ)','📦 YouTube Optimized (< 6 MB)')}
                 </span>
               </button>
 
@@ -3443,7 +3445,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 className="min-h-[48px] bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/40 text-amber-200 px-4 py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition"
               >
                 <Download className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Скачать JPEG ({jpegQuality}%)</span>
+                <span>{tr("Скачать JPEG (","Download JPEG (")}{jpegQuality}%)</span>
               </button>
 
               <button

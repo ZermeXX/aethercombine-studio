@@ -1090,6 +1090,17 @@ with sync_playwright() as p:
     expect(art.get_by_role("button",name="Загрузить изображение",exact=True)).to_be_visible()
     expect(canvas).to_have_attribute("data-ci309-identity","retained")
     print("CI311_ART_LOCALIZATION_PASS")
+    workspace.locator('[data-art-language="en"]').click()
+    expect(art.get_by_text("History:",exact=False)).to_be_visible()
+    expect(art.get_by_text("Rotation:",exact=False)).to_be_visible()
+    expect(art.get_by_text("Download JPEG (",exact=False)).to_be_visible()
+    for viewport_width in (320,390,768,1280):
+        page.set_viewport_size({"width":viewport_width,"height":800})
+        assert workspace.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    page.set_viewport_size({"width":1280,"height":800})
+    workspace.locator('[data-art-language="ru"]').click()
+    expect(canvas).to_have_attribute("data-ci309-identity","retained")
+    print("CI312_ART_UI_ACCEPTANCE_PASS")
     page.get_by_role("button",name="Close native module").click()
 
 

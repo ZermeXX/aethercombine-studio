@@ -30,6 +30,7 @@ import {
 } from '../utils/fontCatalog';
 
 export interface CompactFontSelectorProps {
+  language?: 'ru' | 'en';
   selectedFontId: string;
   onSelectFont: (entry: StudioFontEntry) => void;
   onNotify?: (msg: string, type?: 'info' | 'error' | 'success') => void;
@@ -40,6 +41,7 @@ export interface CompactFontSelectorProps {
 }
 
 export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
+  language = 'ru',
   selectedFontId,
   onSelectFont,
   onNotify,
@@ -48,6 +50,7 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
   align = 'left',
   accentTone = 'amber'
 }) => {
+  const tr = (ru: string, en: string) => language === 'en' ? en : ru;
   const customFonts = useCustomUploadedFonts();
   const aiMatchedFonts = useAiMatchedFonts();
 
@@ -182,7 +185,7 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
       const msg =
         err instanceof Error
           ? err.message
-          : 'Не удалось подобрать шрифт через Gemini AI.';
+          : tr("Не удалось подобрать шрифт через Gemini AI.","Could not match a font with Gemini AI.");
       onNotify?.(msg, 'error');
     } finally {
       setIsAiMatchingFont(false);
@@ -202,7 +205,7 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
       onNotify?.(`✅ Свой шрифт «${entry.title}» загружен и применён!`, 'success');
       setIsOpen(false);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Не удалось загрузить файл шрифта';
+      const msg = err instanceof Error ? err.message : tr("Не удалось загрузить файл шрифта","Could not upload font file");
       onNotify?.(msg, 'error');
     } finally {
       setIsUploadingFont(false);
@@ -223,9 +226,9 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
     selectedEntry.source === 'custom'
       ? '📁 Custom'
       : selectedEntry.isAiMatched
-        ? '✨ AI Кино'
+        ? tr("✨ AI Кино","✨ AI Cinema")
         : selectedEntry.source === 'film_game'
-          ? '🎬 Кино/Игры'
+          ? tr("🎬 Кино/Игры","🎬 Cinema/Games")
           : '🔤 Google Fonts';
 
   return (
@@ -308,14 +311,14 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
                       void handleAiMatchCinemaFont();
                     }
                   }}
-                  placeholder="Поиск (Дюна, Аркейн, Witcher, Interstellar)..."
+                  placeholder={tr("Поиск (Дюна, Аркейн, Witcher, Interstellar)...","Search (Dune, Arcane, Witcher, Interstellar)...")}
                   className="w-full bg-[#131B2E]/90 border border-white/[0.1] focus:border-amber-400/70 rounded-lg pl-8 pr-7 py-1.5 text-xs text-[#f8fafc] placeholder:text-white/40 outline-none"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    aria-label="Очистить поиск"
+                    aria-label={tr("Очистить поиск","Clear search")}
                     className="absolute right-2 text-white/45 hover:text-white cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -334,7 +337,7 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
                   }`}
                 >
                   <Film className="w-3 h-3 shrink-0" />
-                  <span className="truncate">🎬 Кино / Игры ({allFilmPresets.length})</span>
+                  <span className="truncate">{tr("🎬 Кино / Игры","🎬 Cinema / Games")} ({allFilmPresets.length})</span>
                 </button>
                 <button
                   type="button"
@@ -358,7 +361,7 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
                 <div className="bg-emerald-500/[0.04]">
                   <div className="px-3 py-1 text-[9px] font-mono uppercase tracking-wider text-emerald-300/80 flex items-center gap-1.5 bg-[#090D16]/60">
                     <Sparkles className="w-3 h-3" />
-                    <span>Загруженные шрифты ({filteredCustomFonts.length})</span>
+                    <span>{tr("Загруженные шрифты","Uploaded fonts")} ({filteredCustomFonts.length})</span>
                   </div>
                   {filteredCustomFonts.map(entry => {
                     const isSelected = selectedEntry.id === entry.id;
@@ -463,7 +466,7 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={e => e.stopPropagation()}
-                              title="Открыть референсы Font in Logo в новой вкладке"
+                              title={tr("Открыть референсы Font in Logo в новой вкладке","Open Font in Logo references in a new tab")}
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/[0.06] hover:bg-amber-500/20 border border-white/[0.1] hover:border-amber-400/40 text-[9px] font-mono text-white/70 hover:text-amber-200 transition"
                             >
                               <span>↗ FontInLogo</span>
@@ -494,13 +497,13 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
                         {isAiMatchingFont ? (
                           <>
                             <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-300 shrink-0" />
-                            <span>Подбираем шрифт через Gemini AI...</span>
+                            <span>{tr("Подбираем шрифт через Gemini AI...","Matching font with Gemini AI...")}</span>
                           </>
                         ) : (
                           <>
                             <Wand2 className="w-3.5 h-3.5 text-purple-300 shrink-0" />
                             <span className="truncate">
-                              ✨ Подобрать шрифт как в «{trimmedQuery}» через ИИ
+                              {tr("✨ Подобрать шрифт как в «","✨ Match font from “")}{trimmedQuery}{tr("» через ИИ","” with AI")}
                             </span>
                           </>
                         )}
@@ -511,7 +514,7 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
               ) : (
                 <div className="px-3.5 py-5 text-center space-y-2.5">
                   <p className="text-xs text-white/60">
-                    «{trimmedQuery}» не найдено в готовом списке.
+                    «{trimmedQuery}{tr("» не найдено в готовом списке.","” not found in the preset list.")}
                   </p>
                   {normalizedQuery.length >= 2 && (
                     <button
@@ -523,12 +526,12 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
                       {isAiMatchingFont ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin text-amber-300 shrink-0" />
-                          <span>Gemini подбирает Google Font...</span>
+                          <span>{tr("Gemini подбирает Google Font...","Gemini is matching a Google Font...")}</span>
                         </>
                       ) : (
                         <>
                           <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
-                          <span>✨ Подобрать шрифт как в «{trimmedQuery}» через ИИ</span>
+                          <span>{tr("✨ Подобрать шрифт как в «","✨ Match font from “")}{trimmedQuery}{tr("» через ИИ","” with AI")}</span>
                         </>
                       )}
                     </button>
@@ -541,7 +544,7 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
                       }
                       className="px-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.12] text-white/80 text-[11px] font-semibold cursor-pointer hover:bg-white/[0.12] transition"
                     >
-                      Или показать совпадения во 2-й вкладке ({otherTabMatchCount}) →
+                      {tr("Или показать совпадения во 2-й вкладке","Or show matches in the other tab")} ({otherTabMatchCount}) →
                     </button>
                   )}
                 </div>
@@ -566,8 +569,8 @@ export const CompactFontSelector: React.FC<CompactFontSelectorProps> = ({
                 <Plus className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span>
                   {isUploadingFont
-                    ? 'Регистрация шрифта...'
-                    : '➕ Загрузить свой шрифт (.ttf / .otf / .woff2)'}
+                    ? tr("Регистрация шрифта...","Registering font...")
+                    : tr("➕ Загрузить свой шрифт (.ttf / .otf / .woff2)","➕ Upload custom font (.ttf / .otf / .woff2)")}
                 </span>
               </button>
             </div>

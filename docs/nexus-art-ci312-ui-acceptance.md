@@ -1,0 +1,2 @@
+# CI312 — Localization completion increment
+Localized safe-zone overlays, dynamic canvas labels, size presets, common notifications and font selector controls. Font selector language is optional and defaults to Russian for other consumers. User content, font catalog metadata, external errors, generated timeline content and some dynamic notifications remain unchanged. No full translation or manual visual acceptance claimed. Browser tests cover English labels, responsive widths and canvas identity. Regression #308 required. No engine, provider, storage or freeze changes.
