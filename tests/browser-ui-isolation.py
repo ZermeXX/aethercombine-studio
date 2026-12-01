@@ -1451,9 +1451,9 @@ with sync_playwright() as p:
         expect(inspector.locator(".nexus-help-panel dl")).to_be_visible()
         page.keyboard.press("Escape")
         expect(trigger).to_be_focused()
-        for selector in ["[data-art-provenance-type]",'[data-art-provenance-field="sourceUrl"]','[data-art-provenance-field="author"]','[data-art-provenance-field="license"]','[data-art-provenance-field="comment"]',"[data-art-provenance-reconstruction]","[data-art-provenance-save]"]:
+        for field_selector in ["[data-art-provenance-type]",'[data-art-provenance-field="sourceUrl"]','[data-art-provenance-field="author"]','[data-art-provenance-field="license"]','[data-art-provenance-field="comment"]',"[data-art-provenance-reconstruction]","[data-art-provenance-save]"]:
             page.keyboard.press("Tab")
-            expect(inspector.locator(selector)).to_be_focused()
+            expect(inspector.locator(field_selector)).to_be_focused()
         page.keyboard.press("Tab")
         expect(inspector.get_by_role("button",name="Verify SHA-256" if language=="en" else "Проверить SHA-256")).to_be_focused()
     viewport=page.viewport_size
