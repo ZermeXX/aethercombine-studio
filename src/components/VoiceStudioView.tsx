@@ -585,6 +585,12 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
    void executeProjectVoice(projectHub,projectScope,projectAccount,provider,(secret,signal)=>diagnoseProvider(provider,secret,signal),setProjectHealth,controller.signal).catch(()=>{});
    return()=>controller.abort();
   },[projectIdentity,projectHub,projectScope,projectAccount,provider]);
+  const projectExecute=useCallback(async <T,>(transport:(secret:string,signal:AbortSignal)=>Promise<T>,signal:AbortSignal):Promise<T>=>{
+    if(!projectHub||!projectScope||!projectIdentity)throw new Error('Project account required');
+    let value!:T;
+    await executeProjectVoice(projectHub,projectScope,projectAccount,provider,transport,v=>{value=v;},signal);
+    return value;
+  },[projectHub,projectScope,projectIdentity,projectAccount,provider]);
   // 2. Каскадный фильтр голосов: Язык и Пол
   const [selectedLanguage, setSelectedLanguage] = useState<VoiceLanguage>(
     () => initialSavedConfig.selectedLang || 'English US'
@@ -738,9 +744,9 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   useEffect(() => {
     setEdgeVoices([]);
     setEdgeCatalogError('');
-    if (isolatedEditing || provider !== 'edgetts' || !edgeAccessToken) return;
+    if (provider !== 'edgetts' || (isolatedEditing ? !projectIdentity : !edgeAccessToken)) return;
     const controller = new AbortController();
-    void fetchEdgeVoices(controller.signal, edgeAccessToken).then(voices => {
+    void (isolatedEditing ? projectExecute((secret,signal)=>fetchEdgeVoices(signal,secret),controller.signal) : fetchEdgeVoices(controller.signal, edgeAccessToken)).then(voices => {
       if (controller.signal.aborted) return;
       setEdgeVoices(voices.map(v => ({
         id:v.ShortName, name:v.ShortName, provider:'edgetts',
@@ -750,8 +756,8 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       })));
     }).catch(() => { if (!controller.signal.aborted) { setEdgeVoices([]); setEdgeCatalogError('Каталог недоступен: проверьте доступ и настройки сервера.'); } });
     return () => controller.abort();
-  }, [provider, isolatedEditing, edgeAccessToken]);
-  const edgeCatalog = isolatedEditing ? EDGE_TTS_PRESET_VOICES : edgeVoices;
+  }, [provider, isolatedEditing, edgeAccessToken,projectExecute,projectIdentity]);
+  const edgeCatalog = isolatedEditing && !projectIdentity ? EDGE_TTS_PRESET_VOICES : edgeVoices;
   const renderFilteredVoices = useCallback(
     (
       targetProvider: VoiceProvider,
@@ -854,13 +860,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const fetchElevenLabsVoicesCatalog = useCallback(async () => {
     const version = ++catalogRequestVersion.current;
     const current = () => catalogRequestVersion.current === version;
-    if (isolatedEditing) return;
+    if (isolatedEditing && !projectIdentity) {setCatalogOwner(null);setElevenLabsVoices(DEFAULT_ELEVENLABS_VOICES);return;}
     setCatalogOwner(null);
     setElevenLabsVoices([]);
     setRenderedPrimaryVoices([]);
     setRenderedUniversalVoices([]);
     setLoadingVoices(false);
-    if (!activeElevenLabsKey) {
+    if (!isolatedEditing && !activeElevenLabsKey) {
       setVoicesFetchError(
         'API-ключ ElevenLabs не указан в активном слоте. Подключите аккаунт для загрузки голосов.'
       );
@@ -870,13 +876,12 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     setLoadingVoices(true);
     setVoicesFetchError(null);
     try {
-      const res = await fetch('https://api.elevenlabs.io/v1/voices', {
-        headers: {
-          'xi-api-key': activeElevenLabsKey
-        }
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as {
+      const load=async(secret:string,signal?:AbortSignal)=>{
+        const res=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':secret},signal,...(isolatedEditing?{redirect:'error' as const,credentials:'omit' as const}: {})});
+        if(!res.ok)throw new Error('Catalog HTTP '+res.status);
+        return res.json();
+      };
+      const data = (isolatedEditing?await projectExecute(load,new AbortController().signal):await load(activeElevenLabsKey)) as {
         voices?: Array<{
           voice_id: string;
           name: string;
@@ -922,7 +927,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           };
         });
         setElevenLabsVoices(mapped);
-        setCatalogOwner({slot: activeKeySlot, key: activeElevenLabsKey});
+        setCatalogOwner({slot: activeKeySlot, key: isolatedEditing?projectIdentity:activeElevenLabsKey});
         notifyCatalogRef.current(`Загружено ${mapped.length} голосов из каталога ElevenLabs API!`, 'success');
       }
     } catch (err) {
@@ -935,10 +940,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     } finally {
       if (current()) setLoadingVoices(false);
     }
-  }, [activeElevenLabsKey, activeKeySlot, isolatedEditing]);
+  }, [activeElevenLabsKey, activeKeySlot, isolatedEditing,projectIdentity,projectExecute]);
 
   useEffect(() => {
-    if (provider === 'elevenlabs' && !isolatedEditing) {
+    if (provider === 'elevenlabs') {
       void fetchElevenLabsVoicesCatalog();
     }
     return () => { ++catalogRequestVersion.current; };
@@ -950,7 +955,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     );
   };
 
-  const catalogVerified = !isolatedEditing && !loadingVoices && catalogOwner?.slot === activeKeySlot && catalogOwner?.key === activeElevenLabsKey;
+  const catalogVerified = (!isolatedEditing||!!projectIdentity) && !loadingVoices && catalogOwner?.slot === activeKeySlot && catalogOwner?.key === (isolatedEditing?projectIdentity:activeElevenLabsKey);
   const matchesVoiceSearch = (v: StudioVoiceItem) => `${v.name} ${v.description} ${v.lang}`.toLowerCase().includes(voiceSearch.trim().toLowerCase()) && (!favoritesOnly || favoriteVoiceIds.includes(v.id));
   const favoriteVoicesList = useMemo(() => {
     const allKnown = provider === 'edgetts' ? edgeCatalog : (isolatedEditing || catalogVerified ? elevenLabsVoices : []);
@@ -974,13 +979,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const controlText = prepareVoiceScript(scriptText);
   React.useLayoutEffect(() => {
     return () => generationAbort.current?.abort();
-  }, [scriptText, activeElevenLabsKey, activeKeySlot, selectedVoiceId, provider, isolatedEditing, edgeAccessToken, onMasterVoiceoverReady]);
+  }, [scriptText, activeElevenLabsKey, activeKeySlot, selectedVoiceId, provider, isolatedEditing, edgeAccessToken, projectIdentity, onMasterVoiceoverReady]);
   const plannedSegments = useMemo(() => splitVoiceScript(controlText), [controlText]);
   const activeBalance = [subInfo1, subInfo2, subInfo3, subInfo4][activeKeySlot - 1];
   const remainingCredits = provider === 'elevenlabs' && activeBalance && !activeBalance.loading && !activeBalance.error ? Math.max(0, activeBalance.character_limit - activeBalance.character_count) : null;
   const controlChecks = [
-    { label: 'Режим генерации / Generation mode', ok: !isolatedEditing && (provider === 'elevenlabs' || edgeVoices.length > 0) },
-    { label: 'API-ключ указан / Key entered', ok: !isolatedEditing && (provider === 'edgetts' ? Boolean(edgeAccessToken) : Boolean(activeElevenLabsKey)) },
+    { label: 'Режим генерации / Generation mode', ok: (!isolatedEditing||!!projectIdentity) && (provider === 'elevenlabs' || edgeVoices.length > 0) },
+    { label: 'API-ключ указан / Key entered', ok: isolatedEditing?!!projectIdentity:(provider === 'edgetts' ? Boolean(edgeAccessToken) : Boolean(activeElevenLabsKey)) },
     { label: 'Диктор выбран / Voice selected', ok: Boolean(controlVoice) && (provider === 'edgetts' ? edgeVoices.some(v => v.id === selectedVoiceId) : catalogVerified && elevenLabsVoices.some(v => v.id === selectedVoiceId)) },
     { label: 'Текст / Script', ok: /[\p{L}\p{N}]/u.test(controlText) },
   ];
@@ -1024,7 +1029,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   useEffect(() => {
     stopVoiceDemo();
     return stopVoiceDemo;
-  }, [activeKeySlot, activeElevenLabsKey, provider, isolatedEditing, catalogVerified, edgeVoices, edgeAccessToken, stopVoiceDemo]);
+  }, [activeKeySlot, activeElevenLabsKey, provider, isolatedEditing, catalogVerified, edgeVoices, edgeAccessToken, projectIdentity, stopVoiceDemo]);
 
   const toggleDemoPause = () => {
     const audio = audioPlayerRef.current;
@@ -1039,7 +1044,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   const formatDemoTime = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
 
   const handlePlayVoiceDemo = async (voice: StudioVoiceItem) => {
-    if (isolatedEditing) return;
+    if (isolatedEditing && !projectIdentity) return;
     if (playingDemoId === voice.id && audioPlayerRef.current) { toggleDemoPause(); return; }
     stopVoiceDemo();
     if (provider === 'edgetts') {
@@ -1050,7 +1055,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
         const samples: Record<string,string> = {'Русский':'История хранит множество удивительных открытий.','Українська':'Історія зберігає багато дивовижних відкриттів.','Deutsch':'Die Geschichte birgt viele erstaunliche Entdeckungen.','Español':'La historia guarda muchos descubrimientos sorprendentes.','Français':'L’histoire recèle de nombreuses découvertes étonnantes.','English US':'History holds many remarkable discoveries.','English UK':'History holds many remarkable discoveries.'};
         const sample = samples[voice.language];
         if (!sample) throw new Error('Preview language unsupported');
-        const result = await generateEdgeAudio(sample, voice.id, controller.signal, edgeAccessToken);
+        const result = await (isolatedEditing?projectExecute((secret,signal)=>generateEdgeAudio(sample,voice.id,signal,secret),controller.signal):generateEdgeAudio(sample, voice.id, controller.signal, edgeAccessToken));
         if (controller.signal.aborted || demoRequest.current !== controller) return;
         demoObjectUrl.current = URL.createObjectURL(result.blob);
         startDemoAudio(voice, demoObjectUrl.current);
@@ -1133,7 +1138,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
 
   // Кнопка «🎙 Сгенерировать master_voiceover.mp3 и подставить в манифест монтажа»
   const handleGenerateMasterVoiceover = async () => {
-    if (isolatedEditing) { onNotify('Voice generation disabled in isolated preview', 'info'); return; }
+    if (isolatedEditing && !projectIdentity) { onNotify('Voice generation disabled in isolated preview', 'info'); return; }
     const cleanScript = scriptText.trim();
     if (!cleanScript) {
       onNotify('Текст сценария пуст — сначала введите или передайте сценарий из VerbaFlow!', 'error');
@@ -1147,27 +1152,29 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     setIsGeneratingMaster(true);
     try {
       if (provider === 'edgetts' && !edgeVoices.some(v => v.id === selectedVoiceId && matchesStrictVoice(v, selectedLanguage, genderFilter))) throw new Error('Выберите голос из актуального каталога Edge TTS.');
-      if (provider === 'elevenlabs' && !activeElevenLabsKey) throw new Error('Укажите API-ключ ElevenLabs.');
+      if (provider === 'elevenlabs' && !isolatedEditing && !activeElevenLabsKey) throw new Error('Укажите API-ключ ElevenLabs.');
       if (provider === 'elevenlabs' && (!catalogVerified || !elevenLabsVoices.some(v => v.id === selectedVoiceId && matchesStrictVoice(v, selectedLanguage, genderFilter)))) throw new Error('Загрузите каталог активного аккаунта и выберите доступный голос.');
       if (!allSelectableVoices.some(v => v.id === selectedVoiceId && v.provider === provider)) throw new Error('Выберите доступный голос.');
       const cleanForTts = prepareVoiceScript(cleanScript);
       if (!cleanForTts || !/[\p{L}\p{N}]/u.test(cleanForTts)) throw new Error('Нет текста для озвучки.');
       const plan = splitVoiceScript(cleanForTts);
+      const runKey=isolatedEditing?projectIdentity:provider==='elevenlabs'?activeElevenLabsKey:edgeAccessToken;
       const previous = segmentRun.current;
-      const same = previous && previous.provider === provider && previous.text === cleanForTts && (provider === 'edgetts' ? previous.key === edgeAccessToken : (previous.key === activeElevenLabsKey && previous.slot === activeKeySlot)) && previous.voice === selectedVoiceId;
+      const same = previous && previous.provider === provider && previous.text === cleanForTts && (previous.key===runKey && (isolatedEditing||provider==='edgetts'||previous.slot===activeKeySlot)) && previous.voice === selectedVoiceId;
       if (previous && !same) throw new Error('Сначала восстановите исходный сценарий, аккаунт и голос незавершённой сессии.');
-      const run = same ? previous : {provider,text:cleanForTts,key:provider === 'elevenlabs' ? activeElevenLabsKey : edgeAccessToken,slot:provider === 'elevenlabs' ? activeKeySlot : 0,voice:selectedVoiceId,audio:[],uncertain:false};
+      const run = same ? previous : {provider,text:cleanForTts,key:runKey,slot:provider === 'elevenlabs' ? activeKeySlot : 0,voice:selectedVoiceId,audio:[],uncertain:false};
       const estimatedRemaining = plan.slice(run.audio.length).reduce((n,s) => n + s.length, 0);
       if (provider === 'elevenlabs' && remainingCredits !== null && estimatedRemaining > remainingCredits) throw new Error('Недостаточно кредитов по последнему известному балансу.');
       if (run.uncertain && !window.confirm('Предыдущий запрос мог быть оплачен. Повторить незавершённый сегмент с риском повторного списания?')) return;
       segmentRun.current = run;
+      const perform=async(secret:string,signal:AbortSignal)=>{
       const segments = await generateVoiceSegments(cleanForTts, async (segment) => {
-      controller.signal.throwIfAborted();
-      if (provider === 'edgetts') return generateEdgeAudio(segment, selectedVoiceId, controller.signal, edgeAccessToken);
+      signal.throwIfAborted();
+      if (provider === 'edgetts') return generateEdgeAudio(segment, selectedVoiceId, signal, secret);
       run.uncertain = true;
       const res = await fetch(
         `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(selectedVoiceId)}`,
-        { method: 'POST', signal: controller.signal, headers: { 'xi-api-key': activeElevenLabsKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+        { method: 'POST', signal, ...(isolatedEditing?{redirect:'error' as const,credentials:'omit' as const}:{}), headers: { 'xi-api-key': secret, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
           body: JSON.stringify({ text: segment, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.55, similarity_boost: 0.78 } }) }
       );
       if (!res.ok) throw new Error(`ElevenLabs HTTP ${res.status}`);
@@ -1180,11 +1187,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
       try { duration = (await context.decodeAudioData(await blob.arrayBuffer())).duration; }
       finally { await context.close(); }
       if (!Number.isFinite(duration) || duration <= 0) throw new Error('Некорректная длительность аудио.');
-      controller.signal.throwIfAborted();
+      signal.throwIfAborted();
       run.uncertain = false;
       return {blob, duration};
-      }, run.audio, (done,total) => setSegmentProgress({done,total}), controller.signal);
-      const {blob,duration} = await assembleVoiceAudio(segments, createVoiceMp3Encoder);
+      }, run.audio, (done,total) => setSegmentProgress({done,total}), signal);
+      const master=await assembleVoiceAudio(segments, createVoiceMp3Encoder);signal.throwIfAborted();return master;
+      };
+      const {blob,duration}=await (isolatedEditing?projectExecute(perform,controller.signal):perform(runKey,controller.signal));
       controller.signal.throwIfAborted();
       const file = new File([blob], 'master_voiceover.mp3', { type: 'audio/mpeg' });
       const url = URL.createObjectURL(blob);
@@ -1816,7 +1825,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                             e.stopPropagation();
                             handlePlayVoiceDemo(v);
                           }}
-                          disabled={isolatedEditing || (provider === 'edgetts' ? !edgeVoices.some(x => x.id === v.id) : !catalogVerified || !v.previewUrl)}
+                          disabled={(isolatedEditing && !projectIdentity) || (provider === 'edgetts' ? !edgeVoices.some(x => x.id === v.id) : !catalogVerified || !v.previewUrl)}
                           title={!v.previewUrl ? 'Оригинальное демо отсутствует' : 'Оригинальное демо ElevenLabs'}
                           className="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                         >
@@ -1911,7 +1920,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                             e.stopPropagation();
                             handlePlayVoiceDemo(voice);
                           }}
-                          disabled={isolatedEditing || (provider === 'edgetts' ? !edgeVoices.some(x => x.id === voice.id) : !catalogVerified || !voice.previewUrl)}
+                          disabled={(isolatedEditing && !projectIdentity) || (provider === 'edgetts' ? !edgeVoices.some(x => x.id === voice.id) : !catalogVerified || !voice.previewUrl)}
                           title={!voice.previewUrl ? 'Оригинальное демо отсутствует' : 'Оригинальное демо ElevenLabs'}
                           className="bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition"
                         >
@@ -1996,7 +2005,7 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                               e.stopPropagation();
                               handlePlayVoiceDemo(voice);
                             }}
-                            disabled={isolatedEditing || (provider === 'edgetts' ? !edgeVoices.some(x => x.id === voice.id) : !catalogVerified || !voice.previewUrl)}
+                            disabled={(isolatedEditing && !projectIdentity) || (provider === 'edgetts' ? !edgeVoices.some(x => x.id === voice.id) : !catalogVerified || !voice.previewUrl)}
                             title={!voice.previewUrl ? 'Оригинальное демо отсутствует' : 'Оригинальное демо ElevenLabs'}
                             className="bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition"
                           >
