@@ -16,35 +16,38 @@ export class ConnectionHub {
  #accounts = new Map<string,Account>();
  #grants = new Map<string,Map<string,number>>();
  grantIdentity(scope:ProjectIdentity,id:string){return this.hasGrant(scope,id)?this.#grants.get(scopeKey(scope))?.get(id):undefined;}
+ #listeners=new Set<()=>void>();
+ subscribe(listener:()=>void){this.#listeners.add(listener);return ()=>{this.#listeners.delete(listener);};}
+ #notify(){for(const listener of [...this.#listeners]){try{listener();}catch{/* observer cannot interrupt revocation */}}}
  #operations = new Set<Operation>();
  #scope: string | null = null;
- deactivate(){this.#scope=null;this.#cancel(()=>true);}
+ deactivate(){this.#scope=null;this.#cancel(()=>true);this.#notify();}
  hasGrant(scope:ProjectIdentity,id:string){const key=scopeKey(scope);const a=this.#accounts.get(id);return this.#scope===key&&!!a&&a.expiresAt>Date.now()&&!!this.#grants.get(key)?.has(id);}
  activate(scope:ProjectIdentity) {
   const key=scopeKey(scope);
-  if(key!==this.#scope){this.#scope=key;this.#cancel(()=>true);}
+  if(key!==this.#scope){this.#scope=key;this.#cancel(()=>true);this.#notify();}
  }
  addAccount(id:string,provider:ProviderId,secret:string,expiresAt:number) {
   if(!Object.hasOwn(PROVIDERS,provider)||PROVIDERS[provider].auth==='server-managed'||!id.trim()||!secret.trim()||!Number.isFinite(expiresAt)||expiresAt<=Date.now()) throw new Error('Invalid account');
   this.revoke(id);
-  this.#accounts.set(id,{id,provider,secret,expiresAt,instance:++this.#serial});
+  this.#accounts.set(id,{id,provider,secret,expiresAt,instance:++this.#serial});this.#notify();
  }
  listAccounts(){return [...this.#accounts.values()].map(({id,provider,expiresAt,instance})=>({id,provider,expiresAt,instance,expired:expiresAt<=Date.now()}));}
  grant(scope:ProjectIdentity,id:string){
   const key=scopeKey(scope);
   if(key!==this.#scope) throw new Error('Inactive project');
   this.#account(id);
-  const grants=this.#grants.get(key)??new Map<string,number>();if(!grants.has(id))grants.set(id,++this.#serial);this.#grants.set(key,grants);
+  const grants=this.#grants.get(key)??new Map<string,number>();if(!grants.has(id))grants.set(id,++this.#serial);this.#grants.set(key,grants);this.#notify();
  }
  deny(scope:ProjectIdentity,id:string){
   const key=scopeKey(scope);this.#grants.get(key)?.delete(id);
-  this.#cancel(o=>o.scope===key&&o.accountId===id);
+  this.#cancel(o=>o.scope===key&&o.accountId===id);this.#notify();
  }
  revoke(id:string){
   this.#accounts.delete(id);for(const grants of this.#grants.values())grants.delete(id);
-  this.#cancel(o=>o.accountId===id);
+  this.#cancel(o=>o.accountId===id);this.#notify();
  }
- clear(){this.#cancel(()=>true);this.#accounts.clear();this.#grants.clear();this.#scope=null;}
+ clear(){this.#accounts.clear();this.#grants.clear();this.#scope=null;this.#cancel(()=>true);this.#notify();}
  #cancel(predicate:(o:Operation)=>boolean){for(const o of this.#operations)if(predicate(o))o.controller.abort();}
  #account(id:string){const a=this.#accounts.get(id);if(!a||a.expiresAt<=Date.now())throw new Error('Account unavailable');return a;}
  async execute<T>(scope:ProjectIdentity,id:string,provider:ProviderId,transport:(secret:string,signal:AbortSignal)=>Promise<T>,publish:(result:T)=>void):Promise<void>{
