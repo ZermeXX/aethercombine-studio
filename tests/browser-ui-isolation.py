@@ -1038,6 +1038,37 @@ with sync_playwright() as p:
         webp=f.read()
     assert webp[:4]==b"RIFF" and webp[8:12]==b"WEBP"
     print("CI308_ART_FUNCTIONAL_BASELINE_PASS",width,height)
+    # Delay actual canvas encoding callbacks, then invalidate via a real edit.
+    page.evaluate("""() => {
+      const original=HTMLCanvasElement.prototype.toBlob;
+      window.__ci319Pending=[];
+      window.__ci319Restore=()=>{HTMLCanvasElement.prototype.toBlob=original;};
+      HTMLCanvasElement.prototype.toBlob=function(cb,...args){
+        original.call(this,blob=>window.__ci319Pending.push(()=>cb(blob)),...args);
+      };
+    }""")
+    downloads=[]
+    page.on("download",lambda download: downloads.append(download))
+    try:
+        art.get_by_role("button",name="Скачать PNG (Lossless)",exact=True).click()
+        page.wait_for_function("window.__ci319Pending.length === 1")
+        art.get_by_role("button",name="Flip H",exact=True).click()
+        # Allow the committed React edit and effects to run before releasing encoding.
+        page.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        page.evaluate("window.__ci319Pending.shift()()")
+        page.wait_for_timeout(500)
+        assert not downloads, "Stale PNG export downloaded"
+        art.get_by_role("button",name="Flip H",exact=True).click()
+        art.get_by_role("button",name="Скачать WebP",exact=True).click()
+        page.wait_for_function("window.__ci319Pending.length === 1")
+        with page.expect_download() as fresh:
+            page.evaluate("window.__ci319Pending.shift()()")
+        assert fresh.value.failure() is None
+        assert fresh.value.suggested_filename.endswith(".webp")
+    finally:
+        page.evaluate("window.__ci319Restore()")
+    print("CI319_ART_EXPORT_RACE_BROWSER_PASS")
+
     # CI309: navigation and help must not remount the live canvas.
     workspace=art.locator("[data-art-workspace]")
     expect(workspace).to_be_visible()
