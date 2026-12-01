@@ -807,7 +807,7 @@ function wrapTimelineWords(text: string, maxCharsPerLine: number): string[] {
   return lines.slice(0, 3);
 }
 
-function parseTimelineEventsInput(raw: string): ParsedTimelineEvent[] {
+function parseTimelineEventsInput(raw: string, language: 'ru' | 'en'): ParsedTimelineEvent[] {
   const normalized = raw.replace(/\r\n/g, '\n').trim();
   if (!normalized) return [];
 
@@ -835,7 +835,7 @@ function parseTimelineEventsInput(raw: string): ParsedTimelineEvent[] {
         };
       }
       return {
-        badge: `ЭТАП ${idx + 1}`,
+        badge: `${language === 'en' ? 'STAGE' : 'ЭТАП'} ${idx + 1}`,
         title: segment
       };
     });
@@ -921,14 +921,7 @@ function buildTransparentTimelineSvgMarkup(options: {
   };
 
   const theme = themes[styleId];
-  const safeEvents =
-    events.length > 0
-      ? events
-      : [
-          { badge: '1908', title: 'Находка алмазов' },
-          { badge: '1920', title: 'Расцвет города' },
-          { badge: '1956', title: 'Исход жителей' }
-        ];
+  const safeEvents = events;
 
   const count = safeEvents.length;
   const padX = 180 * scale;
@@ -1097,14 +1090,7 @@ function renderTimelineCanvasTransparent(options: {
     }
   };
   const theme = themes[styleId];
-  const safeEvents =
-    events.length > 0
-      ? events
-      : [
-          { badge: '1908', title: 'Находка алмазов' },
-          { badge: '1920', title: 'Расцвет города' },
-          { badge: '1956', title: 'Исход жителей' }
-        ];
+  const safeEvents = events;
 
   const count = safeEvents.length;
   const padX = 180 * scale;
@@ -1356,10 +1342,11 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
 
   // SVG Infographic & Timeline Generator state
-  const [timelineEventsText, setTimelineEventsText] = useState<string>(
-    '1908 — Находка алмазов -> 1920 — Расцвет города -> 1956 — Исход жителей'
-  );
-  const [timelineHeaderTitle, setTimelineHeaderTitle] = useState<string>('ХРОНОЛОГИЯ СОБЫТИЙ');
+  const [timelineEventsOverride, setTimelineEventsText] = useState<string | null>(null);
+  const [timelineHeaderOverride, setTimelineHeaderTitle] = useState<string | null>(null);
+  const timelineExample = tr('1908 — Находка алмазов -> 1920 — Расцвет города -> 1956 — Исход жителей', '1908 — Diamond discovery -> 1920 — City growth -> 1956 — Residents depart');
+  const timelineEventsText = timelineEventsOverride ?? timelineExample;
+  const timelineHeaderTitle = timelineHeaderOverride ?? tr('ХРОНОЛОГИЯ СОБЫТИЙ', 'EVENT TIMELINE');
   const [timelineStyleId, setTimelineStyleId] =
     useState<TimelineSvgStyleId>('cinematic_gold_dark');
   const [timelineResolution, setTimelineResolution] =
@@ -2181,9 +2168,10 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
   // ============================================================================
   // 📊 ГЕНЕРАТОР SVG-СХЕМ И ТАЙМЛАЙНОВ (ПРОЗРАЧНЫЙ ФОН 1920x1080 / 3840x2160)
   // ============================================================================
-  const parsedTimelineEvents = parseTimelineEventsInput(timelineEventsText);
+  const parsedTimelineEvents = parseTimelineEventsInput(timelineEventsText, artLanguage);
+  const renderedTimelineEvents = parsedTimelineEvents.length ? parsedTimelineEvents : parseTimelineEventsInput(timelineExample, artLanguage);
   const generatedTimelineSvgMarkup = buildTransparentTimelineSvgMarkup({
-    events: parsedTimelineEvents,
+    events: renderedTimelineEvents,
     headerTitle: timelineHeaderTitle,
     styleId: timelineStyleId,
     resolution: timelineResolution,
@@ -2206,7 +2194,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     setCropFitMode('contain');
     setShowSafeZones(false);
     const renderedCanvas = renderTimelineCanvasTransparent({
-      events: parsedTimelineEvents,
+      events: renderedTimelineEvents,
       headerTitle: timelineHeaderTitle,
       styleId: timelineStyleId,
       resolution: timelineResolution,
@@ -2232,7 +2220,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     const h = baseArtCanvas.height;
 
     const timelineLayer = renderTimelineCanvasTransparent({
-      events: parsedTimelineEvents,
+      events: renderedTimelineEvents,
       headerTitle: timelineHeaderTitle,
       styleId: timelineStyleId,
       resolution: timelineResolution,
@@ -2278,7 +2266,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
     if((epoch!==exportEpoch.current||!sourceGate.current.current(sourceToken)))return;
     const [rw, rh] = timelineResolution === '3840x2160' ? [3840, 2160] : [1920, 1080];
     const out = renderTimelineCanvasTransparent({
-      events: parsedTimelineEvents,
+      events: renderedTimelineEvents,
       headerTitle: timelineHeaderTitle,
       styleId: timelineStyleId,
       resolution: timelineResolution,
@@ -2880,6 +2868,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                   </label>
                   <input
                     type="text"
+                    data-art-timeline-title
                     value={timelineHeaderTitle}
                     onChange={e => setTimelineHeaderTitle(e.target.value)}
                     placeholder={tr("ХРОНОЛОГИЯ СОБЫТИЙ", "EVENT TIMELINE")}
@@ -2915,6 +2904,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
                 </label>
                 <textarea
                   rows={2}
+                  data-art-timeline-events
                   value={timelineEventsText}
                   onChange={e => setTimelineEventsText(e.target.value)}
                   placeholder={tr("1908 — Находка алмазов -> 1920 — Расцвет города -> 1956 — Исход жителей", "1908 — Diamond discovery -> 1920 — City growth -> 1956 — Residents depart")}
@@ -2974,6 +2964,7 @@ export const ImageArtEditorView: React.FC<ImageArtEditorViewProps> = ({
               >
                 <div
                   className="w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:block rounded"
+                  data-art-timeline-preview
                   dangerouslySetInnerHTML={{ __html: inlineTimelineSvgPreviewMarkup }}
                 />
               </div>
