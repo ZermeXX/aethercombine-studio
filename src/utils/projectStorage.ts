@@ -38,6 +38,19 @@ async function assetDigest(blob:Blob):Promise<string>{
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
 }
 export class ProjectStorage {
+ async saveMasterVoiceover(workspaceId:WorkspaceId,projectId:string,expectedRevision:number,blob:Blob,authorized:()=>boolean):Promise<void>{
+  if(blob.type!=='audio/mpeg'||blob.size<4||blob.size>32*1024*1024)throw new Error('Invalid voice asset');
+  const record={projectId,assetId:'master-voiceover',name:'master_voiceover.mp3',blob,sha256:await assetDigest(blob)};
+  if(!authorized())throw new Error('Voice authorization expired');
+  return transaction(this.db,['projects','project_assets'],'readwrite',(tx,done,fail)=>{
+   const r=tx.objectStore('projects').get(projectId);
+   r.onsuccess=()=>{try{
+    const p=projectMetadata(r.result);
+    if(p.workspaceId!==workspaceId||p.revision!==expectedRevision||p.archived||!authorized())throw new Error('Voice publication conflict');
+    tx.objectStore('project_assets').put(record);done(undefined);
+   }catch(e){fail(e);}};
+  });
+ }
  async putAsset(workspaceId:WorkspaceId,projectId:string,asset:ProjectAsset):Promise<void>{
   if(!asset.assetId.trim()||!asset.name.trim()||!(asset.blob instanceof Blob))throw new Error('Invalid asset');
   const record={projectId,assetId:asset.assetId,name:asset.name,blob:asset.blob,sha256:await assetDigest(asset.blob)};
