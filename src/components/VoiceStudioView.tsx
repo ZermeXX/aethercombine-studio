@@ -1,3 +1,6 @@
+import type {ConnectionHub,ProjectIdentity} from '../lib/connection-hub';
+import {listProjectVoiceAccounts,executeProjectVoice} from '../lib/connection-voice';
+import {diagnoseProvider,type HealthResult} from '../lib/connection-diagnostics';
 import { assembleVoiceAudio } from '../lib/voice-assembly';
 import { createVoiceMp3Encoder } from '../lib/voice-mp3-encoder';
 import { prepareVoiceScript, splitVoiceScript } from '../lib/voice-segmentation';
@@ -75,6 +78,7 @@ interface AetherVoiceSettings {
 
 interface VoiceStudioViewProps {
   isolatedEditing?: boolean;
+  projectConnection?: {hub:ConnectionHub;scope:ProjectIdentity|null};
   initialPreferences?: Partial<Omit<AetherVoiceSettings, 'elevenKey1' | 'elevenKey2'>>;
   onPreferencesChange?: (prefs: Omit<AetherVoiceSettings, 'elevenKey1' | 'elevenKey2'>) => void;
   scriptText: string;
@@ -526,6 +530,7 @@ export function filterAndPopulateVoices(
 
 export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   isolatedEditing = false,
+  projectConnection,
   initialPreferences,
   onPreferencesChange,
   scriptText,
@@ -565,6 +570,21 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     () => initialSavedConfig.activeEngine || 'edgetts'
   );
 
+  const [projectAccount,setProjectAccount]=useState('');
+  const [,refreshAccounts]=useState(0);
+  const [projectHealth,setProjectHealth]=useState<HealthResult|null>(null);
+  const projectHub=projectConnection?.hub;
+  const projectScope=projectConnection?.scope;
+  const projectAccounts=isolatedEditing&&projectHub&&projectScope?listProjectVoiceAccounts(projectHub,projectScope,provider):[];
+  const selectedProjectAccount=projectAccounts.find(a=>a.id===projectAccount);
+  const projectIdentity=selectedProjectAccount&&projectScope?JSON.stringify([projectScope,provider,selectedProjectAccount.id,selectedProjectAccount.expiresAt]):'';
+  useEffect(()=>{if(!projectHub)return;const timer=setInterval(()=>refreshAccounts(v=>v+1),500);return()=>clearInterval(timer);},[projectHub]);
+  useEffect(()=>{setProjectAccount('');},[projectScope,provider]);
+  useEffect(()=>{setProjectHealth(null);if(!projectIdentity||!projectHub||!projectScope)return;
+   const controller=new AbortController();
+   void executeProjectVoice(projectHub,projectScope,projectAccount,provider,(secret,signal)=>diagnoseProvider(provider,secret,signal),setProjectHealth,controller.signal).catch(()=>{});
+   return()=>controller.abort();
+  },[projectIdentity,projectHub,projectScope,projectAccount,provider]);
   // 2. Каскадный фильтр голосов: Язык и Пол
   const [selectedLanguage, setSelectedLanguage] = useState<VoiceLanguage>(
     () => initialSavedConfig.selectedLang || 'English US'
@@ -1212,6 +1232,16 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
         </div>
         <p className="text-xs leading-relaxed text-slate-400">Управление дикторами, аккаунтами и подготовкой звуковой дорожки. Генерация доступна через ElevenLabs с действующим ключом или через настроенный сервер Edge TTS.</p>
 
+        {isolatedEditing&&projectConnection&&<div className="rounded-xl border border-slate-700 p-3 space-y-2">
+          <label className="grid gap-1">Аккаунт проекта / Project account
+            <select aria-label="Project voice account" value={selectedProjectAccount?.id??''} onChange={e=>setProjectAccount(e.currentTarget.value)}>
+              <option value="">Выберите разрешённый аккаунт / Select granted account</option>
+              {projectAccounts.map((a,i)=><option key={a.id} value={a.id}>{a.provider} · #{i+1}</option>)}
+            </select>
+          </label>
+          <p>{projectIdentity?(projectHealth?.status??'Checking…'):'Требуется разрешение Connection Hub / Connection Hub grant required'}</p>
+          {projectIdentity&&projectHealth?.usage&&<p>Остаток / Remaining: {Math.max(0,projectHealth.usage.limit-projectHealth.usage.used)}</p>}
+        </div>}
         {provider === 'edgetts' && !isolatedEditing && <div className="flex flex-wrap items-center gap-2">
           <input type="password" autoComplete="off" aria-label="Edge TTS access token" placeholder="Edge TTS access token" value={edgeTokenDraft} onChange={e=>setEdgeTokenDraft(e.target.value)} className="rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm" />
           <button type="button" onClick={()=>{setEdgeAccessToken(edgeTokenDraft.trim());setEdgeTokenDraft('');}} disabled={!edgeTokenDraft.trim()}>Подключить Edge</button>
