@@ -10,7 +10,7 @@ permissions:
 jobs:
   regression:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -20,6 +20,9 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun run build
+      - name: Prepare FFmpeg once
+        timeout-minutes: 12
+        run: bash tests/ci-ensure-ffmpeg.sh
       - name: Browser IndexedDB acceptance
         run: |
           python -m pip install playwright==1.51.0
@@ -35,13 +38,10 @@ jobs:
           mkdir -p /tmp/aether-browser-smoke/aethercombine-studio
           cp -r dist/. /tmp/aether-browser-smoke/aethercombine-studio/
           python tests/browser-ui-isolation.py
-          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
           python tests/browser-connection-hub.py
       - name: Synthetic loop renderer integration
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg
           work=$(mktemp -d)
           bun tests/export-loop-fixture.ts > "$work/manifest.json"
           bun tests/export-loop-fixture.ts --advanced > "$work/advanced.json"
@@ -118,12 +118,15 @@ jobs:
     name: Live Edge Functional Acceptance
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/v9-workspace-isolation'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
+      - name: Prepare FFmpeg once
+        timeout-minutes: 12
+        run: bash tests/ci-ensure-ffmpeg.sh
       - name: Live authenticated API acceptance
         shell: bash
         run: |
@@ -163,8 +166,6 @@ jobs:
           for n in 1 2; do
             curl --fail --max-time 90 -sS -H "$auth" -H "$origin" -H 'Content-Type: application/json' --data "{\"text\":\"History holds remarkable discoveries. Segment $n.\",\"voiceId\":\"$voice\"}" "$base/synthesize" > "/tmp/ci286-audio/segment-$n.mp3"
           done
-          sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg
           for f in /tmp/ci286-audio/*.mp3; do
             test -s "$f"
             ffmpeg -v error -xerror -i "$f" -f null -
