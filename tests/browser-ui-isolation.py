@@ -1061,6 +1061,54 @@ with sync_playwright() as p:
     expect(gallery.locator('[data-cover-apply-scene="2"]')).to_be_enabled()
     assert stored_bytes("A")==before_a and stored_bytes("B")==before_b
     print("CI322_COVER_LOCAL_GALLERY_PASS")
+    # Give every slot distinct title, color, layout and badge settings.
+    cover_profiles={
+        "A":("ARCHIVE A","FIRST ERA","#f1f2f3","#aabbcc","Левый верхний угол","25","24","100","104","HISTORY A","Слева","HISTORY"),
+        "B":("ARCHIVE B","SECOND ERA","#123456","#fedcba","Левый нижний угол","25","76","112","116","HISTORY B","Справа","DOCUMENTARY"),
+        "C":("ARCHIVE C","THIRD ERA","#654321","#abcdef","Правый нижний угол","75","76","124","128","HISTORY C","Слева","TRUE STORY"),
+    }
+    def check_cover_profile(slot, profile, edit=False):
+        top,bottom,top_color,bottom_color,corner,x,y,scale1,scale2,custom,position,preset=profile
+        cover.locator('[data-cover-slot="'+slot+'"]').click()
+        typography=cover.locator("[data-cover-typography]")
+        badges=cover.locator("[data-cover-badges]")
+        expect(typography.locator("[data-cover-typography-slot]")).to_have_text("Вариант "+slot)
+        for label,value in (("Верхняя строка заголовка",top),("Нижняя строка заголовка",bottom),("Цвет Строки 1",top_color),("Цвет Строки 2",bottom_color),("Размер строки 1",scale1),("Размер строки 2",scale2)):
+            control=typography.get_by_label(label,exact=True)
+            if edit: control.fill(value)
+            expect(control).to_have_value(value)
+        corner_button=typography.get_by_role("button",name=corner,exact=True)
+        if edit: corner_button.click()
+        expect(corner_button).to_have_attribute("aria-pressed","true")
+        expect(typography.get_by_label("Позиция X",exact=True)).to_have_value(x)
+        expect(typography.get_by_label("Позиция Y",exact=True)).to_have_value(y)
+        master=badges.get_by_role("button",name="Показать бейджи",exact=True)
+        if edit and master.get_attribute("aria-pressed")=="false": master.click()
+        expect(master).to_have_attribute("aria-pressed","true")
+        search=badges.get_by_label("Поиск бейджей",exact=True)
+        search.fill("")
+        if edit: badges.get_by_role("button",name="Выключить все",exact=True).click()
+        search.fill(preset)
+        preset_card=badges.get_by_role("group",name="Позиция бейджа "+preset,exact=True).locator("..")
+        toggle=preset_card.locator("button[aria-pressed]").first
+        if edit: toggle.click()
+        expect(toggle).to_have_attribute("aria-pressed","true")
+        expect(badges.get_by_text("Включено: 1 / 20",exact=True)).to_be_visible()
+        custom_input=badges.get_by_label("Текст собственного бейджа",exact=True)
+        if edit: custom_input.fill(custom)
+        expect(custom_input).to_have_value(custom)
+        pos=badges.get_by_role("group",name="Позиция кастомного бейджа").get_by_role("button",name=position,exact=True)
+        if edit: pos.click()
+        expect(pos).to_have_attribute("aria-pressed","true")
+        search.fill("CI322_NO_SUCH_BADGE")
+        expect(badges.get_by_text("Нет бейджей, подходящих под",exact=False)).to_be_visible()
+        search.fill("")
+    for slot,profile in cover_profiles.items():
+        check_cover_profile(slot,profile,edit=True)
+    for slot,profile in cover_profiles.items():
+        check_cover_profile(slot,profile)
+    print("CI322_COVER_TYPOGRAPHY_ISOLATION_PASS")
+
 
 
     page.get_by_role("button",name="Remove native thumbnail C").click()
@@ -1174,6 +1222,11 @@ with sync_playwright() as p:
     assert page.evaluate('window.__storageAudit.length') == 0
     page.get_by_role("button",name="Open isolated project editor").click()
     expect(page.get_by_label("VerbaFlow script")).to_have_value("Native history narration")
+    page.get_by_role("button",name="Open native Thumbnail Studio").click()
+    expect(cover).to_be_visible()
+    for slot,profile in cover_profiles.items():
+        check_cover_profile(slot,profile)
+    print("CI322_COVER_TYPOGRAPHY_RELOAD_PASS")
     page.get_by_role("button",name="Open native Voice Studio").click()
     expect(page.locator("#voice_lang_select")).to_have_value("English UK")
     expect(page.locator("#voice_gender_select")).to_have_value("female")
