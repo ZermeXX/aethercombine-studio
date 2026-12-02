@@ -1145,6 +1145,23 @@ with sync_playwright() as p:
     for slot in individual_profiles: check_individual_badges(slot,True)
     for slot in individual_profiles: check_individual_badges(slot)
     print("CI322_COVER_INDIVIDUAL_BADGE_ISOLATION_PASS")
+    badge_panel=cover.locator("[data-cover-badges]")
+    badge_panel.get_by_label("Поиск бейджей",exact=True).fill("")
+    preset_icons=badge_panel.locator("svg[data-cover-badge-icon]")
+    ids=preset_icons.evaluate_all("els=>els.map(e=>e.getAttribute('data-cover-badge-icon'))")
+    assert len(set(ids)-{"custom"})==20,ids
+    editor=badge_panel.locator("[data-cover-individual-badge]")
+    picker=editor.get_by_label("Бейдж для оформления")
+    paths=[]
+    for option in picker.locator("option").all():
+        badge_id=option.get_attribute("value")
+        picker.select_option(badge_id)
+        preview=editor.locator("[data-cover-individual-preview]")
+        expect(preview.locator("svg")).to_have_attribute("data-cover-badge-icon",badge_id)
+        paths.append(preview.locator("svg path").get_attribute("d"))
+    assert len(paths)==21 and len(set(paths))==21 and all(paths)
+    print("CI322_COVER_BADGE_ICONS_PASS")
+
 
     print("CI322_COVER_TYPOGRAPHY_ISOLATION_PASS")
 
