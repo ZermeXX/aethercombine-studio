@@ -21,8 +21,38 @@ export function openProjectDatabase(factory: IDBFactory = indexedDB): Promise<ID
    if(!db.objectStoreNames.contains('migration_backups'))db.createObjectStore('migration_backups',{keyPath:'backupId'}).createIndex('createdAt','createdAt');
    if(!db.objectStoreNames.contains('metadata'))db.createObjectStore('metadata',{keyPath:'key'});
   };
-  req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();if(blocked)db.close();else resolve(db);};
+  req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();if(blocked)db.close();else reserveHistoricalProjectIds(db,factory).then(()=>resolve(db),e=>{db.close();reject(e);});};
  });
+}
+async function reserveHistoricalProjectIds(db:IDBDatabase,factory:IDBFactory):Promise<void>{
+ const art=await new Promise<IDBDatabase>((resolve,reject)=>{
+  const req=factory.open('nexus-art-assets-v1');
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+  req.onblocked=()=>reject(new Error('Historical Art database blocked'));
+ });
+ try{
+  const names=['catalogs','usedIds','pendingDeletes'].filter(n=>art.objectStoreNames.contains(n));
+  const keys=names.length?await transaction<IDBValidKey[]>(art,names,'readonly',(tx,done)=>{
+   const requests=names.map(n=>tx.objectStore(n).getAllKeys());
+   requests[requests.length-1].onsuccess=()=>done(requests.flatMap(r=>r.result));
+  }):[];
+  const ids=new Set<string>();
+  for(const key of keys){
+   if(typeof key!=='string')throw new Error('Invalid historical scope');
+   const scope=JSON.parse(key);
+   if(!Array.isArray(scope)||scope.length!==2||!isWorkspaceId(scope[0])||typeof scope[1]!=='string'||!scope[1])throw new Error('Invalid historical scope');
+   ids.add(scope[1]);
+  }
+  await transaction<void>(db,['projects','metadata'],'readwrite',(tx,done)=>{
+   const projects=tx.objectStore('projects'),metadata=tx.objectStore('metadata');
+   for(const id of ids){
+    const key='project-identity:'+id,existing=metadata.get(key),live=projects.get(id);
+    live.onsuccess=()=>{if(existing.result===undefined)metadata.add({key,deleted:live.result===undefined});};
+   }
+   done(undefined);
+  });
+ }finally{art.close();}
 }
 function transaction<T>(db:IDBDatabase, stores:string[], mode:IDBTransactionMode, run:(tx:IDBTransaction,done:(v:T)=>void,fail:(e:unknown)=>void)=>void):Promise<T>{
  return new Promise((resolve,reject)=>{
