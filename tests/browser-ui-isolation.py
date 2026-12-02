@@ -1109,6 +1109,71 @@ with sync_playwright() as p:
         check_cover_profile(slot,profile)
     print("CI322_COVER_TYPOGRAPHY_ISOLATION_PASS")
 
+    # Encode real, distinguishable video frames using the pinned FFmpeg on the runner.
+    import subprocess
+    import tempfile
+    import hashlib
+    tools=cover.locator("[data-cover-advanced-tools]")
+    video_toggle=tools.locator('[data-cover-tool="video"]')
+    prompt_toggle=tools.locator('[data-cover-tool="prompt"]')
+    video_toggle.click()
+    expect(video_toggle).to_have_attribute("aria-expanded","true")
+    extractor=tools.locator("#cover-video-extractor")
+    with tempfile.TemporaryDirectory() as temp:
+        fixture=temp+"/cover-frames.webm"
+        subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","lavfi","-i","color=c=red:s=320x240:r=10:d=1","-f","lavfi","-i","color=c=blue:s=320x240:r=10:d=1","-filter_complex","[0:v][1:v]concat=n=2:v=1:a=0","-c:v","libvpx","-pix_fmt","yuv420p",fixture],check=True,timeout=60)
+        extractor.get_by_label("Видео для стоп-кадра").set_input_files(fixture)
+        video=extractor.locator("video")
+        expect(extractor.locator('[data-cover-capture="C"]')).to_be_enabled(timeout=15000)
+        assert video.evaluate("v=>v.videoWidth===320&&v.videoHeight===240&&v.duration>=1.9")
+        def cover_asset_digest(slot):
+            return page.get_by_alt_text("Stored project image "+slot).evaluate("""async el=>{const b=await(await fetch(el.src)).arrayBuffer();return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b))).map(x=>x.toString(16).padStart(2,'0')).join('')}""")
+        untouched={s:cover_asset_digest(s) for s in ("A","B")}
+        def capture_and_check(time,channel):
+            extractor.get_by_label("Таймкод стоп-кадра",exact=True).fill(str(time))
+            page.wait_for_function("""t=>{const v=document.querySelector('#cover-video-extractor video');return v&&!v.seeking&&v.readyState>=2&&Math.abs(v.currentTime-t)<0.05}""",arg=time)
+            previous=cover_asset_digest("C")
+            extractor.locator('[data-cover-capture="C"]').click()
+            page.wait_for_function("""async old=>{const el=document.querySelector('img[alt="Stored project image C"]');if(!el||el.naturalWidth!==3840||el.naturalHeight!==2160)return false;try{const b=await(await fetch(el.src)).arrayBuffer();const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b))).map(x=>x.toString(16).padStart(2,'0')).join('');return h!==old}catch{return false}}""",arg=previous)
+            pixel=page.get_by_alt_text("Stored project image C").evaluate("""el=>{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.drawImage(el,0,0,1,1);return Array.from(x.getImageData(0,0,1,1).data)}""")
+            assert pixel[channel]>180 and pixel[2-channel]<60,pixel
+            assert {s:cover_asset_digest(s) for s in ("A","B")}==untouched
+        capture_and_check(0.4,0)
+        capture_and_check(1.4,2)
+        with page.expect_download(timeout=60000) as keyframe:
+            extractor.locator('[data-cover-capture="download"]').click()
+        assert keyframe.value.failure() is None
+        assert keyframe.value.suggested_filename.startswith("keyframe_4k_3840x2160_")
+    print("CI322_COVER_VIDEO_KEYFRAME_PASS")
+    prompt_toggle.click()
+    expect(prompt_toggle).to_have_attribute("aria-expanded","true")
+    lab=tools.locator("#cover-prompt-lab")
+    preset=lab.get_by_role("button",name="Anomalous Signal",exact=False)
+    preset.click()
+    expect(preset).to_have_attribute("aria-pressed","true")
+    lab.get_by_label("Визуальный промпт").fill("CI322 LOCAL STYLE")
+    expect(lab.get_by_label("Визуальный промпт")).to_have_value("CI322 LOCAL STYLE")
+    previous=cover_asset_digest("C")
+    lab.get_by_role("button",name="Создать 4 локальных фона",exact=True).click()
+    page.wait_for_function("""async old=>{const el=document.querySelector('img[alt="Stored project image C"]');if(!el||el.naturalWidth!==3840||el.naturalHeight!==2160)return false;try{const b=await(await fetch(el.src)).arrayBuffer();return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b))).map(x=>x.toString(16).padStart(2,'0')).join('')!==old}catch{return false}}""",arg=previous)
+    expect(gallery.locator("[data-cover-scene]")).to_have_count(4)
+    assert {s:cover_asset_digest(s) for s in ("A","B")}==untouched
+    viewport=page.viewport_size
+    try:
+        for width in (320,390,768,1280):
+            page.set_viewport_size({"width":width,"height":900})
+            for panel in (tools,extractor,lab):
+                expect(panel).to_be_visible()
+                assert panel.evaluate("""el=>{const r=el.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1}"""),width
+    finally:
+        if viewport: page.set_viewport_size(viewport)
+    prompt_toggle.click()
+    video_toggle.click()
+    expect(lab).to_have_count(0)
+    expect(extractor).to_have_count(0)
+    print("CI322_COVER_STYLE_LAB_PASS")
+
+
 
 
     page.get_by_role("button",name="Remove native thumbnail C").click()
