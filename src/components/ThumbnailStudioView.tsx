@@ -2806,7 +2806,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                       />
                     )}
-                    <span className="relative z-10 flex items-center gap-1 whitespace-nowrap">
+                    <span className="relative z-10 flex flex-wrap justify-center items-center gap-1 min-w-0">
                       <span aria-hidden="true" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-current/30 text-sm font-bold">{tab.id}</span>
                       <span>{tab.label}</span>
                     </span>
@@ -2884,7 +2884,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                 type="button"
                 onClick={() => handleGenerateFluxCover(activeSlot)}
                 disabled={isGeneratingCovers}
-                className="flex-1 min-w-[180px] min-h-[44px] btn-primary-action py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                className="flex-1 min-w-0 min-h-[44px] btn-primary-action py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
               >
                 {isGeneratingCovers && generatingTargetSlot === activeSlot ? (
                   <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
@@ -3034,7 +3034,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             <button
               type="button"
               onClick={() => setShowYoutubeOverlay(prev => !prev)}
-              className={`min-h-[44px] flex-1 min-w-[125px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-1.5 cursor-pointer ${
+              className={`min-h-[44px] flex-1 basis-[125px] min-w-0 px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-1.5 cursor-pointer ${
                 showYoutubeOverlay
                   ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.15)]'
                   : 'bg-[#080c14]/70 border-white/[0.08] text-white/60 hover:text-white'
@@ -3050,8 +3050,10 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             </button>
             <button
               type="button"
+              data-cover-compare-toggle
+              aria-pressed={compareFeedEnabled}
               onClick={() => setCompareFeedEnabled(prev => !prev)}
-              className={`min-h-[44px] flex-1 min-w-[175px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-1.5 cursor-pointer ${
+              className={`min-h-[44px] flex-1 basis-[175px] min-w-0 px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-1.5 cursor-pointer ${
                 compareFeedEnabled
                   ? 'bg-amber-500/20 border-amber-400/60 text-amber-200 shadow-[0_0_22px_rgba(245,158,11,0.22)]'
                   : 'bg-[#080c14]/70 border-white/[0.08] text-white/75 hover:text-white'
@@ -4197,7 +4199,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     Нажмите на любую карточку, чтобы перейти к редактированию слота
                   </p>
                 </div>
-                <div className="flex items-center gap-1 bg-[#080c14]/90 border border-white/[0.08] rounded-xl p-1">
+                <div className="flex flex-wrap items-center gap-1 bg-[#080c14]/90 border border-white/[0.08] rounded-xl p-1">
                   {(
                     [
                       { id: 'both', label: 'Все форматы' },
@@ -4207,6 +4209,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                   ).map(mode => (
                     <button
                       key={`feed-mode-${mode.id}`}
+                      data-cover-feed-mode={mode.id}
+                      aria-pressed={feedViewportMode === mode.id}
                       type="button"
                       onClick={() => setFeedViewportMode(mode.id)}
                       className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer transition ${
@@ -4256,6 +4260,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       return (
                         <div
                           key={`desktop-feed-card-${item.slot}`}
+                          data-cover-feed-card={`desktop-${item.slot}`}
+                          aria-pressed={isCurrent}
                           role="button"
                           tabIndex={0}
                           onClick={() => setActiveSlot(item.slot)}
@@ -4317,7 +4323,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     </span>
                     <span className="font-mono text-[10px]">160×90 px Readability</span>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-3">
                     {(
                       [
                         { slot: 'A' as const, ref: mobileFeedCanvasARef, tag: '🅰️ A' },
@@ -4327,15 +4333,17 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     ).map(item => (
                       <button
                         key={`mobile-feed-card-${item.slot}`}
+                        data-cover-feed-card={`mobile-${item.slot}`}
+                        aria-pressed={activeSlot === item.slot}
                         type="button"
                         onClick={() => setActiveSlot(item.slot)}
-                        className={`text-left rounded-2xl p-2.5 bg-[#090d16]/95 border flex items-center gap-3 cursor-pointer transition ${
+                        className={`text-left min-w-0 rounded-2xl p-2.5 bg-[#090d16]/95 border flex items-center gap-2 cursor-pointer transition ${
                           activeSlot === item.slot
                             ? 'border-amber-400/60 bg-amber-500/[0.06]'
                             : 'border-white/[0.08] hover:border-white/25'
                         }`}
                       >
-                        <div className="relative w-[144px] h-[81px] sm:w-[160px] sm:h-[90px] rounded-lg overflow-hidden bg-black border border-white/15 shrink-0">
+                        <div className="relative w-[44%] max-w-[160px] aspect-video rounded-lg overflow-hidden bg-black border border-white/15 shrink-0">
                           <canvas
                             ref={item.ref}
                             width={320}
