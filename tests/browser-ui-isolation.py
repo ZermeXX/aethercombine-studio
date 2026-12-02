@@ -1161,6 +1161,49 @@ with sync_playwright() as p:
         paths.append(preview.locator("svg path").get_attribute("d"))
     assert len(paths)==21 and len(set(paths))==21 and all(paths)
     print("CI322_COVER_BADGE_ICONS_PASS")
+    icon_profiles={
+        "A":{"history":("archive","#ff3300","125"),"custom":("none","#ffffff","100")},
+        "B":{"history":("fireplace","#00ffcc","75"),"custom":("history","#eeffaa","150")},
+        "C":{"history":("none","#ffffff","100"),"custom":("deep_sleep","#aa55ff","50")}
+    }
+    def check_badge_icon_profile(slot,edit=False):
+        cover.locator('[data-cover-slot="'+slot+'"]').click()
+        editor=cover.locator("[data-cover-individual-badge]")
+        picker=editor.get_by_label("Бейдж для оформления")
+        controls=editor.locator("[data-cover-badge-icon-editor]")
+        for badge,(icon_id,color,scale) in icon_profiles[slot].items():
+            picker.select_option(badge)
+            selector=controls.get_by_label("Иконка бейджа",exact=True)
+            inherit=controls.get_by_label("Цвет иконки как текст",exact=True)
+            color_input=controls.get_by_label("Цвет иконки",exact=True)
+            size_input=controls.get_by_label("Размер иконки",exact=True)
+            if edit:
+                selector.select_option(icon_id if icon_id!="none" else "custom")
+                inherit.uncheck()
+                color_input.fill(color)
+                size_input.fill(scale)
+                selector.select_option(icon_id)
+            expect(selector).to_have_value(icon_id)
+            expect(inherit).not_to_be_checked()
+            expect(color_input).to_have_value(color)
+            expect(size_input).to_have_value(scale)
+            preview=editor.locator("[data-cover-individual-preview]")
+            if icon_id=="none":
+                expect(preview.locator("svg")).to_have_count(0)
+                expect(color_input).to_be_disabled()
+                expect(size_input).to_be_disabled()
+            else:
+                expect(preview.locator("svg")).to_have_attribute("data-cover-badge-icon",icon_id)
+                expect(preview.locator("svg")).to_have_attribute("stroke",color)
+                assert abs(float(preview.locator("svg").get_attribute("width"))-14*int(scale)/100)<0.01
+        picker.select_option("documentary")
+        expect(controls.get_by_label("Иконка бейджа",exact=True)).to_have_value("documentary")
+        expect(controls.get_by_label("Цвет иконки как текст",exact=True)).to_be_checked()
+        expect(controls.get_by_label("Размер иконки",exact=True)).to_have_value("100")
+    for slot in icon_profiles: check_badge_icon_profile(slot,True)
+    for slot in icon_profiles: check_badge_icon_profile(slot)
+    print("CI322_COVER_ICON_CUSTOMIZATION_PASS")
+
 
 
     print("CI322_COVER_TYPOGRAPHY_ISOLATION_PASS")
@@ -1354,6 +1397,9 @@ with sync_playwright() as p:
     print("CI322_COVER_BADGE_FILL_RELOAD_PASS")
     for slot in individual_profiles: check_individual_badges(slot)
     print("CI322_COVER_INDIVIDUAL_BADGE_RELOAD_PASS")
+    for slot in icon_profiles: check_badge_icon_profile(slot)
+    print("CI322_COVER_ICON_CUSTOMIZATION_RELOAD_PASS")
+
 
     print("CI322_COVER_TYPOGRAPHY_RELOAD_PASS")
     page.get_by_role("button",name="Open native Voice Studio").click()
