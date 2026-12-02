@@ -24,7 +24,13 @@ prepare() {
   gzip -dc "$archive" > "$bin/$tool"
   chmod 0755 "$bin/$tool"
   "$bin/$tool" -version > "$work/$tool-version.txt"
-  grep -E "^$tool version (n)?6\\.1\\.1([ -]|$)" "$work/$tool-version.txt"
+  cat "$work/$tool-version.txt"
+  local reported
+  reported=$(awk 'NR == 1 {print $3}' "$work/$tool-version.txt")
+  case "$reported" in
+    6.1.1|n6.1.1|6.1.1-*|n6.1.1-*) ;;
+    *) echo "::error::Unexpected $tool version: $reported (expected 6.1.1)" >&2; return 1 ;;
+  esac
 }
 prepare ffmpeg bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa
 prepare ffprobe 25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067
