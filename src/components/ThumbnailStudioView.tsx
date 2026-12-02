@@ -854,6 +854,7 @@ export interface ThumbnailSlotConfig {
   badgeFillOpacityPct: number;
   badgeTextColor: string;
   badgeAppearances: Record<string, Partial<BadgeAppearance>>;
+  extraBadges: Array<{id:string;label:string;position:BadgePosition;enabled:boolean}>;
   hookLayout: HookTextLayout;
   bgAdjust: SlotBgAdjustConfig;
 }
@@ -864,10 +865,10 @@ const resolveBadgeAppearance = (cfg: ThumbnailSlotConfig, id: string): BadgeAppe
   text: cfg.badgeTextColor ?? '#FACC15',
   border: '#F59E0B',
   borderWidth: 2,
-  iconId: id,
+  iconId: id.startsWith('extra_')?'custom':id,
   iconColor: 'inherit',
   iconScalePct: 100,
-  label: id==='custom' ? cfg.customBadgeText : BADGE_PRESETS_CONFIG.find(p=>p.id===id)?.text ?? '',
+  label: id==='custom' ? cfg.customBadgeText : BADGE_PRESETS_CONFIG.find(p=>p.id===id)?.text ?? cfg.extraBadges?.find(b=>b.id===id)?.label ?? '',
   font: 'montserrat', fontScale: 100, radius: 8, gradient: false, gradientEnd: '#000000', iconSide: 'left',
   ...cleanBadgeAppearance(cfg.badgeAppearances?.[id])
 });
@@ -902,6 +903,7 @@ interface PersistedSlotState {
   badgeFillOpacityPct?: number;
   badgeTextColor?: string;
   badgeAppearances?: Record<string, Partial<BadgeAppearance>>;
+  extraBadges?: ThumbnailSlotConfig['extraBadges'];
   hookLayout?: Partial<HookTextLayout>;
   bgAdjust?: Partial<SlotBgAdjustConfig>;
   title?: string;
@@ -953,6 +955,7 @@ const createDefaultSlotConfig = (
     badgeFillOpacityPct: 88,
     badgeTextColor: '#FACC15',
     badgeAppearances: {},
+    extraBadges: [],
     hookLayout: { ...DEFAULT_HOOK_LAYOUT },
     bgAdjust: { ...DEFAULT_BG_ADJUST }
   };
@@ -1027,6 +1030,10 @@ const hydrateSlotConfig = (
         ? legacyPresetToSplashColor(source.splashPreset, source.splashCustomColor)
         : base.splashColor;
 
+  const extraBadges: ThumbnailSlotConfig['extraBadges'] = [];
+  if(Array.isArray(source.extraBadges)) for(const item of source.extraBadges.slice(0,12)){
+    if(item && typeof item.id==='string' && /^extra_[a-z0-9-]{1,60}$/.test(item.id) && !extraBadges.some(b=>b.id===item.id) && typeof item.label==='string') extraBadges.push({id:item.id,label:item.label.slice(0,80),position:normalizeBadgePos(item.position),enabled:item.enabled!==false});
+  }
   const hl = source.hookLayout || {};
   const customTextRaw = typeof source.customBadgeText === 'string' ? source.customBadgeText : '';
   const customTextClean = /^(UNCENSORED|18\+)$/.test(customTextRaw.trim().toUpperCase())
@@ -1071,7 +1078,8 @@ const hydrateSlotConfig = (
     badgeFillColor: typeof source.badgeFillColor === 'string' && /^#[0-9a-f]{6}$/i.test(source.badgeFillColor) ? source.badgeFillColor : base.badgeFillColor,
     badgeFillOpacityPct: typeof source.badgeFillOpacityPct === 'number' && Number.isFinite(source.badgeFillOpacityPct) ? Math.max(0, Math.min(100, source.badgeFillOpacityPct)) : base.badgeFillOpacityPct,
     badgeTextColor: typeof source.badgeTextColor === 'string' && /^#[0-9a-f]{6}$/i.test(source.badgeTextColor) ? source.badgeTextColor : base.badgeTextColor,
-    badgeAppearances: Object.fromEntries([...BADGE_PRESETS_CONFIG.map(p=>p.id),'custom'].filter(id=>source.badgeAppearances?.[id] && typeof source.badgeAppearances[id]==='object').map(id=>[id,cleanBadgeAppearance(source.badgeAppearances?.[id])])),
+    badgeAppearances: Object.fromEntries([...BADGE_PRESETS_CONFIG.map(p=>p.id),'custom',...extraBadges.map(b=>b.id)].filter(id=>source.badgeAppearances?.[id] && typeof source.badgeAppearances[id]==='object').map(id=>[id,cleanBadgeAppearance(source.badgeAppearances?.[id])])),
+    extraBadges,
     hookLayout: {
       xPct: typeof hl.xPct === 'number' ? Math.max(6, Math.min(94, hl.xPct)) : DEFAULT_HOOK_LAYOUT.xPct,
       yPct: typeof hl.yPct === 'number' ? Math.max(8, Math.min(92, hl.yPct)) : DEFAULT_HOOK_LAYOUT.yPct,
@@ -1683,6 +1691,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             position: cfg.customBadgePosition === 'right' ? 'right' : 'left'
           });
         }
+        for(const badge of cfg.extraBadges??[]) {const label=resolveBadgeAppearance(cfg,badge.id).label.trim();if(badge.enabled&&label)activeBadgeItems.push({id:badge.id,label,position:badge.position});}
       }
 
       if (activeBadgeItems.length > 0) {
@@ -2760,11 +2769,23 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
   );
 
   const [appearanceBadgeId,setAppearanceBadgeId] = useState('history');
-  const individualAppearance = resolveBadgeAppearance(activeConfig,appearanceBadgeId);
+  const extraBadges = activeConfig.extraBadges ?? [];
+  const selectedBadgeId = appearanceBadgeId.startsWith('extra_')&&!extraBadges.some(b=>b.id===appearanceBadgeId)?'history':appearanceBadgeId;
+  const individualAppearance = resolveBadgeAppearance(activeConfig,selectedBadgeId);
+  const addExtraBadge = () => {
+    if(extraBadges.length>=12)return;
+    const id='extra_'+crypto.randomUUID();
+    updateSlotConfig(activeSlot,prev=>({...prev,extraBadges:[...(prev.extraBadges??[]),{id,label:'NEW BADGE',position:'left',enabled:true}]}));
+    setAppearanceBadgeId(id);
+  };
+  const removeExtraBadge = (id:string) => {
+    updateSlotConfig(activeSlot,prev=>{const appearances={...prev.badgeAppearances};delete appearances[id];return {...prev,extraBadges:(prev.extraBadges??[]).filter(b=>b.id!==id),badgeAppearances:appearances};});
+    setAppearanceBadgeId('history');
+  };
   const updateBadgeAppearance = (patch: Partial<BadgeAppearance>) =>
-    updateSlotConfig(activeSlot,prev=>({...prev,badgeAppearances:{...prev.badgeAppearances,[appearanceBadgeId]:{...prev.badgeAppearances?.[appearanceBadgeId],...patch}}}));
+    updateSlotConfig(activeSlot,prev=>({...prev,badgeAppearances:{...prev.badgeAppearances,[selectedBadgeId]:{...prev.badgeAppearances?.[selectedBadgeId],...patch}}}));
   const resetBadgeAppearance = () => updateSlotConfig(activeSlot,prev=>{
-    const next={...prev.badgeAppearances};delete next[appearanceBadgeId];return {...prev,badgeAppearances:next};
+    const next={...prev.badgeAppearances};delete next[selectedBadgeId];return {...prev,badgeAppearances:next};
   });
   const renderPresetCard = (preset: BadgePresetConfig) => {
     const itemState = activeConfig.presetBadges?.[preset.id] || {
@@ -2789,7 +2810,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             }`}
             title={preset.text}
           >
-            <span className="inline-flex items-center gap-1.5">{resolveBadgeAppearance(activeConfig,preset.id).iconId!=='none'&&<BadgeIcon id={resolveBadgeAppearance(activeConfig,preset.id).iconId} color={resolveBadgeAppearance(activeConfig,preset.id).iconColor==='inherit'?undefined:resolveBadgeAppearance(activeConfig,preset.id).iconColor} size={14*resolveBadgeAppearance(activeConfig,preset.id).iconScalePct/100}/>} {preset.text}</span>
+            <span className="inline-flex items-center gap-1.5">{resolveBadgeAppearance(activeConfig,preset.id).iconId!=='none'&&<BadgeIcon id={resolveBadgeAppearance(activeConfig,preset.id).iconId} color={resolveBadgeAppearance(activeConfig,preset.id).iconColor==='inherit'?undefined:resolveBadgeAppearance(activeConfig,preset.id).iconColor} size={14*resolveBadgeAppearance(activeConfig,preset.id).iconScalePct/100}/>} {resolveBadgeAppearance(activeConfig,preset.id).label||preset.text}</span>
           </span>
           <button
             type="button"
@@ -3856,7 +3877,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                   <section data-cover-individual-badge className="rounded-xl border border-cyan-400/25 bg-[#090D16] p-3 space-y-3">
                     <h4 className="text-sm font-bold text-white">Badge Studio Pro</h4>
                     <p className="text-xs text-white/60">Неизменённые параметры наследуют общий стиль варианта.</p>
-                    <label className="block text-xs text-white/80">Бейдж<select aria-label="Бейдж для оформления" value={appearanceBadgeId} onChange={e=>setAppearanceBadgeId(e.target.value)} className="block w-full min-w-0 rounded-lg bg-[#111827] border border-white/10 p-2 text-white">{BADGE_PRESETS_CONFIG.map(p=><option key={p.id} value={p.id}>{p.text}</option>)}<option value="custom">Свой бейдж</option></select></label>
+                    <label className="block text-xs text-white/80">Бейдж<select aria-label="Бейдж для оформления" value={selectedBadgeId} onChange={e=>setAppearanceBadgeId(e.target.value)} className="block w-full min-w-0 rounded-lg bg-[#111827] border border-white/10 p-2 text-white">{BADGE_PRESETS_CONFIG.map(p=><option key={p.id} value={p.id}>{p.text}</option>)}<option value="custom">Свой бейдж</option>{extraBadges.map(b=><option key={b.id} value={b.id}>{resolveBadgeAppearance(activeConfig,b.id).label||"NEW BADGE"}</option>)}</select></label>
+                    <div data-cover-extra-badges className="space-y-2"><button type="button" disabled={extraBadges.length>=12} onClick={addExtraBadge} className="min-h-[36px] text-xs text-cyan-200">+ Добавить бейдж ({extraBadges.length}/12)</button>{extraBadges.map(b=><div key={b.id} data-cover-extra-badge={b.id} className="flex flex-wrap items-center gap-2 border border-white/10 rounded-lg p-2"><button type="button" onClick={()=>setAppearanceBadgeId(b.id)} className="text-xs text-white">{resolveBadgeAppearance(activeConfig,b.id).label||"NEW BADGE"}</button><label className="text-xs"><input type="checkbox" aria-label="Показывать дополнительный бейдж" checked={b.enabled} onChange={e=>updateSlotConfig(activeSlot,prev=>({...prev,extraBadges:prev.extraBadges.map(x=>x.id===b.id?{...x,enabled:e.target.checked}:x)}))}/> Вкл</label><select aria-label="Позиция дополнительного бейджа" value={b.position} onChange={e=>updateSlotConfig(activeSlot,prev=>({...prev,extraBadges:prev.extraBadges.map(x=>x.id===b.id?{...x,position:e.target.value as BadgePosition}:x)}))}><option value="left">Слева</option><option value="right">Справа</option></select><button type="button" aria-label="Удалить дополнительный бейдж" onClick={()=>removeExtraBadge(b.id)} className="text-xs text-red-300">Удалить</button></div>)}</div>
                     <div data-cover-badge-pro className="space-y-2">
                       <label className="block text-xs text-white/80">Надпись<input aria-label="Надпись бейджа" maxLength={80} value={individualAppearance.label} onChange={e=>updateBadgeAppearance({label:e.target.value})} className="block w-full min-w-0 rounded-lg bg-[#111827] p-2 text-white"/></label>
                       <div className="flex flex-wrap gap-2">{BADGE_PRO_STYLES.map(p=><button key={p.name} type="button" onClick={()=>updateBadgeAppearance(p.style)} style={{background:p.style.fill,color:p.style.text,borderColor:p.style.border}} className="border rounded-lg px-2 py-2 text-xs font-bold">{p.name}</button>)}</div>
