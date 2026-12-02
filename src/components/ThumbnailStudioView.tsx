@@ -438,7 +438,8 @@ function pathRoundRect(
 function renderProcedural16x9ArtworkDataUrl(
   stylePreset: string,
   promptText: string,
-  variantIndex: number = 0
+  variantIndex: number = 0,
+  fullResolution: boolean = false
 ): string {
   const c = document.createElement('canvas');
   c.width = 1920;
@@ -632,6 +633,18 @@ function renderProcedural16x9ArtworkDataUrl(
   vignette.addColorStop(1, 'rgba(2, 6, 14, 0.75)');
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, c.width, c.height);
+  if (fullResolution) {
+    // Preserve the established 1920x1080 scene geometry and upscale for the 4K source contract.
+    const full = document.createElement('canvas');
+    full.width = 3840;
+    full.height = 2160;
+    const output = full.getContext('2d');
+    if (!output) throw new Error('Could not prepare 4K background');
+    output.imageSmoothingEnabled = true;
+    output.imageSmoothingQuality = 'high';
+    output.drawImage(c, 0, 0, full.width, full.height);
+    return full.toDataURL('image/jpeg', 0.94);
+  }
   return c.toDataURL('image/jpeg', 0.94);
 }
 
@@ -1944,7 +1957,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
 
   const handleGenerateProceduralBatchFallback = (targetSlot: ThumbnailSlotId = activeSlot) => {
     const fallbackUrls = [0, 1, 2, 3].map(idx =>
-      renderProcedural16x9ArtworkDataUrl(promptStylePreset, activePromptText, idx)
+      renderProcedural16x9ArtworkDataUrl(promptStylePreset, activePromptText, idx, true)
     );
     updateBatchVariantsSafely(fallbackUrls);
     setVariantLabels([...LOCAL_SCENE_LABELS]);
