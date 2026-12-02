@@ -20,6 +20,11 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun run build
+      - name: Cache pinned FFmpeg archive
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/studio-ffmpeg-cache
+          key: studio-ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/ci-ensure-ffmpeg.sh') }}
       - name: Prepare FFmpeg once
         timeout-minutes: 12
         run: bash tests/ci-ensure-ffmpeg.sh
@@ -124,6 +129,11 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
+      - name: Cache pinned FFmpeg archive
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/studio-ffmpeg-cache
+          key: studio-ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/ci-ensure-ffmpeg.sh') }}
       - name: Prepare FFmpeg once
         timeout-minutes: 12
         run: bash tests/ci-ensure-ffmpeg.sh
