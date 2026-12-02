@@ -814,6 +814,31 @@ with sync_playwright() as p:
     expect(page.get_by_alt_text("Stored project image C")).to_be_visible()
     print("NATIVE_THUMBNAIL_COPY_PASS")
     page.get_by_role("tab",name="Вариант C",exact=False).click()
+    expect(page.get_by_role("button",name="Remove native thumbnail C")).to_be_visible()
+    # Force only programmatically created images to fail decoding; stored DOM previews remain intact.
+    page.evaluate("""() => {
+        window.ci322OriginalImage = window.Image;
+        const Original = window.Image;
+        const descriptor = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+        window.Image = function(...args) {
+            const image = new Original(...args);
+            Object.defineProperty(image, 'src', {
+                get() { return descriptor.get.call(image); },
+                set(value) { descriptor.set.call(image, String(value).startsWith('blob:') ? 'data:image/png;base64,AAAA' : value); }
+            });
+            return image;
+        };
+    }""")
+    try:
+        page.get_by_label("Native thumbnail background").set_input_files({"name":"decode-failure.png","mimeType":"image/png","buffer":png})
+        expect(page.get_by_text("Native image saved: C",exact=True)).to_be_visible()
+        expect(page.get_by_role("button",name="Remove native thumbnail C")).to_have_count(0)
+        expect(page.get_by_alt_text("Stored project image C")).to_be_visible()
+    finally:
+        page.evaluate("() => {window.Image = window.ci322OriginalImage; delete window.ci322OriginalImage;}")
+    page.get_by_label("Native thumbnail background").set_input_files({"name":"decode-recovery.png","mimeType":"image/png","buffer":png})
+    expect(page.get_by_role("button",name="Remove native thumbnail C")).to_be_visible()
+    print("CI322_COVER_DECODE_INVALIDATION_PASS")
     page.get_by_role("button",name="Remove native thumbnail C").click()
     expect(page.get_by_text("Native image removed: C",exact=True)).to_be_visible()
     expect(page.get_by_alt_text("Stored project image C")).to_have_count(0)
