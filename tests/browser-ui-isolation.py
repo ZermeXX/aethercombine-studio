@@ -1057,7 +1057,7 @@ with sync_playwright() as p:
     sources.get_by_role("button",name="Локальные фоны",exact=True).click()
     expect(gallery.locator("[data-cover-scene]")).to_have_count(4)
     expect(page.get_by_text("Native image saved: C",exact=True)).to_be_visible()
-    page.wait_for_function("""() => {const el=document.querySelector('img[alt="Stored project image C"]');return el?.naturalWidth===3840&&el?.naturalHeight===2160;}""")
+    page.wait_for_function("""async () => {const el=document.querySelector('img[alt="Stored project image C"]');const scene=document.querySelector('[data-cover-scene="0"] img');if(!el||!scene||!el.complete||el.naturalWidth!==3840||el.naturalHeight!==2160)return false;try{const a=new Uint8Array(await(await fetch(el.src)).arrayBuffer());const b=new Uint8Array(await(await fetch(scene.src)).arrayBuffer());return a.length===b.length&&a.every((v,i)=>v===b[i])}catch{return false}}""")
     expect(gallery.locator('[data-cover-apply-scene="2"]')).to_be_enabled()
     assert stored_bytes("A")==before_a and stored_bytes("B")==before_b
     print("CI322_COVER_LOCAL_GALLERY_PASS")
@@ -1132,11 +1132,14 @@ with sync_playwright() as p:
         def capture_and_check(time,channel):
             extractor.get_by_label("Таймкод стоп-кадра",exact=True).fill(str(time))
             page.wait_for_function("""t=>{const v=document.querySelector('#cover-video-extractor video');return v&&!v.seeking&&v.readyState>=2&&Math.abs(v.currentTime-t)<0.05}""",arg=time)
+            # Decode the source frame first, then await the actual matching stored frame,
+            # not merely a changed URL/digest (a prior asynchronous refresh may still be pending).
+            source_pixel=video.evaluate("""v=>{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.drawImage(v,0,0,1,1);return Array.from(x.getImageData(0,0,1,1).data)}""")
+            assert source_pixel[channel]>180 and source_pixel[2-channel]<60,source_pixel
             previous=cover_asset_digest("C")
             extractor.locator('[data-cover-capture="C"]').click()
-            page.wait_for_function("""async old=>{const el=document.querySelector('img[alt="Stored project image C"]');if(!el||el.naturalWidth!==3840||el.naturalHeight!==2160)return false;try{const b=await(await fetch(el.src)).arrayBuffer();const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b))).map(x=>x.toString(16).padStart(2,'0')).join('');return h!==old}catch{return false}}""",arg=previous)
-            pixel=page.get_by_alt_text("Stored project image C").evaluate("""el=>{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.drawImage(el,0,0,1,1);return Array.from(x.getImageData(0,0,1,1).data)}""")
-            assert pixel[channel]>180 and pixel[2-channel]<60,pixel
+            page.wait_for_function("""({old,channel})=>{const el=document.querySelector('img[alt="Stored project image C"]');if(!el||!el.complete||el.naturalWidth!==3840||el.naturalHeight!==2160)return false;const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.drawImage(el,0,0,1,1);const p=x.getImageData(0,0,1,1).data;return p[channel]>180&&p[2-channel]<60}""",arg={"old":previous,"channel":channel})
+            assert cover_asset_digest("C")!=previous
             assert {s:cover_asset_digest(s) for s in ("A","B")}==untouched
         capture_and_check(0.4,0)
         capture_and_check(1.4,2)
