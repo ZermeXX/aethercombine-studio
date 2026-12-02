@@ -128,7 +128,8 @@ export class ProjectStorage {
   const p=projectMetadata(input);
   if(p.revision!==1)throw new Error('Initial revision must be 1');
   const content=payload===undefined?undefined:projectPayload(payload);
-  return transaction(this.db,['projects'],'readwrite',(tx,done)=>{tx.objectStore('projects').add({...p,...(content===undefined?{}:{payload:content})});done(undefined);});
+  return transaction(this.db,['projects','metadata'],'readwrite',(tx,done)=>{tx.objectStore('metadata').add({key:'project-identity:'+p.projectId,deleted:false});
+   tx.objectStore('projects').add({...p,...(content===undefined?{}:{payload:content})});done(undefined);});
  }
  async importProject(workspaceId:WorkspaceId,input:unknown):Promise<ProjectRecord>{
   const obj=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=='object'||Array.isArray(v))throw new Error('Invalid backup object');return v as Record<string,unknown>;};
@@ -149,7 +150,8 @@ export class ProjectStorage {
    if(typeof a.sha256!=='string'||blob.size!==a.size||await assetDigest(blob)!==a.sha256)throw new Error('Asset checksum mismatch');
    ids.add(a.assetId);assets.push({projectId:copy.projectId,assetId:a.assetId,name:a.name,blob,sha256:a.sha256,...(a.assetId==='master-voiceover'&&a.voice!==undefined?{voice:voiceMetadata(a.voice)}:{})});
   }
-  return transaction(this.db,['projects','project_assets'],'readwrite',(tx,done)=>{
+  return transaction(this.db,['projects','project_assets','metadata'],'readwrite',(tx,done)=>{
+   tx.objectStore('metadata').add({key:'project-identity:'+copy.projectId,deleted:false});
    tx.objectStore('projects').add({...copy,...(payload===undefined?{}:{payload})});
    for(const a of assets)tx.objectStore('project_assets').add(a);
    done(copy);
@@ -180,7 +182,7 @@ export class ProjectStorage {
   return {format:'story-nexus-project',version:1,content,sha256:await assetDigest(new Blob([JSON.stringify(content)]))};
  }
  duplicateProject(workspaceId:WorkspaceId,projectId:string,expectedRevision:number,name:string):Promise<ProjectRecord>{
-  return transaction(this.db,['projects','project_assets'],'readwrite',(tx,done,fail)=>{
+  return transaction(this.db,['projects','project_assets','metadata'],'readwrite',(tx,done,fail)=>{
    const projects=tx.objectStore('projects'),assets=tx.objectStore('project_assets');
    const r=projects.get(projectId);
    r.onsuccess=()=>{try{
@@ -190,7 +192,8 @@ export class ProjectStorage {
     const payload=r.result.payload===undefined?undefined:projectPayload(r.result.payload);
     const a=assets.index('projectId').getAll(projectId);
     a.onsuccess=()=>{try{
-     projects.add({...copy,...(payload===undefined?{}:{payload})});
+     tx.objectStore('metadata').add({key:'project-identity:'+copy.projectId,deleted:false});
+   projects.add({...copy,...(payload===undefined?{}:{payload})});
      for(const asset of a.result){
       if(!(asset.blob instanceof Blob)||typeof asset.assetId!=='string'||typeof asset.name!=='string')throw new Error('Invalid stored asset');
       assets.add({...asset,projectId:copy.projectId});
@@ -228,7 +231,7 @@ export class ProjectStorage {
   });
  }
  deleteArchivedProject(workspaceId:WorkspaceId,projectId:string,expectedRevision:number,confirmedName:string):Promise<void>{
-  return transaction(this.db,['projects','workspace_state','project_assets','project_revisions'],'readwrite',(tx,done,fail)=>{
+  return transaction(this.db,['projects','workspace_state','project_assets','project_revisions','metadata'],'readwrite',(tx,done,fail)=>{
    const projects=tx.objectStore('projects'),r=projects.get(projectId);
    r.onsuccess=()=>{try{
     const old=projectMetadata(r.result);
@@ -240,6 +243,7 @@ export class ProjectStorage {
       const store=tx.objectStore(name),cursor=store.index('projectId').openCursor(IDBKeyRange.only(projectId));
       cursor.onsuccess=()=>{const item=cursor.result;if(item){item.delete();item.continue();}};
      }
+     tx.objectStore('metadata').put({key:'project-identity:'+projectId,deleted:true});
      projects.delete(projectId);done(undefined);
     }catch(e){fail(e);}};
    }catch(e){fail(e);}};
