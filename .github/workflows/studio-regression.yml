@@ -176,11 +176,11 @@ jobs:
           origin="Origin: $EDGE_TTS_ALLOWED_ORIGIN"
           test "$(curl -s -o /dev/null -w '%{http_code}' -H "$origin" "$base/voices")" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' -H "$auth" -H 'Origin: https://invalid.example' "$base/voices")" = 403
-          curl --fail --max-time 60 -sS -H "$auth" -H 'Sec-Fetch-Site: same-origin' "$base/voices" > /tmp/ci286-voices.json
+          curl --fail --retry 3 --retry-delay 2 --retry-max-time 90 --max-time 60 -sS -H "$auth" -H 'Sec-Fetch-Site: same-origin' "$base/voices" > /tmp/ci286-voices.json
           voice=$(node -e 'const v=require("/tmp/ci286-voices.json"); const x=v.find(x=>x.ShortName==="en-US-AriaNeural"); if(!x) process.exit(1); console.log(x.ShortName)')
           mkdir -p /tmp/ci286-audio
           for n in 1 2; do
-            curl --fail --max-time 90 -sS -H "$auth" -H "$origin" -H 'Content-Type: application/json' --data "{\"text\":\"History holds remarkable discoveries. Segment $n.\",\"voiceId\":\"$voice\"}" "$base/synthesize" > "/tmp/ci286-audio/segment-$n.mp3"
+            curl --fail --retry 3 --retry-delay 2 --retry-max-time 120 --max-time 90 -sS -H "$auth" -H "$origin" -H 'Content-Type: application/json' --data "{\"text\":\"History holds remarkable discoveries. Segment $n.\",\"voiceId\":\"$voice\"}" "$base/synthesize" > "/tmp/ci286-audio/segment-$n.mp3"
           done
           for f in /tmp/ci286-audio/*.mp3; do
             test -s "$f"
