@@ -929,6 +929,46 @@ with sync_playwright() as p:
     expect(release).to_be_visible()
     page.wait_for_function("() => {const i=document.querySelector('img[alt=\"Stored project release thumbnail\"]');return i?.naturalWidth===3840 && i?.naturalHeight===2160}")
     print("PROJECT_RELEASE_ATTACHMENT_PASS")
+    # Hold a real PNG encoder callback, close Cover, reopen it, then deliver the old result.
+    page.evaluate("""() => {
+        const encode=HTMLCanvasElement.prototype.toBlob;
+        const click=HTMLAnchorElement.prototype.click;
+        window.ci322PendingExports=[];
+        window.ci322DetachedDownloads=0;
+        HTMLCanvasElement.prototype.toBlob=function(cb,...args){
+            return encode.call(this,blob=>window.ci322PendingExports.push(()=>cb(blob)),...args);
+        };
+        HTMLAnchorElement.prototype.click=function(){
+            if(this.download){window.ci322DetachedDownloads++;return;}
+            return click.call(this);
+        };
+        window.ci322RestoreExport=()=>{
+            HTMLCanvasElement.prototype.toBlob=encode;
+            HTMLAnchorElement.prototype.click=click;
+        };
+    }""")
+    try:
+        page.get_by_role("button",name="4K PNG (3840×2160)",exact=True).click()
+        page.wait_for_function("window.ci322PendingExports.length===1")
+        page.get_by_role("button",name="Close native module").click()
+        expect(page.get_by_role("group",name="Native Thumbnail Studio")).to_have_count(0)
+        page.get_by_role("button",name="Open native Thumbnail Studio").click()
+        expect(page.get_by_role("group",name="Native Thumbnail Studio")).to_be_visible()
+        page.evaluate("""async () => {
+            window.ci322PendingExports.shift()();
+            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        }""")
+        assert page.evaluate("window.ci322DetachedDownloads")==0
+    finally:
+        page.evaluate("window.ci322RestoreExport()")
+    page.get_by_role("tab",name="Вариант C",exact=False).click()
+    expect(page.get_by_role("button",name="Remove native thumbnail C")).to_be_visible()
+    with page.expect_download(timeout=60000) as fresh_export:
+        page.get_by_role("button",name="4K PNG (3840×2160)",exact=True).click()
+    assert fresh_export.value.failure() is None
+    assert fresh_export.value.suggested_filename=="thumbnail_4k_3840x2160_C.png"
+    print("CI322_COVER_EXPORT_UNMOUNT_PASS")
+
     page.get_by_role("button",name="Remove native thumbnail C").click()
     expect(page.get_by_alt_text("Stored project image C")).to_have_count(0)
     page.get_by_label("Project image art",exact=True).set_input_files({"name":"art.png","mimeType":"image/png","buffer":png})
