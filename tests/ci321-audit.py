@@ -43,7 +43,11 @@ OLD = re.compile(r"""open\s*\(\s*['"]nexus-art-assets-v1['"]\s*,\s*[12]\s*\)""")
 WRITE = re.compile(r"""(?:objectStore\s*\(\s*['"]projects['"]\s*\)|\bprojects)\s*\.\s*(?:add|put|delete|clear)\s*\(""")
 def violations(path, source):
     errors = []
-    if OLD.search(source):
+    for match in OLD.finditer(source):
+        line = source[source.rfind("\n", 0, match.start())+1:source.find("\n", match.end()) if source.find("\n", match.end()) >= 0 else len(source)]
+        # Only the existing v1 migration fixture may deliberately open an old schema.
+        if path == "tests/browser-storage-smoke.ts" and match.group().endswith(",1)") and "legacyAsset" in line and "legacyKey" in line and "onupgradeneeded" in line:
+            continue
         errors.append(path + ": obsolete Art schema")
     if path.startswith("src/") and path not in ALLOWED and WRITE.search(source):
         errors.append(path + ": direct projects mutation")
@@ -56,6 +60,8 @@ def missing(log):
 def self_test():
     assert len(MARKERS) == len(set(MARKERS)) == 30
     assert violations("src/x.ts", "indexedDB.open('nexus-art-assets-v1', 2)")
+    assert not violations("tests/browser-storage-smoke.ts", "indexedDB.open('nexus-art-assets-v1',1); onupgradeneeded; legacyAsset; legacyKey")
+    assert violations("tests/browser-storage-smoke.ts", "indexedDB.open('nexus-art-assets-v1',2)")
     assert not violations("src/x.ts", "indexedDB.open('nexus-art-assets-v1', 3)")
     assert violations("src/x.ts", "tx.objectStore('projects').add(p)")
     assert not violations("src/utils/projectStorage.ts", "projects.add(p)")
