@@ -1030,6 +1030,38 @@ with sync_playwright() as p:
     print("CI322_COVER_EXPORT_UNMOUNT_PASS")
     expect(cover.locator("[data-cover-export-state]")).to_have_text("Готово")
     print("CI322_COVER_EXPORT_PANEL_PASS")
+    # Local sources and gallery apply to the selected project slot only.
+    sources=cover.locator("[data-cover-local-tools]")
+    gallery=cover.locator("[data-cover-gallery]")
+    expect(sources.get_by_role("heading",name="Источники обложки")).to_be_visible()
+    expect(sources.get_by_role("button",name="Локальные фоны",exact=True)).to_be_enabled()
+    expect(cover.get_by_placeholder("Bearer API Token")).to_have_count(0)
+    expect(gallery.get_by_role("button",name="Flux.1 AI Horde (2×2)",exact=True)).to_have_count(0)
+    expect(gallery.locator("[data-cover-scene]")).to_have_count(4)
+    with page.expect_file_chooser() as chooser:
+        sources.get_by_role("button",name="Кадр из видео / арта").click()
+    chooser.value.set_files({"name":"cover-source.png","mimeType":"image/png","buffer":png})
+    expect(page.get_by_text("Native image saved: C",exact=True)).to_be_visible()
+    expect(gallery.locator("[data-cover-gallery-count]")).to_have_text("Кадры: 4")
+    expect(gallery.locator("[data-cover-gallery-target]")).to_have_text("Вариант C")
+    expect(gallery.get_by_text("Оригинальный кадр 16:9",exact=True).first).to_be_visible()
+    def stored_bytes(slot):
+        return page.get_by_alt_text("Stored project image "+slot).evaluate("""async el=>Array.from(new Uint8Array(await (await fetch(el.src)).arrayBuffer()))""")
+    before_a=stored_bytes("A")
+    before_b=stored_bytes("B")
+    before_c=stored_bytes("C")
+    gallery.locator('[data-cover-apply-scene="1"]').click()
+    page.wait_for_function("""async before=>{const el=document.querySelector('img[alt="Stored project image C"]');if(!el)return false;try{const bytes=new Uint8Array(await (await fetch(el.src)).arrayBuffer());return bytes.length!==before.length||bytes.some((v,i)=>v!==before[i]);}catch{return false;}}""",arg=before_c)
+    assert stored_bytes("A")==before_a and stored_bytes("B")==before_b
+    print("CI322_COVER_LOCAL_SOURCES_PASS")
+    sources.get_by_role("button",name="Локальные фоны",exact=True).click()
+    expect(gallery.locator("[data-cover-scene]")).to_have_count(4)
+    expect(page.get_by_text("Native image saved: C",exact=True)).to_be_visible()
+    page.wait_for_function("""() => {const el=document.querySelector('img[alt="Stored project image C"]');return el?.naturalWidth===3840&&el?.naturalHeight===2160;}""")
+    expect(gallery.locator('[data-cover-apply-scene="2"]')).to_be_enabled()
+    assert stored_bytes("A")==before_a and stored_bytes("B")==before_b
+    print("CI322_COVER_LOCAL_GALLERY_PASS")
+
 
     page.get_by_role("button",name="Remove native thumbnail C").click()
     expect(page.get_by_alt_text("Stored project image C")).to_have_count(0)
