@@ -790,6 +790,13 @@ interface BadgeAppearance {
   iconId: string;
   iconColor: string;
   iconScalePct: number;
+  label: string;
+  font: 'montserrat'|'serif'|'mono'|'sans';
+  fontScale: number;
+  radius: number;
+  gradient: boolean;
+  gradientEnd: string;
+  iconSide: 'left'|'right';
 }
 const cleanBadgeAppearance = (raw: unknown): Partial<BadgeAppearance> => {
   if (!raw || typeof raw !== 'object') return {};
@@ -803,6 +810,13 @@ const cleanBadgeAppearance = (raw: unknown): Partial<BadgeAppearance> => {
   if (typeof v.iconId === 'string' && (v.iconId === 'none' || Object.prototype.hasOwnProperty.call(BADGE_ICON_PATHS,v.iconId))) out.iconId = v.iconId;
   if (typeof v.iconColor === 'string' && (v.iconColor === 'inherit' || /^#[0-9a-f]{6}$/i.test(v.iconColor))) out.iconColor = v.iconColor;
   if (typeof v.iconScalePct === 'number' && Number.isFinite(v.iconScalePct)) out.iconScalePct = Math.max(50,Math.min(150,v.iconScalePct));
+  if(typeof v.label==='string') out.label=v.label.slice(0,80);
+  if(v.font==='montserrat'||v.font==='serif'||v.font==='mono'||v.font==='sans') out.font=v.font;
+  if(typeof v.fontScale==='number'&&Number.isFinite(v.fontScale)) out.fontScale=Math.max(70,Math.min(150,v.fontScale));
+  if(typeof v.radius==='number'&&Number.isFinite(v.radius)) out.radius=Math.max(0,Math.min(21,v.radius));
+  if(typeof v.gradient==='boolean') out.gradient=v.gradient;
+  if(typeof v.gradientEnd==='string'&&/^#[0-9a-f]{6}$/i.test(v.gradientEnd)) out.gradientEnd=v.gradientEnd;
+  if(v.iconSide==='left'||v.iconSide==='right') out.iconSide=v.iconSide;
   return out;
 };
 
@@ -853,9 +867,20 @@ const resolveBadgeAppearance = (cfg: ThumbnailSlotConfig, id: string): BadgeAppe
   iconId: id,
   iconColor: 'inherit',
   iconScalePct: 100,
+  label: id==='custom' ? cfg.customBadgeText : BADGE_PRESETS_CONFIG.find(p=>p.id===id)?.text ?? '',
+  font: 'montserrat', fontScale: 100, radius: 8, gradient: false, gradientEnd: '#000000', iconSide: 'left',
   ...cleanBadgeAppearance(cfg.badgeAppearances?.[id])
 });
 
+const BADGE_FONTS = {montserrat:'"Montserrat", "Inter", sans-serif',serif:'Georgia, serif',mono:'monospace',sans:'Arial, sans-serif'} as const;
+const BADGE_PRO_STYLES: Array<{name:string;style:Partial<BadgeAppearance>}> = [
+ {name:'Cinematic Gold',style:{fill:'#CFA647',text:'#15100A',border:'#E5C87A',opacity:100,gradient:true,gradientEnd:'#F5DB91'}},
+ {name:'Documentary Red',style:{fill:'#B91C1C',text:'#FFFFFF',border:'#EF4444',opacity:100,gradient:false}},
+ {name:'Minimal White',style:{fill:'#F5F5F5',text:'#111111',border:'#FFFFFF',opacity:100,gradient:false,borderWidth:0}},
+ {name:'Cyber Neon',style:{fill:'#071B26',text:'#22D3EE',border:'#22D3EE',opacity:100,gradient:true,gradientEnd:'#13334A'}},
+ {name:'Emerald Premium',style:{fill:'#065F46',text:'#D1FAE5',border:'#34D399',opacity:100,gradient:true,gradientEnd:'#103A2D'}},
+ {name:'Glass Dark',style:{fill:'#202C3C',text:'#FFFFFF',border:'#64748B',opacity:75,gradient:false}}
+];
 interface PersistedSlotState {
   topText?: string;
   topColor?: string;
@@ -1645,12 +1670,12 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
           if (state?.enabled) {
             activeBadgeItems.push({
               id: preset.id,
-              label: preset.text.toUpperCase(),
+              label: resolveBadgeAppearance(cfg,preset.id).label.trim() || preset.text,
               position: state.position === 'right' ? 'right' : 'left'
             });
           }
         }
-        const customTrimmed = (cfg.customBadgeText || '').trim().toUpperCase();
+        const customTrimmed = resolveBadgeAppearance(cfg,'custom').label.trim();
         if (cfg.customBadgeEnabled && customTrimmed.length > 0) {
           activeBadgeItems.push({
             id: 'custom',
@@ -1662,7 +1687,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
 
       if (activeBadgeItems.length > 0) {
         const badgeUserScale = Math.max(0.6, Math.min(1.5, (cfg.badgeScalePct ?? 100) / 100));
-        const badgeFontFamily = '"Montserrat", "Inter", sans-serif';
+        const setBadgeFont = (id:string,px:number) => {const a=resolveBadgeAppearance(cfg,id);ctx.font=`800 ${Math.max(1,Math.round(px*a.fontScale/100))}px ${BADGE_FONTS[a.font]}`;};
         const paddingX = 32 * scale;
         const topY = 28 * scale;
         const maxAvailableW = w - paddingX * 2;
@@ -1715,9 +1740,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
           const gapX = 12 * effScale;
           const gapY = 10 * effScale;
           const badgeH = 42 * effScale;
-          ctx.font = `800 ${Math.max(1, Math.round(fontPx))}px ${badgeFontFamily}`;
-
-          const measured: MeasuredBadge[] = activeBadgeItems.map(item => ({
+          const measured: MeasuredBadge[] = activeBadgeItems.map(item => {setBadgeFont(item.id,fontPx);return ({
             id: item.id,
             label: item.label,
             position: item.position,
@@ -1725,7 +1748,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
               maxAvailableW,
               Math.max(96 * effScale, measureTrackedWidth(item.label, trackingPx) + horizontalPad + (resolveBadgeAppearance(cfg,item.id).iconId==='none'?0:(18*resolveBadgeAppearance(cfg,item.id).iconScalePct/100+7)*effScale))
             )
-          }));
+          });});
 
           const leftList = measured.filter(m => m.position === 'left');
           const rightList = measured.filter(m => m.position === 'right');
@@ -1773,7 +1796,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             r.y = topY + idx * (badgeH + gapY);
           });
           const totalH = rows.length > 0 ? rows.length * badgeH + (rows.length - 1) * gapY : 0;
-          return { rows, totalH, badgeH, gapX, trackingPx, effScale };
+          return { rows, totalH, badgeH, gapX, trackingPx, effScale, fontPx };
         };
 
         let fitFactor = 1;
@@ -1787,10 +1810,10 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
           const appearance = resolveBadgeAppearance(cfg,id);
           ctx.save();
           const inheritedAlpha = ctx.globalAlpha;
-          ctx.fillStyle = appearance.fill;
+          if(appearance.gradient){const gradient=ctx.createLinearGradient(bx,by,bx+bw,by+layout.badgeH);gradient.addColorStop(0,appearance.fill);gradient.addColorStop(1,appearance.gradientEnd);ctx.fillStyle=gradient;}else ctx.fillStyle = appearance.fill;
           ctx.strokeStyle = appearance.border;
           ctx.lineWidth = Math.max(0.5, appearance.borderWidth * layout.effScale);
-          pathRoundRect(ctx, bx, by, bw, layout.badgeH, 8 * layout.effScale);
+          pathRoundRect(ctx, bx, by, bw, layout.badgeH, appearance.radius * layout.effScale);
           ctx.globalAlpha *= appearance.opacity / 100;
           ctx.fill();
           ctx.globalAlpha = inheritedAlpha;
@@ -1798,15 +1821,16 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
           ctx.fillStyle = appearance.text;
           const iconSize = appearance.iconId==='none'?0:18 * layout.effScale * appearance.iconScalePct/100;
           const iconGap = iconSize>0?7 * layout.effScale:0;
+          setBadgeFont(id,layout.fontPx);
           const textWidth = measureTrackedWidth(label, layout.trackingPx);
           const contentWidth = iconSize + iconGap + textWidth;
           const centerY = by + layout.badgeH * 0.52;
           const contentX = bx + (bw - contentWidth) / 2;
           ctx.save();
-          pathRoundRect(ctx,bx,by,bw,layout.badgeH,8*layout.effScale);
+          pathRoundRect(ctx,bx,by,bw,layout.badgeH,appearance.radius*layout.effScale);
           ctx.clip();
           if (iconSize>0) {
-          ctx.translate(contentX,centerY-iconSize/2);
+          ctx.translate(contentX+(appearance.iconSide==='right'?textWidth+iconGap:0),centerY-iconSize/2);
           ctx.scale(iconSize/24,iconSize/24);
           ctx.strokeStyle = appearance.iconColor==='inherit'?appearance.text:appearance.iconColor;
           ctx.lineWidth = 1.8;
@@ -1815,9 +1839,9 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
           ctx.stroke(new Path2D(badgeIconPath(appearance.iconId)));
           }
           ctx.restore();
-          pathRoundRect(ctx,bx,by,bw,layout.badgeH,8*layout.effScale);
+          pathRoundRect(ctx,bx,by,bw,layout.badgeH,appearance.radius*layout.effScale);
           ctx.clip();
-          drawTrackedCenteredText(label, contentX + iconSize + iconGap + textWidth/2, centerY, layout.trackingPx);
+          drawTrackedCenteredText(label, contentX + (appearance.iconSide==='left'?iconSize+iconGap:0) + textWidth/2, centerY, layout.trackingPx);
           ctx.restore();
         };
 
@@ -3830,9 +3854,19 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     <div className="rounded-lg p-3 bg-[#182333]"><span style={{backgroundColor:activeConfig.badgeFillColor+Math.round(activeConfig.badgeFillOpacityPct*2.55).toString(16).padStart(2,'0'),color:activeConfig.badgeTextColor}} className="inline-flex items-center gap-1.5 border border-[#F59E0B] rounded-md px-3 py-1 text-xs font-extrabold tracking-wider"><BadgeIcon id="history"/>HISTORY</span></div>
                   </div>
                   <section data-cover-individual-badge className="rounded-xl border border-cyan-400/25 bg-[#090D16] p-3 space-y-3">
-                    <h4 className="text-xs font-bold text-white">Индивидуальное оформление</h4>
+                    <h4 className="text-sm font-bold text-white">Badge Studio Pro</h4>
                     <p className="text-xs text-white/60">Неизменённые параметры наследуют общий стиль варианта.</p>
                     <label className="block text-xs text-white/80">Бейдж<select aria-label="Бейдж для оформления" value={appearanceBadgeId} onChange={e=>setAppearanceBadgeId(e.target.value)} className="block w-full min-w-0 rounded-lg bg-[#111827] border border-white/10 p-2 text-white">{BADGE_PRESETS_CONFIG.map(p=><option key={p.id} value={p.id}>{p.text}</option>)}<option value="custom">Свой бейдж</option></select></label>
+                    <div data-cover-badge-pro className="space-y-2">
+                      <label className="block text-xs text-white/80">Надпись<input aria-label="Надпись бейджа" maxLength={80} value={individualAppearance.label} onChange={e=>updateBadgeAppearance({label:e.target.value})} className="block w-full min-w-0 rounded-lg bg-[#111827] p-2 text-white"/></label>
+                      <div className="flex flex-wrap gap-2">{BADGE_PRO_STYLES.map(p=><button key={p.name} type="button" onClick={()=>updateBadgeAppearance(p.style)} style={{background:p.style.fill,color:p.style.text,borderColor:p.style.border}} className="border rounded-lg px-2 py-2 text-xs font-bold">{p.name}</button>)}</div>
+                      <label className="block text-xs">Шрифт<select aria-label="Шрифт бейджа" value={individualAppearance.font} onChange={e=>updateBadgeAppearance({font:e.target.value as BadgeAppearance['font']})} className="block w-full bg-[#111827] p-2">{Object.keys(BADGE_FONTS).map(font=><option key={font} value={font}>{font}</option>)}</select></label>
+                      <label className="block text-xs">Размер текста: {individualAppearance.fontScale}%<input type="range" aria-label="Размер текста бейджа" min={70} max={150} value={individualAppearance.fontScale} onChange={e=>updateBadgeAppearance({fontScale:Number(e.target.value)})} className="block w-full"/></label>
+                      <label className="block text-xs">Скругление: {individualAppearance.radius}<input type="range" aria-label="Скругление бейджа" min={0} max={21} value={individualAppearance.radius} onChange={e=>updateBadgeAppearance({radius:Number(e.target.value)})} className="block w-full"/></label>
+                      <label className="flex gap-2 text-xs"><input type="checkbox" aria-label="Градиент бейджа" checked={individualAppearance.gradient} onChange={e=>updateBadgeAppearance({gradient:e.target.checked})}/>Градиент</label>
+                      <label className="flex justify-between text-xs">Второй цвет<input type="color" aria-label="Второй цвет градиента" value={individualAppearance.gradientEnd} onChange={e=>updateBadgeAppearance({gradientEnd:e.target.value})}/></label>
+                      <label className="block text-xs">Иконка относительно текста<select aria-label="Положение иконки" value={individualAppearance.iconSide} onChange={e=>updateBadgeAppearance({iconSide:e.target.value as 'left'|'right'})} className="block w-full bg-[#111827] p-2"><option value="left">Слева</option><option value="right">Справа</option></select></label>
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {([['fill','Фон'],['text','Текст'],['border','Рамка']] as const).map(([key,label])=><label key={key} className="flex items-center justify-between gap-2 text-xs text-white/80">{label}<input type="color" aria-label={'Индивидуальный цвет: '+label} value={individualAppearance[key]} onChange={e=>updateBadgeAppearance({[key]:e.target.value})}/></label>)}
                     </div>
@@ -3846,7 +3880,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       <label className="block text-xs text-white/80">Размер иконки: {individualAppearance.iconScalePct}%<input type="range" min={50} max={150} step={1} aria-label="Размер иконки" disabled={individualAppearance.iconId==='none'} value={individualAppearance.iconScalePct} onChange={e=>updateBadgeAppearance({iconScalePct:Number(e.target.value)})} className="block w-full accent-cyan-400"/></label>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 bg-[#182333] p-3 rounded-lg">
-                      <span data-cover-individual-preview style={{backgroundColor:individualAppearance.fill+Math.round(individualAppearance.opacity*255/100).toString(16).padStart(2,'0'),color:individualAppearance.text,border:individualAppearance.borderWidth+'px solid '+individualAppearance.border}} className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-extrabold break-all">{individualAppearance.iconId!=='none'&&<BadgeIcon id={individualAppearance.iconId} color={individualAppearance.iconColor==='inherit'?undefined:individualAppearance.iconColor} size={14*individualAppearance.iconScalePct/100}/>}{appearanceBadgeId==='custom'?activeConfig.customBadgeText||'CUSTOM':BADGE_PRESETS_CONFIG.find(p=>p.id===appearanceBadgeId)?.text}</span>
+                      <span data-cover-individual-preview style={{backgroundColor:individualAppearance.fill+Math.round(individualAppearance.opacity*255/100).toString(16).padStart(2,'0'),color:individualAppearance.text,backgroundImage:individualAppearance.gradient?`linear-gradient(135deg,${individualAppearance.fill},${individualAppearance.gradientEnd})`:undefined,fontFamily:BADGE_FONTS[individualAppearance.font],fontSize:12*individualAppearance.fontScale/100,borderRadius:individualAppearance.radius,flexDirection:individualAppearance.iconSide==='right'?'row-reverse':'row',border:individualAppearance.borderWidth+'px solid '+individualAppearance.border}} className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-extrabold break-all">{individualAppearance.iconId!=='none'&&<BadgeIcon id={individualAppearance.iconId} color={individualAppearance.iconColor==='inherit'?undefined:individualAppearance.iconColor} size={14*individualAppearance.iconScalePct/100}/>}{individualAppearance.label||'CUSTOM'}</span>
                       <button type="button" onClick={resetBadgeAppearance} className="min-h-[36px] text-xs text-cyan-200">Вернуть общий стиль</button>
                     </div>
                   </section>
