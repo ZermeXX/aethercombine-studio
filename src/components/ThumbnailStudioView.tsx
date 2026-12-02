@@ -2722,6 +2722,23 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         </div>
       )}
 
+      {isolatedEditing && (
+        <header data-cover-header className="rounded-2xl border border-cyan-400/20 bg-[#0b1220] p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 flex items-start gap-3">
+            <div className="rounded-xl border border-cyan-400/30 bg-cyan-400/10 p-3 text-cyan-300"><ImageIcon aria-hidden="true" className="w-6 h-6"/></div>
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase tracking-[0.2em] text-cyan-300 font-semibold">Story Nexus Studio</p>
+              <h2 className="text-xl sm:text-2xl font-bold text-white">Nexus Cover</h2>
+              <p className="text-xs text-white/65 mt-1">Обложки проекта · A/B/C · 4K UHD</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs">
+            <span data-cover-active className="rounded-lg border border-cyan-400/30 bg-cyan-400/10 px-3 py-2 text-cyan-200">Вариант {activeSlot}</span>
+            <span data-cover-image-count className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-white/80">Фоны: {(['A','B','C'] as const).filter(slot=>Boolean(slotImages[slot])).length}/3</span>
+            <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-white/80">Локальный проект</span>
+          </div>
+        </header>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 aether-surface rounded-2xl p-4 sm:p-6 space-y-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
@@ -2739,7 +2756,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                 isCloudflareConfigured ? 'text-amber-300' : 'text-emerald-300/85'
               }`}
             >
-              {isCloudflareConfigured ? 'Cloudflare Flux • 16:9' : 'Flux.1 AI Horde • 16:9'}
+              {isolatedEditing ? 'Локальные ресурсы • 16:9' : isCloudflareConfigured ? 'Cloudflare Flux • 16:9' : 'Flux.1 AI Horde • 16:9'}
             </span>
           </div>
 
@@ -2760,11 +2777,13 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
+                    data-cover-slot={tab.id}
+                    data-cover-source={hasOwnImage ? "own" : tab.id !== "A" && slotImages.A ? "shared" : "empty"}
                     onClick={() => {
                       setActiveSlot(tab.id);
                       setShowCopyMenu(false);
                     }}
-                    className={`relative min-h-[44px] px-2 py-2 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-0.5 border cursor-pointer overflow-hidden transition ${
+                    className={`relative min-h-[84px] min-w-0 px-2 py-3 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 border cursor-pointer overflow-hidden transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 ${
                       isSelected
                         ? tab.accent === 'amber'
                           ? 'border-amber-400/65 text-amber-200 shadow-[0_0_20px_rgba(245,158,11,0.18)]'
@@ -2788,7 +2807,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       />
                     )}
                     <span className="relative z-10 flex items-center gap-1 whitespace-nowrap">
-                      <span>{tab.emoji}</span>
+                      <span aria-hidden="true" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-current/30 text-sm font-bold">{tab.id}</span>
                       <span>{tab.label}</span>
                     </span>
                     <span className="relative z-10 text-[9.5px] font-mono text-white/50 truncate max-w-full">
@@ -2798,7 +2817,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                           : 'пусто'
                         : hasOwnImage
                           ? 'свой фон'
-                          : 'общий с A'}
+                          : slotImages.A ? 'общий с A' : 'пусто'}
                     </span>
                     <span
                       className="relative z-10 text-[8.5px] font-mono text-amber-200/75 truncate max-w-full px-1"
