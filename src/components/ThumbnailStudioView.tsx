@@ -1300,6 +1300,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
   const [videoUrl, setVideoUrl] = useState<string>('');
   const [videoFileName, setVideoFileName] = useState<string>('');
   const [videoDuration, setVideoDuration] = useState<number>(0);
+  const [videoFrameReady, setVideoFrameReady] = useState(false);
+  useEffect(()=>()=>{if(videoUrl)URL.revokeObjectURL(videoUrl);},[videoUrl]);
   const [seekTimeSec, setSeekTimeSec] = useState<number>(0);
 
   const [promptStylePreset, setPromptStylePreset] = useState<
@@ -2258,6 +2260,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
     const url = URL.createObjectURL(file);
     setVideoUrl(url);
     setVideoFileName(file.name);
+    setVideoFrameReady(false);
+    setVideoDuration(0);
     setSeekTimeSec(0);
     onNotify(`Видео «${file.name}» загружено в 4K экстрактор стоп-кадров!`, 'success');
     e.target.value = '';
@@ -2266,13 +2270,20 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
   const handleSeekVideo = (sec: number) => {
     const clamped = Math.max(0, Math.min(videoDuration || 3600, sec));
     setSeekTimeSec(clamped);
-    if (videoRef.current) videoRef.current.currentTime = clamped;
+    if (videoRef.current && Math.abs(videoRef.current.currentTime-clamped)>0.001) {
+      setVideoFrameReady(false);
+      videoRef.current.currentTime = clamped;
+    }
   };
 
   const capture4KKeyframe = (targetSlot: ThumbnailSlotId | 'download') => {
     const video = videoRef.current;
     if (!video || !videoUrl) {
       onNotify('Сначала выберите видеофайл для захвата 4K стоп-кадра!', 'error');
+      return;
+    }
+    if (video.seeking || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      onNotify('Дождитесь декодирования выбранного кадра.', 'info');
       return;
     }
     const offscreen4K = document.createElement('canvas');
@@ -2282,7 +2293,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
     if (!ctx) return;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(video, 0, 0, 3840, 2160);
+    drawCoverImageToCanvas(ctx, video, video.videoWidth, video.videoHeight, 3840, 2160);
     const dataUrl = offscreen4K.toDataURL('image/jpeg', 0.96);
     if (targetSlot === 'download') {
       const a = document.createElement('a');
@@ -4772,7 +4783,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                   accept="video/*"
                   aria-label="Видео для стоп-кадра"
                   onChange={handleSelectVideoForExtraction}
-                  className="text-xs text-white/60 file:mr-3 file:min-h-[40px] file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-gradient-to-r file:from-amber-400 file:to-orange-500 file:text-slate-950 cursor-pointer"
+                  className="w-full min-w-0 text-xs text-white/60 file:mr-3 file:min-h-[40px] file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-gradient-to-r file:from-amber-400 file:to-orange-500 file:text-slate-950 cursor-pointer"
                 />
                 {videoFileName && (
                   <span className="text-[11px] font-mono text-emerald-300 truncate max-w-xs">
@@ -4787,6 +4798,10 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       ref={videoRef}
                       src={videoUrl}
                       onLoadedMetadata={e => setVideoDuration(e.currentTarget.duration || 10)}
+                      onLoadedData={()=>setVideoFrameReady(true)}
+                      onSeeking={()=>setVideoFrameReady(false)}
+                      onSeeked={()=>setVideoFrameReady(true)}
+                      onError={()=>setVideoFrameReady(false)}
                       className="w-full h-full object-contain"
                       controls
                       muted
@@ -4825,6 +4840,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                       <button
                         type="button"
+                        data-cover-capture="A"
+                        disabled={!videoFrameReady}
                         onClick={() => capture4KKeyframe('A')}
                         className="min-h-[44px] btn-artistic-premium py-2 px-2.5 rounded-xl text-xs cursor-pointer"
                       >
@@ -4832,6 +4849,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       </button>
                       <button
                         type="button"
+                        data-cover-capture="B"
+                        disabled={!videoFrameReady}
                         onClick={() => capture4KKeyframe('B')}
                         className="min-h-[44px] bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-bold py-2 px-2.5 rounded-xl text-xs cursor-pointer"
                       >
@@ -4839,6 +4858,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       </button>
                       <button
                         type="button"
+                        data-cover-capture="C"
+                        disabled={!videoFrameReady}
                         onClick={() => capture4KKeyframe('C')}
                         className="min-h-[44px] bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-bold py-2 px-2.5 rounded-xl text-xs cursor-pointer"
                       >
@@ -4846,6 +4867,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       </button>
                       <button
                         type="button"
+                        data-cover-capture="download"
+                        disabled={!videoFrameReady}
                         onClick={() => capture4KKeyframe('download')}
                         className="min-h-[44px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-[#f8fafc] font-semibold py-2 px-2.5 rounded-xl text-xs cursor-pointer"
                       >
