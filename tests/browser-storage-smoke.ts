@@ -283,6 +283,12 @@ async function main(){
    await reject(lifecycle.deleteArchivedWithArt(archived,archived.name),'Project revision conflict');
    await reject(lifecycle.deleteArchivedWithArt({...archivedAgain,workspaceId:other.workspaceId},archivedAgain.name),'Project revision conflict');
    if((await lifecycle.lifecycleSnapshot(archivedAgain)).length!==1)throw new Error('Rejected deletion changed catalog');
+   // A journal written before deletion must not remove a still-existing project.
+   const journalHook=lifecycle as unknown as {journal:(key:string,project:typeof archivedAgain)=>Promise<void>};
+   await journalHook.journal(JSON.stringify([owner.workspaceId,owner.projectId]),archivedAgain);
+   await lifecycle.recoverPendingDeletes();
+   if(!(await registry.getProject(owner.workspaceId,owner.projectId))||(await lifecycle.list(owner)).length!==1)throw new Error('Pre-delete recovery removed live data');
+   console.log('CI321_ART_PREDELETE_RECOVERY_PASS');
    // Simulate a crash after durable journal and project deletion, before Art cleanup.
    const originalRecover=(lifecycle as unknown as {recoverOne: (...args:any[])=>Promise<void>}).recoverOne;
    const hook=lifecycle as unknown as {recoverOne: (...args:any[])=>Promise<void>};
@@ -302,6 +308,10 @@ async function main(){
     if(!history.includes(original.id)||!history.includes(derived.id))throw new Error('Recovery lost ID history');
     console.log('CI321_ART_CRASH_RECOVERY_PASS');
     console.log('CI321_ART_ID_HISTORY_RECOVERY_PASS');
+    const recreated={...owner,revision:1,archived:false};
+    const outcomes=await Promise.allSettled([registry.createProject(recreated),registry.createProject(recreated)]);
+    if(outcomes.some(x=>x.status==='fulfilled'))throw new Error('Deleted project ID reused');
+    console.log('CI321_PROJECT_ID_TOMBSTONE_PASS');
    }finally{recovery.close();}
    if(await registry.getProject(owner.workspaceId,owner.projectId)||(await lifecycle.list(owner)).length||(await lifecycle.list(target)).length!==1)throw new Error('Permanent deletion isolation failed');
    await reject(lifecycle.exportBackup(archivedAgain),'Project revision conflict');
