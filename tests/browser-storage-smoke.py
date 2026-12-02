@@ -1,7 +1,8 @@
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    page = browser.new_page()
+    context = browser.new_context()
+    page = context.new_page()
     markers = []
     page.on("console", lambda msg: markers.append(msg.text))
     page.goto("http://127.0.0.1:8765/")
@@ -14,11 +15,12 @@ with sync_playwright() as p:
         print(marker)
     # Two pages in the same browser context contend for the actual catalog lock.
     other = page.context.new_page()
-    other.goto("http://127.0.0.1:8765/smoke.js")
+    other.route("**/lock-fixture", lambda route: route.fulfill(status=200, content_type="text/html", body="<html><body>Lock fixture</body></html>"))
+    other.goto("http://127.0.0.1:8765/lock-fixture")
     page.evaluate("""() => { window.lockHeld = false; window.lockTask = navigator.locks.request('nexus-art-catalog-write', async () => { window.lockHeld = true; await new Promise(resolve => { window.releaseCatalogLock = resolve; }); }); }""")
     page.wait_for_function("window.lockHeld === true")
     other.evaluate("""() => { window.lockEntered = false; window.lockTask = navigator.locks.request('nexus-art-catalog-write', () => { window.lockEntered = true; }); }""")
-    assert other.evaluate("navigator.locks.query().then(s => s.pending.some(l => l.name === 'nexus-art-catalog-write'))")
+    other.wait_for_function("navigator.locks.query().then(s => s.pending.some(l => l.name === 'nexus-art-catalog-write'))")
     assert not other.evaluate("window.lockEntered")
     page.evaluate("window.releaseCatalogLock()")
     other.wait_for_function("window.lockEntered === true")
