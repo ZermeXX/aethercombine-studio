@@ -2867,6 +2867,15 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             </div>
           </div>
 
+          {isolatedEditing ? (
+            <section data-cover-local-tools className="rounded-2xl border border-cyan-400/20 bg-[#0b1220] p-4 space-y-3">
+              <div className="flex items-start gap-3"><ImageIcon aria-hidden="true" className="w-5 h-5 text-cyan-300 shrink-0"/><div><h3 className="font-bold text-sm text-white">Источники обложки</h3><p className="text-xs text-white/60 mt-1">Локальные изображения и кадры видео. Внешняя AI-генерация недоступна в изолированном проекте.</p></div></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button" onClick={()=>localMediaInputRef.current?.click()} disabled={isSlicingLocalMedia} className="min-h-[44px] rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-50"><Upload aria-hidden="true" className="w-4 h-4 shrink-0"/>Кадр из видео / арта</button>
+                <button type="button" onClick={()=>handleGenerateProceduralBatchFallback(activeSlot)} disabled={isSlicingLocalMedia} className="min-h-[44px] rounded-xl border border-cyan-400/35 bg-cyan-400/10 px-3 py-2 text-xs font-semibold text-cyan-100 flex items-center justify-center gap-2 disabled:opacity-50"><Wand2 aria-hidden="true" className="w-4 h-4 shrink-0"/>Локальные фоны</button>
+              </div>
+            </section>
+          ) : (
           <div className="aether-card rounded-2xl p-4 space-y-3 border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] via-[#0f1623]/90 to-cyan-500/[0.05]">
             <div className="flex items-center justify-between text-[11px] gap-2">
               <span className="font-bold text-[#f8fafc] uppercase tracking-wider flex items-center gap-1.5">
@@ -3030,6 +3039,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             )}
           </div>
 
+          )}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -4437,7 +4447,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                 Галерея сцен и обложек 2×2 (Flux.1 • 16:9)
               </h3>
               <p className="text-xs text-white/55">
-                Выберите любую карточку для установки в мастер-слот (window.selectedMasterThumbnail)
+                {isolatedEditing ? "Выберите кадр для активного варианта проекта." : "Выберите любую карточку для установки в мастер-слот"}
                 {lastModelUsed ? ` • ${lastModelUsed}` : ''}
               </p>
             </div>
