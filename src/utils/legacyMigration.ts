@@ -87,6 +87,7 @@ export async function migrateLegacyDraft(db:IDBDatabase,local:Storage,workspaceI
     check.onsuccess=()=>{try{const p=projectMetadata(check.result);if(p.workspaceId!==workspaceId)throw new Error('Migration ownership mismatch');result={status:'already_imported',projectId:p.projectId,workspaceId};}catch(e){fail(e);}};
     return;
    }
+   meta.add({key:'project-identity:'+project.projectId,deleted:false});
    projects.add({...project,payload});
    backups.add({backupId:MARKER,createdAt:Date.now(),projectId:project.projectId,workspaceId,digest,payload,name:project.name,omitted});
    meta.add({key:MARKER,projectId:project.projectId,workspaceId,digest,status:'imported_partial'});
@@ -138,6 +139,7 @@ export async function restoreMigrationBackup(db:IDBDatabase,workspaceId:Workspac
   const tx=db.transaction(['projects','project_assets','metadata'],'readwrite');let error:unknown;
   tx.oncomplete=()=>resolve(project);tx.onabort=()=>reject(error??tx.error);
   try{
+   tx.objectStore('metadata').add({key:'project-identity:'+project.projectId,deleted:false});
    tx.objectStore('projects').add({...project,payload});
    for(const a of verified)tx.objectStore('project_assets').add(a);
    if(registry)tx.objectStore('metadata').add({key:'asset-refs:'+project.projectId,workspaceId,projectId:project.projectId,refs});
@@ -166,7 +168,7 @@ export async function rollbackLegacyImport(db:IDBDatabase,workspaceId:WorkspaceI
    const [marker,record,active,assets,revisions,backup,assetRefs]=requests.map(r=>r.result);
    const p=projectMetadata(record);
    if(!marker||marker.status!=='imported_partial'||marker.workspaceId!==workspaceId||marker.projectId!==projectId||p.workspaceId!==workspaceId||p.revision!==1||active?.projectId===projectId||assets||revisions||assetRefs||!backup||backup.projectId!==projectId||backup.workspaceId!==workspaceId||backup.digest!==marker.digest||backup.digest!==digest||JSON.stringify({name:backup.name,payload:projectPayload(backup.payload)})!==canonical||backup.name!==p.name||JSON.stringify(projectPayload(record.payload))!==JSON.stringify(projectPayload(backup.payload)))throw new Error('Rollback unsafe; preserve project');
-   projects.delete(projectId);meta.put({...marker,status:'rolled_back'});
+   meta.put({key:'project-identity:'+projectId,deleted:true});projects.delete(projectId);meta.put({...marker,status:'rolled_back'});
   }catch(e){fail(e);}};
  });
 }
