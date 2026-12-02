@@ -337,6 +337,28 @@ async function main(){
     const outcomes=await Promise.allSettled([registry.createProject(recreated),registry.createProject(recreated)]);
     if(outcomes.some(x=>x.status==='fulfilled'))throw new Error('Deleted project ID reused');
     console.log('CI321_PROJECT_ID_TOMBSTONE_PASS');
+    const historical=createProject('histoviva','Historical orphan');
+    const historicalKey=JSON.stringify([historical.workspaceId,historical.projectId]);
+    const artDb=(lifecycle as unknown as {db:IDBDatabase}).db;
+    await new Promise<void>((resolve,reject)=>{
+     const tx=artDb.transaction(['catalogs','usedIds'],'readwrite');
+     tx.objectStore('catalogs').put([],historicalKey);
+     tx.objectStore('usedIds').put(['historical-asset'],historicalKey);
+     tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
+    });
+    const [firstDb,secondDb]=await Promise.all([openProjectDatabase(),openProjectDatabase()]);
+    const firstRegistry=new ProjectStorage(firstDb),secondRegistry=new ProjectStorage(secondDb);
+    try{
+     const tombstone=await new Promise<{deleted:boolean}>((resolve,reject)=>{
+      const tx=firstDb.transaction('metadata','readonly'),req=tx.objectStore('metadata').get('project-identity:'+historical.projectId);
+      tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error);
+     });
+     if(!tombstone?.deleted)throw new Error('Historical tombstone missing');
+     const attempts=await Promise.allSettled([firstRegistry.createProject(historical),secondRegistry.createProject(historical)]);
+     if(attempts.some(a=>a.status!=='rejected'))throw new Error('Historical identity reused');
+     if(await firstRegistry.getProject(historical.workspaceId,historical.projectId))throw new Error('Historical project resurrected');
+     console.log('CI321_HISTORICAL_PROJECT_ID_PASS');
+    }finally{firstRegistry.close();secondRegistry.close();}
    }finally{recovery.close();}
    if(await registry.getProject(owner.workspaceId,owner.projectId)||(await lifecycle.list(owner)).length||(await lifecycle.list(target)).length!==1)throw new Error('Permanent deletion isolation failed');
    await reject(lifecycle.exportBackup(archivedAgain),'Project revision conflict');
