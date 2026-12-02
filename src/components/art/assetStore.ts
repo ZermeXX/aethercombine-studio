@@ -7,7 +7,7 @@ import {addVisualAsset,type VisualAsset} from './visualAssets';
 export function assetScope(project:ProjectRecord){if(!validateProject(project)||project.archived)throw new Error('Invalid project');return JSON.stringify([project.workspaceId,project.projectId]);}
 export class AssetStore {
  constructor(private db:IDBDatabase){}
- static async open():Promise<AssetStore>{return new Promise((resolve,reject)=>{const r=indexedDB.open('nexus-art-assets-v1',2);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('catalogs'))r.result.createObjectStore('catalogs');const ids=r.result.createObjectStore('usedIds');const cursor=r.transaction!.objectStore('catalogs').openCursor();cursor.onsuccess=()=>{const c=cursor.result;if(c){ids.put([...new Set((c.value as VisualAsset[]).map(a=>a.id))],c.key);c.continue();}};};r.onblocked=()=>reject(new Error('Asset database upgrade blocked'));r.onerror=()=>reject(r.error);r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();resolve(new AssetStore(r.result));};});}
+ static async open():Promise<AssetStore>{return new Promise((resolve,reject)=>{const r=indexedDB.open('nexus-art-assets-v1',3);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('catalogs'))r.result.createObjectStore('catalogs');if(!r.result.objectStoreNames.contains('pendingDeletes'))r.result.createObjectStore('pendingDeletes');if(r.result.objectStoreNames.contains('usedIds'))return;const ids=r.result.createObjectStore('usedIds');const cursor=r.transaction!.objectStore('catalogs').openCursor();cursor.onsuccess=()=>{const c=cursor.result;if(c){ids.put([...new Set((c.value as VisualAsset[]).map(a=>a.id))],c.key);c.continue();}};};r.onblocked=()=>reject(new Error('Asset database upgrade blocked'));r.onerror=()=>reject(r.error);r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();const store=new AssetStore(r.result);store.recoverPendingDeletes().then(()=>resolve(store),e=>{store.close();reject(e);});};});}
  close(){this.db.close();}
  list(project:ProjectRecord):Promise<VisualAsset[]>{const key=assetScope(project);return new Promise((resolve,reject)=>{const tx=this.db.transaction('catalogs','readonly');const r=tx.objectStore('catalogs').get(key);tx.oncomplete=()=>resolve(r.result??[]);tx.onabort=()=>reject(tx.error);});}
  private change(project:ProjectRecord,update:(items:VisualAsset[])=>VisualAsset[],authorized:()=>boolean=()=>true,restore=false,extraIds:readonly string[]=[]):Promise<void>{const key=assetScope(project);return new Promise((resolve,reject)=>{const tx=this.db.transaction(['catalogs','usedIds'],'readwrite'),s=tx.objectStore('catalogs'),ids=tx.objectStore('usedIds'),r=s.get(key),history=ids.get(key);let error:unknown; history.onsuccess=()=>{try{if(!authorized())throw new Error('Authorization expired');const previous:VisualAsset[]=r.result??[];const next=update(previous);const used=new Set<string>(history.result??[]);for(const a of previous)used.add(a.id);const active=new Set(previous.map(a=>a.id));for(const a of next){if(!restore&&!active.has(a.id)&&used.has(a.id))throw new Error('Asset ID already used');used.add(a.id);}for(const id of extraIds)used.add(id);if(extraIds.length&&used.size>100000)throw new Error('Invalid ID history');ids.put([...used],key);const all=s.openCursor();let total=next.reduce((n,a)=>n+a.file.size+(a.thumbnail?.length??0)*2,0);all.onsuccess=()=>{try{const c=all.result;if(c){if(c.key!==key)total+=(c.value as VisualAsset[]).reduce((n,a)=>n+a.file.size+(a.thumbnail?.length??0)*2,0);c.continue();}else{if(total>128*1024*1024)throw new Error('global quota');if(!authorized())throw new Error('Authorization expired');const write=s.put(next,key);write.onsuccess=()=>{if(!authorized()){error=new Error('Authorization expired');tx.abort();}};}}catch(e){error=e;tx.abort();}};}catch(e){error=e;tx.abort();}};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(error??tx.error);});}
@@ -81,7 +81,39 @@ export class AssetStore {
    }finally{storage.close();}
   });
  }
- /** Explicit permanent project deletion followed by Art cleanup. Never purge a live or merely archived catalog. */
+ private journal(key:string,project?:ProjectRecord):Promise<void>{
+  return new Promise((resolve,reject)=>{const tx=this.db.transaction('pendingDeletes','readwrite'),j=tx.objectStore('pendingDeletes');if(project)j.put(project,key);else j.delete(key);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});
+ }
+ private pending():Promise<ProjectRecord[]>{
+  return new Promise((resolve,reject)=>{const tx=this.db.transaction('pendingDeletes','readonly'),r=tx.objectStore('pendingDeletes').getAll();tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);});
+ }
+ private async recoverOne(db:IDBDatabase,project:ProjectRecord){
+  const key=assetScope({...project,archived:false});
+  // Hold a readwrite project transaction while the Art transaction runs.
+  // Keep it active with reads so project creation cannot race the cleanup.
+  await new Promise<void>((resolve,reject)=>{
+   const tx=db.transaction('projects','readwrite'),store=tx.objectStore('projects');
+   let finished=false, failure:unknown;
+   tx.oncomplete=()=>failure?reject(failure):resolve();
+   tx.onabort=()=>reject(failure??tx.error);
+   const first=store.get(project.projectId);
+   first.onsuccess=()=>{
+    if(first.result!==undefined){finished=true;return;}
+    const cleanup=this.change({...project,archived:false},()=>[]);
+    cleanup.then(()=>{finished=true;},e=>{failure=e;finished=true;});
+    const keepAlive=()=>{if(!finished){const r=store.get(project.projectId);r.onsuccess=keepAlive;}};
+    keepAlive();
+   };
+  });
+  await this.journal(key);
+ }
+ async recoverPendingDeletes(){
+  return this.exclusive(async()=>{
+   const db=await openProjectDatabase();
+   try{for(const project of await this.pending()){if(!validateProject(project)||!project.archived)throw new Error('Invalid Art deletion journal');await this.recoverOne(db,project);}}finally{db.close();}
+  });
+ }
+ /** Journal before deletion; only an absent global project key permits cleanup. */
  async deleteArchivedWithArt(project:ProjectRecord,confirmedName:string){
   if(!validateProject(project)||!project.archived||confirmedName!==project.name)throw new Error('Archive confirmation required');
   return this.exclusive(async()=>{
@@ -89,15 +121,9 @@ export class AssetStore {
    try{
     const current=await storage.getProject(project.workspaceId,project.projectId);
     if(!current?.archived||current.revision!==project.revision||current.createdAt!==project.createdAt||current.name!==confirmedName)throw new Error('Project revision conflict');
+    await this.journal(assetScope({...project,archived:false}),project);
     await storage.deleteArchivedProject(project.workspaceId,project.projectId,project.revision,confirmedName);
-    // Check the global project key, not a workspace-filtered lookup.
-    const absent=await new Promise<boolean>((resolve,reject)=>{
-     const tx=db.transaction('projects','readonly'),r=tx.objectStore('projects').get(project.projectId);
-     tx.oncomplete=()=>resolve(r.result===undefined);tx.onabort=()=>reject(tx.error);
-    });
-    if(!absent)throw new Error('Project still exists');
-    // Preserve ID history as a tombstone; cleanup is not cross-database atomic.
-    await this.change({...project,archived:false},()=>[]);
+    await this.recoverOne(db,project);
    }finally{storage.close();}
   });
  }
