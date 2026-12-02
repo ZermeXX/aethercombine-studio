@@ -1,4 +1,5 @@
 import {openProjectDatabase,ProjectStorage} from '../../utils/projectStorage';
+import {createArtBackup,type ArtBackup} from './artBackup';
 import {inspectVisualAsset} from './visualAssets';
 import {verifyAssetIntegrity,validateProvenance,type Provenance} from './assetMetadata';
 import {validateProject,type ProjectRecord} from '../../design-system/projectRegistry';
@@ -35,6 +36,23 @@ export class AssetStore {
     for(const item of items)await verifyAssetIntegrity(item);
     await check();
     return items;
+   }finally{storage.close();}
+  });
+ }
+ async exportBackup(project:ProjectRecord):Promise<ArtBackup>{
+  if(!validateProject(project))throw new Error('Invalid project');
+  return this.exclusive(async()=>{
+   const storage=new ProjectStorage(await openProjectDatabase());
+   try{
+    const check=async()=>{const current=await storage.getProject(project.workspaceId,project.projectId);if(!current||current.revision!==project.revision||!!current.archived!==!!project.archived)throw new Error('Project revision conflict');};
+    await check();
+    const key=assetScope({...project,archived:false});
+    const snapshot=await new Promise<{items:VisualAsset[];usedIds:string[]}>((resolve,reject)=>{
+     const tx=this.db.transaction(['catalogs','usedIds'],'readonly'),a=tx.objectStore('catalogs').get(key),h=tx.objectStore('usedIds').get(key);
+     tx.oncomplete=()=>resolve({items:a.result??[],usedIds:h.result??[]});tx.onabort=()=>reject(tx.error);
+    });
+    const result=await createArtBackup(project,snapshot.items,snapshot.usedIds);
+    await check();return result;
    }finally{storage.close();}
   });
  }

@@ -1,3 +1,4 @@
+import {validateArtBackup} from '../src/components/art/artBackup';
 import {createAssetMetadata,createDerivative} from '../src/components/art/assetMetadata';
 import {AssetStore} from '../src/components/art/assetStore';
 import {WorkspaceProjectContext,WorkspaceSwitchCoordinator,emptyProjectPayload} from '../src/utils/workspaceProjectContext';
@@ -166,6 +167,11 @@ async function main(){
   await lifecycle.addDerivative(updated,derived,()=>true);
   const inherited=(await lifecycle.list(updated)).find(a=>a.id===derived.id);
   if(JSON.stringify(inherited?.metadata?.provenance)!==JSON.stringify(provenance))throw new Error('Provenance inheritance failed');
+  const backup=await lifecycle.exportBackup(updated);
+  const decoded=await validateArtBackup(JSON.parse(JSON.stringify(backup)),updated);
+  if(decoded.items.length!==2||decoded.items.find(a=>a.id===derived.id)?.metadata?.parentAssetId!==original.id||decoded.items.find(a=>a.id===original.id)?.metadata?.provenance?.author!=='Author')throw new Error('Backup roundtrip failed');
+  await reject(validateArtBackup(backup,other),'Backup ownership mismatch');
+  await reject(validateArtBackup({...backup,sha256:'bad'},updated),'Backup checksum mismatch');
   await lifecycle.remove(updated,derived.id);
   await reject(lifecycle.addDerivative(updated,derived,()=>true),'Asset ID already used');
   const reopenedIds=await AssetStore.open();
@@ -222,6 +228,11 @@ async function main(){
   try{await lifecycle.lifecycleSnapshot({...archived,workspaceId:other.workspaceId});}catch(e){crossRejected=e instanceof Error&&e.message==='Project revision conflict';}
   if(!crossRejected)throw new Error('Cross workspace snapshot accepted');
   console.log('CI321_ART_LIFECYCLE_SNAPSHOT_BROWSER_PASS');
+  const archivedBackup=await lifecycle.exportBackup(archived);
+  const archivedDecoded=await validateArtBackup(archivedBackup,archived);
+  if(archivedDecoded.items.length!==1||!archivedDecoded.usedIds.includes(derived.id))throw new Error('Backup lost deleted ID history');
+  await reject(lifecycle.exportBackup(updated),'Project revision conflict');
+  console.log('CI321_ART_BACKUP_BROWSER_PASS');
  }finally{try{await lifecycle.clear(owner);await lifecycle.clear(other);}finally{lifecycle.close();registry.close();}}
  document.body.textContent='BROWSER_STORAGE_PASS';
 }
