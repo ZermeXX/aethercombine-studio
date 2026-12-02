@@ -4728,10 +4728,17 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <div className="aether-surface rounded-2xl overflow-hidden">
+      {isolatedEditing && <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div><h3 className="text-base font-bold text-white">Инструменты композиции</h3><p className="text-xs text-white/60">Стоп-кадры и визуальная концепция обложки</p></div>
+        <span className="rounded-lg border border-cyan-400/25 px-3 py-1.5 text-xs text-cyan-200">Вариант {activeSlot}</span>
+      </div>}
+      <div data-cover-advanced-tools className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div className="aether-surface rounded-2xl overflow-hidden min-w-0">
           <button
             type="button"
+            data-cover-tool="video"
+            aria-expanded={showVideoExtractor}
+            aria-controls="cover-video-extractor"
             onClick={() => setShowVideoExtractor(prev => !prev)}
             className="w-full min-h-[56px] p-4 sm:p-5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.02]"
           >
@@ -4741,10 +4748,10 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
               </div>
               <div className="min-w-0">
                 <h3 className="text-sm font-bold text-[#f8fafc] truncate">
-                  1. Авто-экстрактор 4K стоп-кадра из видео
+                  {isolatedEditing ? "Стоп-кадр из видео" : "1. Авто-экстрактор 4K стоп-кадра из видео"}
                 </h3>
                 <p className="text-[11px] text-white/55 truncate">
-                  Точный захват кадра по секунде в честном разрешении 3840×2160
+                  Выбор таймкода · выходной кадр 3840×2160
                 </p>
               </div>
             </div>
@@ -4758,11 +4765,12 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             </div>
           </button>
           {showVideoExtractor && (
-            <div className="px-5 pb-5 pt-2 border-t border-white/[0.08] space-y-4 text-xs">
+            <div id="cover-video-extractor" className="px-5 pb-5 pt-2 border-t border-white/[0.08] space-y-4 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <input
                   type="file"
                   accept="video/*"
+                  aria-label="Видео для стоп-кадра"
                   onChange={handleSelectVideoForExtraction}
                   className="text-xs text-white/60 file:mr-3 file:min-h-[40px] file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-gradient-to-r file:from-amber-400 file:to-orange-500 file:text-slate-950 cursor-pointer"
                 />
@@ -4795,6 +4803,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                           min={0}
                           max={videoDuration || 3600}
                           step={0.1}
+                          aria-label="Таймкод стоп-кадра"
                           value={seekTimeSec}
                           onChange={e => handleSeekVideo(Number(e.target.value) || 0)}
                           className="w-20 min-h-[38px] bg-[#0f1623] border border-amber-400/40 rounded-lg px-2 py-1 text-xs font-mono text-amber-300 text-center outline-none"
@@ -4852,7 +4861,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     Загрузите видеофайл (.mp4 / .mov / .webm) для авто-экстракта 4K стоп-кадра
                   </p>
                   <p className="text-[11px] text-white/55">
-                    Точный выбор секунды и мгновенный захват кадра в 3840×2160 без потери четкости
+                    Захват кадра в 3840×2160; детализация зависит от исходного видео.
                   </p>
                 </div>
               )}
@@ -4863,6 +4872,9 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         <div className="aether-surface rounded-2xl overflow-hidden">
           <button
             type="button"
+            data-cover-tool="prompt"
+            aria-expanded={showPromptGenerator}
+            aria-controls="cover-prompt-lab"
             onClick={() => setShowPromptGenerator(prev => !prev)}
             className="w-full min-h-[56px] p-4 sm:p-5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-white/[0.02]"
           >
@@ -4872,7 +4884,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
               </div>
               <div className="min-w-0">
                 <h3 className="text-sm font-bold text-[#f8fafc] truncate">
-                  2. Конструктор визуального промпта (Flux.1 / Midjourney)
+                  {isolatedEditing ? "Лаборатория визуального стиля" : "2. Конструктор визуального промпта (Flux.1 / Midjourney)"}
                 </h3>
                 <p className="text-[11px] text-white/55 truncate">
                   Пресеты атмосферы и тонкая настройка English-промпта 16:9
@@ -4889,7 +4901,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             </div>
           </button>
           {showPromptGenerator && (
-            <div className="px-5 pb-5 pt-2 border-t border-white/[0.08] space-y-4">
+            <div id="cover-prompt-lab" className="px-5 pb-5 pt-2 border-t border-white/[0.08] space-y-4">
               <div className="space-y-2">
                 <label className="text-[11px] font-semibold text-white/55 uppercase block">
                   Визуальный стиль (пилюли-пресеты):
@@ -4906,6 +4918,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       <button
                         key={preset.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => {
                           setPromptStylePreset(
                             preset.id as
@@ -4930,10 +4943,11 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
               </div>
               <div className="space-y-1.5">
                 <label className="text-[10px] font-mono text-white/55 uppercase block">
-                  Промпт для Flux.1-Schnell (1344×768 / 16:9):
+                  {isolatedEditing ? "Описание для локального стиля и внешнего копирования:" : "Промпт для Flux.1-Schnell (1344×768 / 16:9):"}
                 </label>
                 <textarea
                   rows={4}
+                  aria-label="Визуальный промпт"
                   value={activePromptText}
                   onChange={e => setCustomFluxPrompt(e.target.value)}
                   className="w-full bg-[#080c14]/90 border border-white/[0.1] focus:border-emerald-400 rounded-xl p-3.5 text-xs font-mono text-emerald-300 leading-relaxed outline-none"
@@ -4942,15 +4956,15 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => handleGenerateFluxCover(activeSlot)}
-                  disabled={isGeneratingCovers}
+                  onClick={() => isolatedEditing ? handleGenerateProceduralBatchFallback(activeSlot) : void handleGenerateFluxCover(activeSlot)}
+                  disabled={isGeneratingCovers || isSlicingLocalMedia}
                   className="min-h-[44px] btn-primary-action py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   <Wand2 className="w-4 h-4" />
                   <span>
                     {isGeneratingCovers
                       ? buttonQueueStatus || 'Ожидание AI Horde...'
-                      : 'Сгенерировать 2×2 по промпту'}
+                      : isolatedEditing ? 'Создать 4 локальных фона' : 'Сгенерировать 2×2 по промпту'}
                   </span>
                 </button>
                 <button
