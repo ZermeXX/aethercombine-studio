@@ -1203,6 +1203,47 @@ with sync_playwright() as p:
     for slot in icon_profiles: check_badge_icon_profile(slot,True)
     for slot in icon_profiles: check_badge_icon_profile(slot)
     print("CI322_COVER_ICON_CUSTOMIZATION_PASS")
+    pro_profiles={"A":("FORBIDDEN HISTORY","serif","125","18","#f5db91","right","crown"),"B":("SECRET ARCHIVE","mono","95","0","#001122","left","fingerprint"),"C":("ANCIENT WORLD","sans","110","12","#44aaff","right","atom")}
+    pro_extra_ids={}
+    def check_badge_pro(slot,edit=False):
+        cover.locator('[data-cover-slot="'+slot+'"]').click()
+        editor=cover.locator("[data-cover-individual-badge]")
+        picker=editor.get_by_label("Бейдж для оформления")
+        controls=editor.locator("[data-cover-badge-pro]")
+        icon_controls=editor.locator("[data-cover-badge-icon-editor]")
+        assert icon_controls.locator("button[aria-label^='Выбрать иконку ']").count()==60
+        picker.select_option("archive")
+        label,font,scale,radius,end,side,icon=pro_profiles[slot]
+        if edit:
+            controls.get_by_role("button",name="Cinematic Gold",exact=True).click()
+            expect(controls.get_by_label("Градиент бейджа")).to_be_checked()
+            for name,value in (("Надпись бейджа",label),("Размер текста бейджа",scale),("Скругление бейджа",radius),("Второй цвет градиента",end)):
+                controls.get_by_label(name,exact=True).fill(value)
+            controls.get_by_label("Шрифт бейджа").select_option(font)
+            controls.get_by_label("Положение иконки").select_option(side)
+            icon_controls.get_by_label("Иконка бейджа",exact=True).select_option(icon)
+        for name,value in (("Надпись бейджа",label),("Размер текста бейджа",scale),("Скругление бейджа",radius),("Второй цвет градиента",end),("Шрифт бейджа",font),("Положение иконки",side)):
+            expect(controls.get_by_label(name,exact=True)).to_have_value(value)
+        expect(controls.get_by_label("Градиент бейджа")).to_be_checked()
+        expect(editor.locator("[data-cover-individual-preview]")).to_contain_text(label)
+        expect(icon_controls.get_by_label("Иконка бейджа",exact=True)).to_have_value(icon)
+        extras=editor.locator("[data-cover-extra-badges]")
+        if edit:
+            expect(extras.locator("[data-cover-extra-badge]")).to_have_count(0)
+            extras.get_by_role("button",name="Добавить бейдж",exact=False).click()
+            pro_extra_ids[slot]=picker.input_value()
+            assert pro_extra_ids[slot].startswith("extra_")
+            controls.get_by_label("Надпись бейджа").fill("EXTRA "+slot)
+            extras.get_by_label("Позиция дополнительного бейджа").select_option("right")
+        expect(extras.locator("[data-cover-extra-badge]")).to_have_count(1)
+        picker.select_option(pro_extra_ids[slot])
+        expect(controls.get_by_label("Надпись бейджа")).to_have_value("EXTRA "+slot)
+        expect(extras.get_by_label("Позиция дополнительного бейджа")).to_have_value("right")
+    for slot in pro_profiles: check_badge_pro(slot,True)
+    assert len(set(pro_extra_ids.values()))==3
+    for slot in pro_profiles: check_badge_pro(slot)
+    print("CI322_COVER_BADGE_PRO_ISOLATION_PASS")
+
 
 
 
@@ -1399,6 +1440,9 @@ with sync_playwright() as p:
     print("CI322_COVER_INDIVIDUAL_BADGE_RELOAD_PASS")
     for slot in icon_profiles: check_badge_icon_profile(slot)
     print("CI322_COVER_ICON_CUSTOMIZATION_RELOAD_PASS")
+    for slot in pro_profiles: check_badge_pro(slot)
+    print("CI322_COVER_BADGE_PRO_RELOAD_PASS")
+
 
 
     print("CI322_COVER_TYPOGRAPHY_RELOAD_PASS")
