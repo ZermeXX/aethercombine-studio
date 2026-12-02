@@ -25,12 +25,15 @@ export function openProjectDatabase(factory: IDBFactory = indexedDB): Promise<ID
  });
 }
 async function reserveHistoricalProjectIds(db:IDBDatabase,factory:IDBFactory):Promise<void>{
- const art=await new Promise<IDBDatabase>((resolve,reject)=>{
+ const art=await new Promise<IDBDatabase|null>((resolve,reject)=>{
   const req=factory.open('nexus-art-assets-v1');
+  let absent=false;
+  req.onupgradeneeded=event=>{if(event.oldVersion===0){absent=true;req.transaction!.abort();}};
   req.onsuccess=()=>resolve(req.result);
-  req.onerror=()=>reject(req.error);
+  req.onerror=()=>absent?resolve(null):reject(req.error);
   req.onblocked=()=>reject(new Error('Historical Art database blocked'));
  });
+ if(!art)return;
  try{
   const names=['catalogs','usedIds','pendingDeletes'].filter(n=>art.objectStoreNames.contains(n));
   const keys=names.length?await transaction<IDBValidKey[]>(art,names,'readonly',(tx,done)=>{
