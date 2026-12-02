@@ -3914,7 +3914,11 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             </div>
           </div>
 
-          <div className="aether-card rounded-2xl p-3.5 space-y-2.5 border border-white/[0.08] bg-[#0b0f19]/90 backdrop-blur-md">
+          <div data-cover-export-panel aria-label="Экспорт обложки" className="aether-card rounded-2xl p-4 space-y-3 border border-cyan-400/20 bg-[#0b1220]">
+            {isolatedEditing && <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2 min-w-0"><Download aria-hidden="true" className="w-5 h-5 text-cyan-300 shrink-0"/><div><h3 className="text-sm font-bold text-white">Экспорт и публикация</h3><p className="text-[11px] text-white/55">PNG / JPEG · 4K / HD</p></div></div>
+              <span data-cover-export-state role="status" className="text-[11px] font-mono text-cyan-200">{isExportingFormat ? 'Экспорт…' : 'Готово'}</span>
+            </div>}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#f8fafc]">
                 📥 Экспорт обложки • Слот {activeSlot}
@@ -3929,7 +3933,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                 </span>
               )}
             </div>
-            {isolatedEditing&&onProjectReleaseThumbnail&&<button type="button" disabled={Boolean(isExportingFormat)} onClick={()=>{try{const canvas=buildFullResThumbnailCanvas(activeSlot);const url=canvas.toDataURL('image/png');const bytes=atob(url.split(',')[1]);onProjectReleaseThumbnail(new Blob([Uint8Array.from(bytes,c=>c.charCodeAt(0))],{type:'image/png'}));}catch{onNotify('Release thumbnail could not be prepared','error');}}}>Attach active thumbnail to project release</button>}
+            {isolatedEditing&&onProjectReleaseThumbnail&&<button type="button" disabled={Boolean(isExportingFormat)} className="w-full min-h-[44px] rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-400/20 transition disabled:opacity-50" onClick={()=>{try{const canvas=buildFullResThumbnailCanvas(activeSlot);const url=canvas.toDataURL('image/png');const bytes=atob(url.split(',')[1]);onProjectReleaseThumbnail(new Blob([Uint8Array.from(bytes,c=>c.charCodeAt(0))],{type:'image/png'}));}catch{onNotify('Release thumbnail could not be prepared','error');}}}>Attach active thumbnail to project release</button>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
@@ -4001,7 +4005,11 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-7 aether-surface rounded-2xl p-4 sm:p-6 space-y-5 flex flex-col justify-between min-w-0">
+        <div data-cover-preview-panel className="lg:col-span-7 aether-surface rounded-2xl p-4 sm:p-6 space-y-5 flex flex-col justify-between min-w-0">
+          {isolatedEditing && <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div className="flex items-center gap-3 min-w-0"><div className="rounded-lg bg-cyan-400/10 border border-cyan-400/20 p-2"><Eye aria-hidden="true" className="w-5 h-5 text-cyan-300"/></div><div><h3 className="text-base font-bold text-white">Холст обложки</h3><p className="text-xs text-white/55">Предпросмотр композиции · 16:9</p></div></div>
+            <div className="flex flex-wrap gap-2 text-[11px]"><span data-cover-canvas-mode className="rounded-lg border border-white/10 px-2.5 py-1.5 text-white/75">{compareFeedEnabled ? 'Сравнение A/B/C' : 'Вариант '+activeSlot}</span><span className="rounded-lg border border-white/10 px-2.5 py-1.5 text-cyan-200">4K UHD</span></div>
+          </div>}
           {!compareFeedEnabled ? (
             <div className="space-y-4">
               <div className="space-y-3">
@@ -4059,6 +4067,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                   <div className="relative w-full aspect-video rounded-[15px] overflow-hidden bg-[#05080f]">
                     <canvas
                       ref={mainCanvasRef}
+                      data-cover-main-canvas
+                      aria-label={`Предпросмотр обложки ${activeSlot}`}
                       width={1280}
                       height={720}
                       className={`w-full h-full object-contain transition-all duration-200 ${
