@@ -18,7 +18,11 @@ jobs:
           bun-version: latest
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-      - run: bun test
+      - name: CI321 static audit
+        run: python tests/ci321-audit.py
+      - run: |
+          set -o pipefail
+          bun test 2>&1 | tee /tmp/ci321-unit.log
       - run: bun run build
       - name: Cache pinned FFmpeg archive
         uses: actions/cache@v4
@@ -30,6 +34,7 @@ jobs:
         run: bash tests/ci-ensure-ffmpeg.sh
       - name: Browser IndexedDB acceptance
         run: |
+          set -o pipefail
           python -m pip install playwright==1.51.0
           python -m playwright install --with-deps chromium
           mkdir -p /tmp/aether-browser-smoke
@@ -39,10 +44,11 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
-          python tests/browser-storage-smoke.py
+          python tests/browser-storage-smoke.py | tee /tmp/ci321-storage.log
           mkdir -p /tmp/aether-browser-smoke/aethercombine-studio
           cp -r dist/. /tmp/aether-browser-smoke/aethercombine-studio/
-          python tests/browser-ui-isolation.py
+          python tests/browser-ui-isolation.py | tee /tmp/ci321-ui.log
+          python tests/ci321-audit.py /tmp/ci321-unit.log /tmp/ci321-storage.log /tmp/ci321-ui.log
           python tests/browser-connection-hub.py
       - name: Synthetic loop renderer integration
         run: |
