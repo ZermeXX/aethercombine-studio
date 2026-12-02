@@ -81,6 +81,26 @@ export class AssetStore {
    }finally{storage.close();}
   });
  }
+ /** Explicit permanent project deletion followed by Art cleanup. Never purge a live or merely archived catalog. */
+ async deleteArchivedWithArt(project:ProjectRecord,confirmedName:string){
+  if(!validateProject(project)||!project.archived||confirmedName!==project.name)throw new Error('Archive confirmation required');
+  return this.exclusive(async()=>{
+   const db=await openProjectDatabase(),storage=new ProjectStorage(db);
+   try{
+    const current=await storage.getProject(project.workspaceId,project.projectId);
+    if(!current?.archived||current.revision!==project.revision||current.createdAt!==project.createdAt||current.name!==confirmedName)throw new Error('Project revision conflict');
+    await storage.deleteArchivedProject(project.workspaceId,project.projectId,project.revision,confirmedName);
+    // Check the global project key, not a workspace-filtered lookup.
+    const absent=await new Promise<boolean>((resolve,reject)=>{
+     const tx=db.transaction('projects','readonly'),r=tx.objectStore('projects').get(project.projectId);
+     tx.oncomplete=()=>resolve(r.result===undefined);tx.onabort=()=>reject(tx.error);
+    });
+    if(!absent)throw new Error('Project still exists');
+    // Preserve ID history as a tombstone; cleanup is not cross-database atomic.
+    await this.change({...project,archived:false},()=>[]);
+   }finally{storage.close();}
+  });
+ }
  async add(project:ProjectRecord,asset:VisualAsset){if(asset.metadata?.kind==='derivative')throw new Error('Use derivative save');await verifyAssetIntegrity(asset);return this.checkedChange(project,items=>addVisualAsset(items,asset));}
  async addDerivative(project:ProjectRecord,asset:VisualAsset,authorized:()=>boolean){
   if(asset.metadata?.kind!=='derivative')throw new Error('Derivative required');

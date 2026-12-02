@@ -120,7 +120,19 @@ async function main(){
   await reject(store.add(catalogs[0],asset(1)),'asset-limit-or-type');
   await reject(store.add(catalogs[4],asset(1)),'global quota');
   if((await store.list(catalogs[4])).length!==0||(await store.list(catalogs[0])).length!==1)throw new Error('Quota rollback');
+  const quotaCanvas=document.createElement('canvas');quotaCanvas.width=2;quotaCanvas.height=2;
+  const quotaBlob=await new Promise<Blob>((resolve,reject)=>quotaCanvas.toBlob(b=>b?resolve(b):reject(new Error('encode'))));
+  const quotaFile=new File([quotaBlob],'restore.png',{type:'image/png'});
+  const quotaItem={id:crypto.randomUUID(),file:quotaFile,category:'image' as const,metadata:await createAssetMetadata(quotaFile)};
+  const quotaBackup=await createArtBackup(catalogs[4],[quotaItem],[quotaItem.id]);
+  const quotaInput=new Blob([JSON.stringify(quotaBackup)]);
+  await reject(store.restoreBackup(catalogs[4],quotaInput,()=>true),'global quota');
+  if((await store.list(catalogs[4])).length||(await store.exportBackup(catalogs[4])).content.usedIds.length)throw new Error('Restore quota leaked data or IDs');
   await store.remove(catalogs[0],full.id);
+  await store.restoreBackup(catalogs[4],quotaInput,()=>true);
+  if((await store.list(catalogs[4]))[0]?.metadata?.sha256!==quotaItem.metadata.sha256)throw new Error('Restore quota recovery failed');
+  await store.remove(catalogs[4],quotaItem.id);
+  console.log('CI321_ART_RESTORE_QUOTA_BROWSER_PASS');
   await store.add(catalogs[4],asset(1));
   if((await store.list(catalogs[4])).length!==1)throw new Error('Global quota recovery');
   await store.add(catalogs[0],asset(32*mib-1));
@@ -263,6 +275,18 @@ async function main(){
    finally{ProjectStorage.prototype.getProject=read;}
    if(!restoreObserved||(await lifecycle.list(raceTarget)).length)throw new Error('Restore compensation failed');
    console.log('CI321_ART_RESTORE_BROWSER_PASS');
+   const liveAgain=await registry.restoreProject(archived.workspaceId,archived.projectId,archived.revision);
+   if((await lifecycle.lifecycleSnapshot(liveAgain))[0]?.metadata?.sha256!==original.metadata.sha256)throw new Error('Archive restore lost original');
+   await reject(lifecycle.deleteArchivedWithArt(liveAgain,liveAgain.name),'Archive confirmation required');
+   const archivedAgain=await registry.archiveProject(liveAgain.workspaceId,liveAgain.projectId,liveAgain.revision);
+   await reject(lifecycle.deleteArchivedWithArt(archivedAgain,'wrong'),'Archive confirmation required');
+   await reject(lifecycle.deleteArchivedWithArt(archived,archived.name),'Project revision conflict');
+   await reject(lifecycle.deleteArchivedWithArt({...archivedAgain,workspaceId:other.workspaceId},archivedAgain.name),'Project revision conflict');
+   if((await lifecycle.lifecycleSnapshot(archivedAgain)).length!==1)throw new Error('Rejected deletion changed catalog');
+   await lifecycle.deleteArchivedWithArt(archivedAgain,archivedAgain.name);
+   if(await registry.getProject(owner.workspaceId,owner.projectId)||(await lifecycle.list(owner)).length||(await lifecycle.list(target)).length!==1)throw new Error('Permanent deletion isolation failed');
+   await reject(lifecycle.exportBackup(archivedAgain),'Project revision conflict');
+   console.log('CI321_ART_ARCHIVE_DELETE_BROWSER_PASS');
   }finally{await lifecycle.clear(target);await lifecycle.clear(raceTarget);}
  }finally{try{await lifecycle.clear(owner);await lifecycle.clear(other);}finally{lifecycle.close();registry.close();}}
  document.body.textContent='BROWSER_STORAGE_PASS';
