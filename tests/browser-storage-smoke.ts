@@ -296,6 +296,31 @@ async function main(){
    try{await reject(lifecycle.deleteArchivedWithArt(archivedAgain,archivedAgain.name),'Simulated crash');}
    finally{hook.recoverOne=originalRecover;}
    if(await registry.getProject(owner.workspaceId,owner.projectId)||(await lifecycle.list(owner)).length!==1)throw new Error('Crash fixture failed');
+   // Abort the actual catalog transaction after its write is queued.
+   const raw=(lifecycle as unknown as {db:IDBDatabase}).db;
+   const nativeTransaction=raw.transaction.bind(raw);
+   let injected=false;
+   raw.transaction=((...args:Parameters<IDBDatabase['transaction']>)=>{
+    const tx=nativeTransaction(...args);
+    if(!injected&&args[1]==='readwrite'&&Array.from(tx.objectStoreNames).includes('catalogs')){
+     injected=true;
+     const store=tx.objectStore('catalogs');
+     const put=store.put.bind(store);
+     store.put=((...values:Parameters<IDBObjectStore['put']>)=>{
+      const request=put(...values);
+      request.addEventListener('success',()=>tx.abort());
+      return request;
+     }) as IDBObjectStore['put'];
+     const objectStore=tx.objectStore.bind(tx);
+     tx.objectStore=(name:string)=>name==='catalogs'?store:objectStore(name);
+    }
+    return tx;
+   }) as IDBDatabase['transaction'];
+   let aborted=false;
+   try{await lifecycle.recoverPendingDeletes();}catch{aborted=true;}
+   finally{raw.transaction=nativeTransaction;}
+   if(!injected||!aborted||(await lifecycle.list(owner)).length!==1)throw new Error('Cleanup abort did not preserve catalog');
+   console.log('CI321_ART_CLEANUP_ABORT_PASS');
    const recovery=await AssetStore.open();
    try{
     await Promise.all([recovery.recoverPendingDeletes(),lifecycle.recoverPendingDeletes()]);
