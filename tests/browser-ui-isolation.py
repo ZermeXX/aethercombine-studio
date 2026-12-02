@@ -1119,6 +1119,33 @@ with sync_playwright() as p:
     for slot in badge_fills: check_badge_fill(slot,True)
     for slot in badge_fills: check_badge_fill(slot)
     print("CI322_COVER_BADGE_FILL_ISOLATION_PASS")
+    individual_profiles={
+        "A":{"history":("#aa1100","#ffffff","#22ff00","100","4"),"custom":("#222222","#ffcc00","#ff0000","30","0")},
+        "B":{"history":("#1133aa","#eeeeee","#00ffff","65","3"),"custom":("#551122","#ffffff","#ff55aa","85","2")},
+        "C":{"history":("#008855","#ffffff","#aa00ff","40","6"),"custom":("#552288","#ffffff","#ffffff","90","1")}
+    }
+    individual_labels=("Индивидуальный цвет: Фон","Индивидуальный цвет: Текст","Индивидуальный цвет: Рамка","Индивидуальная непрозрачность","Индивидуальная толщина рамки")
+    def check_individual_badges(slot,edit=False):
+        cover.locator('[data-cover-slot="'+slot+'"]').click()
+        editor=cover.locator("[data-cover-individual-badge]")
+        chooser=editor.get_by_label("Бейдж для оформления")
+        for badge,values in individual_profiles[slot].items():
+            chooser.select_option(badge)
+            for label,value in zip(individual_labels,values):
+                control=editor.get_by_label(label,exact=True)
+                if edit: control.fill(value)
+                expect(control).to_have_value(value)
+        chooser.select_option("archive")
+        for label,value in zip(individual_labels,(badge_fills[slot][0],badge_fills[slot][1],"#f59e0b",badge_fills[slot][2],"2")):
+            expect(editor.get_by_label(label,exact=True)).to_have_value(value)
+        if edit:
+            editor.get_by_label(individual_labels[0],exact=True).fill("#abcdef")
+            editor.get_by_role("button",name="Вернуть общий стиль").click()
+            expect(editor.get_by_label(individual_labels[0],exact=True)).to_have_value(badge_fills[slot][0])
+    for slot in individual_profiles: check_individual_badges(slot,True)
+    for slot in individual_profiles: check_individual_badges(slot)
+    print("CI322_COVER_INDIVIDUAL_BADGE_ISOLATION_PASS")
+
     print("CI322_COVER_TYPOGRAPHY_ISOLATION_PASS")
 
     # Encode real, distinguishable video frames using the pinned FFmpeg on the runner.
@@ -1308,6 +1335,9 @@ with sync_playwright() as p:
         check_cover_profile(slot,profile)
     for slot in badge_fills: check_badge_fill(slot)
     print("CI322_COVER_BADGE_FILL_RELOAD_PASS")
+    for slot in individual_profiles: check_individual_badges(slot)
+    print("CI322_COVER_INDIVIDUAL_BADGE_RELOAD_PASS")
+
     print("CI322_COVER_TYPOGRAPHY_RELOAD_PASS")
     page.get_by_role("button",name="Open native Voice Studio").click()
     expect(page.locator("#voice_lang_select")).to_have_value("English UK")
