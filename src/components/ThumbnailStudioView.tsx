@@ -1902,6 +1902,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
     const cfg = slotConfigs[activeSlot];
     const tempImg = new Image();
     tempImg.onload = () => {
+      if (!imageModuleLive.current) return;
       const offscreen = document.createElement('canvas');
       offscreen.width = 3840;
       offscreen.height = 2160;
@@ -2416,7 +2417,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
     canvas: HTMLCanvasElement,
     initialQuality: number = 0.95
   ): Promise<{ blob: Blob; quality: number } | null> => {
-    const MAX_YT_THUMB_BYTES = Math.floor(1.95 * 1024 * 1024);
+    const MAX_YT_THUMB_BYTES = 1_950_000;
     let bestBlob = await canvasToBlobAsync(canvas, 'image/jpeg', initialQuality);
     let bestQ = initialQuality;
     if (!bestBlob || bestBlob.size > MAX_YT_THUMB_BYTES) {
@@ -2486,11 +2487,11 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         const hdQuant = buildDownsampled720pCanvas(full4K, true);
         blob = await canvasToBlobAsync(hdQuant, 'image/png');
       }
+      if (!imageModuleLive.current) return;
       if (!blob) {
         onNotify(`Не удалось экспортировать ${formatLabel} для слота ${slot}.`, 'error');
         return;
       }
-      if (!imageModuleLive.current) return;
       const sizeText = formatBytesLabel(blob.size);
       triggerBlobDownload(blob, filename);
       setLastExportReport(prev => ({ ...prev, [slot]: { formatLabel, filename, sizeText } }));
@@ -2512,6 +2513,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         const slot = slots[i];
         setBatchExportStatus(`Рендер 4K и сжатие ${slot} (${i + 1}/3)...`);
         await new Promise(resolve => window.setTimeout(resolve, 25));
+        if (!imageModuleLive.current) return;
         const offscreen = buildFullResThumbnailCanvas(slot);
         const result = await compressCanvasToYouTubeJpeg(offscreen);
         if (!imageModuleLive.current) return;
@@ -2725,13 +2727,14 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  handleAttachToYoutubeRelease(zoomedVariantIdx);
+                  if (isolatedEditing) handleSelectBatchVariant(zoomedVariantIdx, activeSlot);
+                  else handleAttachToYoutubeRelease(zoomedVariantIdx);
                   setZoomedVariantIdx(null);
                 }}
                 className="min-h-[44px] bg-white/[0.06] hover:bg-white/[0.12] border border-cyan-400/40 text-cyan-300 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 cursor-pointer"
               >
                 <Link2 className="w-4 h-4" />
-                <span>Привязать к YouTube релизу</span>
+                <span>{isolatedEditing ? `Применить к варианту ${activeSlot}` : 'Привязать к YouTube релизу'}</span>
               </button>
               <button
                 type="button"
