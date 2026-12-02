@@ -3109,7 +3109,11 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             </button>
           </div>
 
-          <div className="aether-card rounded-2xl p-4 space-y-4 border border-white/[0.08] bg-[#0b0f19]/90 backdrop-blur-md">
+          <div data-cover-typography className="aether-card rounded-2xl p-4 space-y-4 border border-cyan-400/20 bg-[#0b1220]">
+            {isolatedEditing && <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h3 className="text-sm font-bold text-white">Типографика и заголовки</h3><p className="text-xs text-white/60">Две строки · цвет · масштаб · композиция</p></div>
+              <span data-cover-typography-slot className="rounded-lg border border-cyan-400/25 px-3 py-1.5 text-xs text-cyan-200">Вариант {activeSlot}</span>
+            </div>}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2 min-w-0">
                 <Type className="w-4 h-4 text-amber-400 shrink-0" />
@@ -3186,6 +3190,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
               </div>
               <input
                 type="text"
+                aria-label="Верхняя строка заголовка"
+                data-cover-title-line="top"
                 value={activeConfig.topText}
                 onChange={e =>
                   updateSlotLines(activeSlot, e.target.value.toUpperCase(), activeConfig.bottomText)
@@ -3201,6 +3207,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     return (
                       <motion.button
                         key={`top-swatch-${swatch.id}`}
+                        aria-pressed={isSelected}
                         type="button"
                         whileTap={{ scale: 0.94 }}
                         onClick={() =>
@@ -3247,7 +3254,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                   min={40}
                   max={180}
                   step={2}
-                  value={activeConfig.hookLayout.topScalePct}
+                  aria-label="Размер строки 1"
+                    value={activeConfig.hookLayout.topScalePct}
                   onChange={e => {
                     const val = Number(e.target.value);
                     updateSlotConfig(activeSlot, prev => ({
@@ -3277,6 +3285,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
               </div>
               <input
                 type="text"
+                aria-label="Нижняя строка заголовка"
+                data-cover-title-line="bottom"
                 value={activeConfig.bottomText}
                 onChange={e =>
                   updateSlotLines(activeSlot, activeConfig.topText, e.target.value.toUpperCase())
@@ -3300,6 +3310,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       return (
                         <motion.button
                           key={`bottom-swatch-${swatch.id}`}
+                          aria-pressed={isSelected}
                           type="button"
                           whileTap={{ scale: 0.94 }}
                           onClick={() =>
@@ -3358,6 +3369,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     min={40}
                     max={180}
                     step={2}
+                    aria-label="Размер строки 2"
                     value={activeConfig.hookLayout.bottomScalePct}
                     onChange={e => {
                       const val = Number(e.target.value);
@@ -3444,6 +3456,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     return (
                       <motion.button
                         key={corner.id}
+                        aria-pressed={isActive}
                         type="button"
                         whileTap={{ scale: 0.96 }}
                         onClick={() =>
@@ -3477,6 +3490,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     min={6}
                     max={94}
                     step={0.5}
+                    aria-label="Позиция X"
                     value={activeConfig.hookLayout.xPct}
                     onChange={e => {
                       const val = Number(e.target.value);
@@ -3500,6 +3514,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     min={8}
                     max={92}
                     step={0.5}
+                    aria-label="Позиция Y"
                     value={activeConfig.hookLayout.yPct}
                     onChange={e => {
                       const val = Number(e.target.value);
@@ -3524,6 +3539,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     min={-6}
                     max={6}
                     step={0.5}
+                    aria-label="Наклон заголовка"
                     value={activeConfig.hookLayout.blockTiltDeg}
                     onChange={e => {
                       const val = Number(e.target.value);
@@ -3547,6 +3563,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     min={70}
                     max={160}
                     step={2}
+                    aria-label="Межстрочный интервал"
                     value={activeConfig.hookLayout.lineSpacingPct}
                     onChange={e => {
                       const val = Number(e.target.value);
@@ -3561,18 +3578,20 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
               </div>
             </div>
 
-            <div className="rounded-xl p-3.5 space-y-3 bg-[#111827]/80 border border-white/[0.08]">
+            <div data-cover-badges className="rounded-xl p-3.5 space-y-3 bg-[#111827]/80 border border-white/[0.08]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#f8fafc] flex items-center gap-1.5">
                   <Tag className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span>Верхние капсулы-бейджи ({activeSlot})</span>
+                  <span>{isolatedEditing ? "Бейджи и метки" : "Верхние капсулы-бейджи"} ({activeSlot})</span>
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="text-[10.5px] font-mono font-bold text-[#FACC15] bg-[#090D16] border border-amber-400/35 px-2 py-0.5 rounded-md tabular-nums">
-                    Включено: {enabledPresetsCount} / 20
+                    Включено: {enabledPresetsCount} / {BADGE_PRESETS_CONFIG.length}
                   </span>
                   <button
                     type="button"
+                    aria-label="Показать бейджи"
+                    aria-pressed={activeConfig.badgesEnabled}
                     onClick={() =>
                       updateSlotConfig(activeSlot, prev => ({
                         ...prev,
@@ -3595,10 +3614,11 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
+                      aria-label="Поиск бейджей"
                       value={badgeFilterQuery}
                       onChange={e => setBadgeFilterQuery(e.target.value)}
                       placeholder="Фильтр бейджей…"
-                      className="flex-1 min-h-[34px] bg-[#0b0f19] border border-white/[0.1] focus:border-amber-400 rounded-lg px-2.5 py-1 text-xs text-[#f8fafc] placeholder:text-white/40 outline-none"
+                      className="flex-1 min-w-0 min-h-[34px] bg-[#0b0f19] border border-white/[0.1] focus:border-amber-400 rounded-lg px-2.5 py-1 text-xs text-[#f8fafc] placeholder:text-white/40 outline-none"
                     />
                     <button
                       type="button"
@@ -3679,6 +3699,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                       <input
                         type="text"
+                        aria-label="Текст собственного бейджа"
                         value={activeConfig.customBadgeText}
                         onChange={e => {
                           const val = e.target.value.toUpperCase();
@@ -3741,6 +3762,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       min={60}
                       max={150}
                       step={2}
+                      aria-label="Размер бейджей"
                       value={activeConfig.badgeScalePct}
                       onChange={e => {
                         const val = Number(e.target.value);
