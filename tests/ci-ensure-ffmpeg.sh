@@ -1,29 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Published release asset digest from GitHub REST API; never use mutable latest.
-version='ffmpeg-N-129419-gf45a79f629-linux64-gpl'
-url="https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2026-12-01-04-42/$version.tar.xz"
-sha256='faef0e50a3139266f578d07be1fe7938778ff24c00441e0e6a8f69c82d4b550c'
+version='6.1.1'
+base='https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1'
 [[ "$(uname -s)" == Linux && "$(uname -m)" == x86_64 ]]
 cache="${RUNNER_TEMP:?}/studio-ffmpeg-cache"
 mkdir -p "$cache"
-archive="$cache/$version.tar.xz"
-check() { printf '%s  %s\n' "$sha256" "$1" | sha256sum --check --status; }
 work=$(mktemp -d "$RUNNER_TEMP/studio-ffmpeg.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-if [[ -f "$archive" ]] && check "$archive"; then
-  echo FFMPEG_CACHE_HIT_VERIFIED
-else
-  rm -f "$archive"
-  echo FFMPEG_CACHE_MISS
-  curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 --retry 2 --retry-delay 2 --retry-max-time 360 "$url" -o "$work/archive.tar.xz"
-  check "$work/archive.tar.xz"
-  mv "$work/archive.tar.xz" "$archive"
-fi
-check "$archive"
-tar -xJf "$archive" -C "$work" --no-same-owner --no-same-permissions "$version/bin/ffmpeg" "$version/bin/ffprobe"
 bin=$(mktemp -d "$RUNNER_TEMP/studio-ffmpeg-bin.XXXXXX")
-install -m 0755 "$work/$version/bin/ffmpeg" "$work/$version/bin/ffprobe" "$bin/"
+prepare() {
+  local tool="$1" sha256="$2" archive="$cache/$1-linux-x64-$version.gz"
+  if [[ -f "$archive" ]] && printf '%s  %s\n' "$sha256" "$archive" | sha256sum --check --status; then
+    echo "FFMPEG_CACHE_HIT_VERIFIED $tool"
+  else
+    rm -f "$archive"
+    echo "FFMPEG_CACHE_MISS $tool"
+    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 --retry 2 --retry-delay 2 --retry-max-time 360 "$base/$tool-linux-x64.gz" -o "$work/$tool.gz"
+    printf '%s  %s\n' "$sha256" "$work/$tool.gz" | sha256sum --check
+    mv "$work/$tool.gz" "$archive"
+  fi
+  printf '%s  %s\n' "$sha256" "$archive" | sha256sum --check
+  gzip -dc "$archive" > "$bin/$tool"
+  chmod 0755 "$bin/$tool"
+  "$bin/$tool" -version > "$work/$tool-version.txt"
+  grep -E "^$tool version (n)?6\\.1\\.1([ -]|$)" "$work/$tool-version.txt"
+}
+prepare ffmpeg bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa
+prepare ffprobe 25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067
 "$bin/ffmpeg" -version
 "$bin/ffprobe" -version
 "$bin/ffmpeg" -v error -f lavfi -i color=c=blue:s=64x64:r=24 -f lavfi -i sine=frequency=440 -t 0.2 -c:v libx264 -pix_fmt yuv420p -c:a aac "$work/probe.mp4"
