@@ -813,6 +813,34 @@ with sync_playwright() as p:
     expect(page.get_by_text("Native image saved: C",exact=True)).to_be_visible()
     expect(page.get_by_alt_text("Stored project image C")).to_be_visible()
     print("NATIVE_THUMBNAIL_COPY_PASS")
+    # Hold the first IndexedDB asset read during a native refresh, then fail it.
+    old_urls=page.evaluate("""() => Object.fromEntries(['A','B','C'].map(s=>[s,document.querySelector('img[alt="Stored project image '+s+'"]').src]))""")
+    page.evaluate("""() => {
+        const original=IDBObjectStore.prototype.get;
+        window.ci322ReadHeld=false;
+        window.ci322RestoreRead=()=>{IDBObjectStore.prototype.get=original;};
+        IDBObjectStore.prototype.get=function(key){
+            const request=original.call(this,key);
+            if(this.name==='project_assets' && this.transaction.mode==='readonly' && !window.ci322ReadHeld){
+                window.ci322ReadHeld=true;
+                this.transaction.abort();
+            }
+            return request;
+        };
+    }""")
+    try:
+        page.get_by_label("Native thumbnail background").set_input_files({"name":"refresh-failure.png","mimeType":"image/png","buffer":png})
+        expect(page.get_by_text("Image recovery failed",exact=True)).to_be_visible()
+        assert page.evaluate("""async urls=>{for(const url of Object.values(urls)){try{if(!(await fetch(url)).ok)return false;}catch{return false;}}return true;}""",old_urls)
+        for slot,url in old_urls.items():
+            expect(page.get_by_alt_text("Stored project image "+slot)).to_have_attribute("src",url)
+    finally:
+        page.evaluate("window.ci322RestoreRead()")
+    page.get_by_label("Native thumbnail background").set_input_files({"name":"refresh-recovery.png","mimeType":"image/png","buffer":png})
+    page.wait_for_function("""urls=>Object.entries(urls).every(([slot,url])=>document.querySelector('img[alt="Stored project image '+slot+'"]')?.src!==url)""",arg=old_urls)
+    assert page.evaluate("""async urls=>{for(const url of Object.values(urls)){try{await fetch(url);return false;}catch{}}return true;}""",old_urls)
+    print("CI322_COVER_BLOB_LIFECYCLE_PASS")
+
     page.get_by_role("tab",name="Вариант C",exact=False).click()
     expect(page.get_by_role("button",name="Remove native thumbnail C")).to_be_visible()
     # Force only programmatically created images to fail decoding; stored DOM previews remain intact.
