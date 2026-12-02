@@ -1108,6 +1108,17 @@ with sync_playwright() as p:
         check_cover_profile(slot,profile,edit=True)
     for slot,profile in cover_profiles.items():
         check_cover_profile(slot,profile)
+    badge_fills={"A":("#f59e0b","#0a0e18","100"),"B":("#991b1b","#ffffff","75"),"C":("#1d4ed8","#ffffff","40")}
+    def check_badge_fill(slot, edit=False):
+        cover.locator('[data-cover-slot="'+slot+'"]').click()
+        fill=cover.locator("[data-cover-badge-fill]")
+        for name,value in zip(("Цвет заливки бейджей","Цвет текста бейджей","Непрозрачность заливки бейджей"),badge_fills[slot]):
+            control=fill.get_by_label(name,exact=True)
+            if edit: control.fill(value)
+            expect(control).to_have_value(value)
+    for slot in badge_fills: check_badge_fill(slot,True)
+    for slot in badge_fills: check_badge_fill(slot)
+    print("CI322_COVER_BADGE_FILL_ISOLATION_PASS")
     print("CI322_COVER_TYPOGRAPHY_ISOLATION_PASS")
 
     # Encode real, distinguishable video frames using the pinned FFmpeg on the runner.
@@ -1295,6 +1306,8 @@ with sync_playwright() as p:
     expect(cover).to_be_visible()
     for slot,profile in cover_profiles.items():
         check_cover_profile(slot,profile)
+    for slot in badge_fills: check_badge_fill(slot)
+    print("CI322_COVER_BADGE_FILL_RELOAD_PASS")
     print("CI322_COVER_TYPOGRAPHY_RELOAD_PASS")
     page.get_by_role("button",name="Open native Voice Studio").click()
     expect(page.locator("#voice_lang_select")).to_have_value("English UK")
