@@ -283,7 +283,26 @@ async function main(){
    await reject(lifecycle.deleteArchivedWithArt(archived,archived.name),'Project revision conflict');
    await reject(lifecycle.deleteArchivedWithArt({...archivedAgain,workspaceId:other.workspaceId},archivedAgain.name),'Project revision conflict');
    if((await lifecycle.lifecycleSnapshot(archivedAgain)).length!==1)throw new Error('Rejected deletion changed catalog');
-   await lifecycle.deleteArchivedWithArt(archivedAgain,archivedAgain.name);
+   // Simulate a crash after durable journal and project deletion, before Art cleanup.
+   const originalRecover=(lifecycle as unknown as {recoverOne: (...args:any[])=>Promise<void>}).recoverOne;
+   const hook=lifecycle as unknown as {recoverOne: (...args:any[])=>Promise<void>};
+   hook.recoverOne=async()=>{throw new Error('Simulated crash');};
+   try{await reject(lifecycle.deleteArchivedWithArt(archivedAgain,archivedAgain.name),'Simulated crash');}
+   finally{hook.recoverOne=originalRecover;}
+   if(await registry.getProject(owner.workspaceId,owner.projectId)||(await lifecycle.list(owner)).length!==1)throw new Error('Crash fixture failed');
+   const recovery=await AssetStore.open();
+   try{
+    await Promise.all([recovery.recoverPendingDeletes(),lifecycle.recoverPendingDeletes()]);
+    if((await recovery.list(owner)).length)throw new Error('Orphan recovery failed');
+    const history=await new Promise<string[]>((resolve,reject)=>{
+     const r=indexedDB.open('nexus-art-assets-v1',3);
+     r.onerror=()=>reject(r.error);
+     r.onsuccess=()=>{const db=r.result,tx=db.transaction('usedIds','readonly'),q=tx.objectStore('usedIds').get(JSON.stringify([owner.workspaceId,owner.projectId]));tx.oncomplete=()=>{db.close();resolve(q.result??[]);};tx.onabort=()=>{db.close();reject(tx.error);};};
+    });
+    if(!history.includes(original.id)||!history.includes(derived.id))throw new Error('Recovery lost ID history');
+    console.log('CI321_ART_CRASH_RECOVERY_PASS');
+    console.log('CI321_ART_ID_HISTORY_RECOVERY_PASS');
+   }finally{recovery.close();}
    if(await registry.getProject(owner.workspaceId,owner.projectId)||(await lifecycle.list(owner)).length||(await lifecycle.list(target)).length!==1)throw new Error('Permanent deletion isolation failed');
    await reject(lifecycle.exportBackup(archivedAgain),'Project revision conflict');
    console.log('CI321_ART_ARCHIVE_DELETE_BROWSER_PASS');
