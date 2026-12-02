@@ -2416,7 +2416,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         bestQ = 0.15;
       }
     }
-    return bestBlob ? { blob: bestBlob, quality: bestQ } : null;
+    return bestBlob && bestBlob.size <= MAX_YT_THUMB_BYTES ? { blob: bestBlob, quality: bestQ } : null;
   };
 
   const triggerBlobDownload = (blob: Blob, filename: string) => {
@@ -2466,10 +2466,13 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         onNotify(`Не удалось экспортировать ${formatLabel} для слота ${slot}.`, 'error');
         return;
       }
+      if (!imageModuleLive.current) return;
       const sizeText = formatBytesLabel(blob.size);
       triggerBlobDownload(blob, filename);
       setLastExportReport(prev => ({ ...prev, [slot]: { formatLabel, filename, sizeText } }));
       onNotify(`✅ ${filename} скачан • ${sizeText}`, 'success');
+    } catch {
+      if (imageModuleLive.current) onNotify('Не удалось экспортировать обложку.', 'error');
     } finally {
       setIsExportingFormat(null);
     }
@@ -2487,6 +2490,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         await new Promise(resolve => window.setTimeout(resolve, 25));
         const offscreen = buildFullResThumbnailCanvas(slot);
         const result = await compressCanvasToYouTubeJpeg(offscreen);
+        if (!imageModuleLive.current) return;
         if (result) {
           triggerBlobDownload(result.blob, slotFilenames[slot]);
           summaryParts.push(`${slot}: ${formatBytesLabel(result.blob.size)}`);
@@ -2503,6 +2507,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
       } else {
         onNotify('Часть обложек не удалось экспортировать.', 'error');
       }
+    } catch {
+      if (imageModuleLive.current) onNotify('Не удалось экспортировать комплект обложек.', 'error');
     } finally {
       setBatchExportStatus('');
       setIsExportingFormat(null);
