@@ -15,10 +15,15 @@ export function ProjectImagePanel({storage,scope,onUrls,acquireWrite,releaseWrit
    for(const slot of ['A','B','C','art'] as const){const asset=await storage.getAsset(scope.workspaceId,scope.projectId,'project-image:'+slot);if(asset)next[slot]=URL.createObjectURL(asset.blob);}
    const release=await storage.getAsset(scope.workspaceId,scope.projectId,'release-thumbnail');if(release)next.release=URL.createObjectURL(release.blob);
    if(cancelled){Object.values(next).forEach(URL.revokeObjectURL);return;}
-   owned.current=next;setUrls(next);onUrls(next);
+   const previous=owned.current;owned.current=next;setUrls(next);onUrls(next);
+   Object.values(previous).forEach(URL.revokeObjectURL);
   }catch{Object.values(next).forEach(URL.revokeObjectURL);if(!cancelled)setMessage('Image recovery failed');}finally{if(!cancelled)setLoading(false);}})();
-  return()=>{cancelled=true;live.current=false;Object.values(owned.current).forEach(URL.revokeObjectURL);owned.current={};};
+  return()=>{cancelled=true;};
  },[storage,scope.workspaceId,scope.projectId,refresh]);
+ useEffect(()=>{
+  live.current=true;
+  return()=>{live.current=false;Object.values(owned.current).forEach(URL.revokeObjectURL);owned.current={};};
+ },[storage,scope.workspaceId,scope.projectId]);
  async function attach(slot:ImageSlot,file:File){
   if(!acquireWrite())return;setMessage('');
   try{
