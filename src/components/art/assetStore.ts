@@ -107,10 +107,35 @@ export class AssetStore {
   });
   await this.journal(key);
  }
+ /** Reserve surviving historical Art scopes before journal cleanup. Never overwrite a tombstone. */
+ private async reserveHistoricalScopes(db:IDBDatabase){
+  const keys=await new Promise<IDBValidKey[]>((resolve,reject)=>{
+   const tx=this.db.transaction(['catalogs','usedIds','pendingDeletes'],'readonly');
+   const requests=['catalogs','usedIds','pendingDeletes'].map(name=>tx.objectStore(name).getAllKeys());
+   tx.oncomplete=()=>resolve(requests.flatMap(r=>r.result));
+   tx.onabort=()=>reject(tx.error??new Error('Historical scope scan aborted'));
+  });
+  const ids=new Set<string>();
+  for(const key of keys){
+   if(typeof key!=='string')throw new Error('Invalid historical scope');
+   const scope=JSON.parse(key);
+   if(!Array.isArray(scope)||scope.length!==2||typeof scope[1]!=='string'||!scope[1])throw new Error('Invalid historical scope');
+   ids.add(scope[1]);
+  }
+  await new Promise<void>((resolve,reject)=>{
+   const tx=db.transaction(['projects','metadata'],'readwrite'),projects=tx.objectStore('projects'),metadata=tx.objectStore('metadata');
+   for(const id of ids){
+    const key='project-identity:'+id,existing=metadata.get(key),live=projects.get(id);
+    live.onsuccess=()=>{if(existing.result===undefined)metadata.add({key,deleted:live.result===undefined});};
+   }
+   tx.oncomplete=()=>resolve();
+   tx.onabort=()=>reject(tx.error??new Error('Historical identity reservation aborted'));
+  });
+ }
  async recoverPendingDeletes(){
   return this.exclusive(async()=>{
    const db=await openProjectDatabase();
-   try{for(const project of await this.pending()){if(!validateProject(project)||!project.archived)throw new Error('Invalid Art deletion journal');await this.recoverOne(db,project);}}finally{db.close();}
+   try{await this.reserveHistoricalScopes(db);for(const project of await this.pending()){if(!validateProject(project)||!project.archived)throw new Error('Invalid Art deletion journal');await this.recoverOne(db,project);}}finally{db.close();}
   });
  }
  /** Journal before deletion; only an absent global project key permits cleanup. */
