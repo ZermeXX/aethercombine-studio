@@ -4438,13 +4438,13 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         </div>
       </div>
 
-      <div className="aether-surface rounded-2xl p-5 sm:p-6 space-y-4">
+      <div data-cover-gallery className="aether-surface rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
           <div className="flex items-center gap-2.5">
             <Grid className="w-5 h-5 text-cyan-400 shrink-0" />
             <div>
               <h3 className="text-sm font-bold text-[#f8fafc] uppercase tracking-wider">
-                Галерея сцен и обложек 2×2 (Flux.1 • 16:9)
+                {isolatedEditing ? "Галерея сцен и локальных фонов" : "Галерея сцен и обложек 2×2 (Flux.1 • 16:9)"}
               </h3>
               <p className="text-xs text-white/55">
                 {isolatedEditing ? "Выберите кадр для активного варианта проекта." : "Выберите любую карточку для установки в мастер-слот"}
@@ -4455,6 +4455,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <input
               ref={localMediaInputRef}
+              aria-label="Cover local media"
               type="file"
               accept="video/*,image/png,image/jpeg,image/webp,.mp4,.mov,.webm,.png,.jpg,.jpeg"
               onChange={handleSliceLocalMediaToGrid}
@@ -4481,7 +4482,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             >
               <span>🎨 4 локальных фона</span>
             </button>
-            <button
+            {!isolatedEditing && <button
               type="button"
               onClick={() => handleGenerateFluxCover(activeSlot)}
               disabled={isGeneratingCovers || isSlicingLocalMedia}
@@ -4499,9 +4500,10 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     ? 'Cloudflare Flux (2×2)'
                     : 'Flux.1 AI Horde (2×2)'}
               </span>
-            </button>
+            </button>}
           </div>
         </div>
+        {isolatedEditing && <div className="flex flex-wrap gap-2 text-xs text-white/65"><span className="rounded-lg border border-white/10 px-3 py-2" data-cover-gallery-count>Кадры: {batchVariants.length}</span><span className="rounded-lg border border-cyan-400/25 px-3 py-2 text-cyan-200" data-cover-gallery-target>Вариант {activeSlot}</span><span className="rounded-lg border border-white/10 px-3 py-2">Временная галерея · выбранный фон сохраняется в проекте</span></div>}
 
         {generationError && (
           <div
@@ -4572,6 +4574,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                 <div
                   key={`grid-variant-${index}`}
                   data-index={index}
+                  data-cover-scene={index}
                   onClick={e => {
                     const target = e.target as HTMLElement | null;
                     if (target && target.tagName.toLowerCase() === 'a') return;
@@ -4637,11 +4640,12 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       </span>
                       {isMaster && (
                         <span className="text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-400/35 px-2 py-0.5 rounded-full shrink-0">
-                          MASTER
+                          {isolatedEditing ? "ВЫБРАН" : "MASTER"}
                         </span>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {isolatedEditing && <button type="button" data-cover-apply-scene={index} onClick={e=>{e.stopPropagation();handleSelectBatchVariant(index,activeSlot);}} className="min-h-[40px] rounded-xl border border-cyan-400/35 bg-cyan-400/10 px-3 py-2 text-xs font-semibold text-cyan-100">В вариант {activeSlot}</button>}
                       <button
                         type="button"
                         onClick={e => {
@@ -4665,7 +4669,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                         <Download className="w-3.5 h-3.5" />
                         <span>📥 Скачать 4K</span>
                       </button>
-                      <button
+                      {!isolatedEditing && <button
                         type="button"
                         onClick={e => {
                           e.stopPropagation();
@@ -4679,7 +4683,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>{isAttached ? '✓ В релизе' : 'В релиз'}</span>
-                      </button>
+                      </button>}
                     </div>
                   </div>
                 </div>
