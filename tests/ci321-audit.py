@@ -38,6 +38,8 @@ CI321_ART_MULTITAB_LOCK_PASS
 CI319_ART_EXPORT_RACE_BROWSER_PASS
 CI320_ART_LIFECYCLE_BROWSER_PASS
 """.split()
+COVER_MARKERS = ["CI322_COVER_DECODE_INVALIDATION_PASS", "CI322_COVER_BLOB_LIFECYCLE_PASS"]
+MARKERS += COVER_MARKERS
 
 OLD = re.compile(r"""open\s*\(\s*['"]nexus-art-assets-v1['"]\s*,\s*[12]\s*\)""")
 WRITE = re.compile(r"""(?:objectStore\s*\(\s*['"]projects['"]\s*\)|\bprojects)\s*\.\s*(?:add|put|delete|clear)\s*\(""")
@@ -58,7 +60,7 @@ def missing(log):
     return sorted(set(MARKERS) - observed)
 
 def self_test():
-    assert len(MARKERS) == len(set(MARKERS)) == 30
+    assert len(MARKERS) == len(set(MARKERS)) == 32
     assert violations("src/x.ts", "indexedDB.open('nexus-art-assets-v1', 2)")
     assert not violations("tests/browser-storage-smoke.ts", "indexedDB.open('nexus-art-assets-v1',1); onupgradeneeded; legacyAsset; legacyKey")
     assert violations("tests/browser-storage-smoke.ts", "indexedDB.open('nexus-art-assets-v1',2)")
@@ -68,6 +70,9 @@ def self_test():
     assert not missing("\n".join(MARKERS))
     assert missing("\n".join(MARKERS[1:])) == [MARKERS[0]]
     assert missing("echo " + MARKERS[0])
+    for marker in COVER_MARKERS:
+        assert missing("\n".join(m for m in MARKERS if m != marker)) == [marker]
+    assert set(COVER_MARKERS).issubset(missing("\n".join(m for m in MARKERS if m not in COVER_MARKERS)))
 
 def main():
     self_test()
@@ -81,6 +86,8 @@ def main():
     if errors:
         raise SystemExit("\n".join(errors))
     print("CI321_FINAL_AUDIT_PASS" if len(sys.argv) > 1 else "CI321_STATIC_AUDIT_PASS")
+    if len(sys.argv) > 1:
+        print("CI322_FINAL_AUDIT_PASS")
 
 if __name__ == "__main__":
     main()
