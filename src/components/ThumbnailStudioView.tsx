@@ -739,7 +739,7 @@ const BADGE_ICON_PATHS: Record<string,string> = {
   "custom": "M12 2L15 9L22 9L16 14L18 22L12 17L6 22L8 14L2 9L9 9Z"
 };
 const badgeIconPath = (id:string) => BADGE_ICON_PATHS[id] || BADGE_ICON_PATHS.custom;
-const BadgeIcon = ({id}: {id:string}) => <svg aria-hidden="true" data-cover-badge-icon={id} viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d={badgeIconPath(id)}/></svg>;
+const BadgeIcon = ({id,color,size=14}: {id:string;color?:string;size?:number}) => <svg aria-hidden="true" data-cover-badge-icon={id} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={color||"currentColor"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d={badgeIconPath(id)}/></svg>;
 
 interface BadgeAppearance {
   fill: string;
@@ -747,6 +747,9 @@ interface BadgeAppearance {
   text: string;
   border: string;
   borderWidth: number;
+  iconId: string;
+  iconColor: string;
+  iconScalePct: number;
 }
 const cleanBadgeAppearance = (raw: unknown): Partial<BadgeAppearance> => {
   if (!raw || typeof raw !== 'object') return {};
@@ -757,6 +760,9 @@ const cleanBadgeAppearance = (raw: unknown): Partial<BadgeAppearance> => {
   }
   if (typeof v.opacity === 'number' && Number.isFinite(v.opacity)) out.opacity = Math.max(0,Math.min(100,v.opacity));
   if (typeof v.borderWidth === 'number' && Number.isFinite(v.borderWidth)) out.borderWidth = Math.max(0,Math.min(6,v.borderWidth));
+  if (typeof v.iconId === 'string' && (v.iconId === 'none' || Object.prototype.hasOwnProperty.call(BADGE_ICON_PATHS,v.iconId))) out.iconId = v.iconId;
+  if (typeof v.iconColor === 'string' && (v.iconColor === 'inherit' || /^#[0-9a-f]{6}$/i.test(v.iconColor))) out.iconColor = v.iconColor;
+  if (typeof v.iconScalePct === 'number' && Number.isFinite(v.iconScalePct)) out.iconScalePct = Math.max(50,Math.min(150,v.iconScalePct));
   return out;
 };
 
@@ -804,6 +810,9 @@ const resolveBadgeAppearance = (cfg: ThumbnailSlotConfig, id: string): BadgeAppe
   text: cfg.badgeTextColor ?? '#FACC15',
   border: '#F59E0B',
   borderWidth: 2,
+  iconId: id,
+  iconColor: 'inherit',
+  iconScalePct: 100,
   ...cleanBadgeAppearance(cfg.badgeAppearances?.[id])
 });
 
@@ -1674,7 +1683,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             position: item.position,
             w: Math.min(
               maxAvailableW,
-              Math.max(96 * effScale, measureTrackedWidth(item.label, trackingPx) + horizontalPad + 25 * effScale)
+              Math.max(96 * effScale, measureTrackedWidth(item.label, trackingPx) + horizontalPad + (resolveBadgeAppearance(cfg,item.id).iconId==='none'?0:(18*resolveBadgeAppearance(cfg,item.id).iconScalePct/100+7)*effScale))
             )
           }));
 
@@ -1747,8 +1756,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
           ctx.globalAlpha = inheritedAlpha;
           if (appearance.borderWidth > 0) ctx.stroke();
           ctx.fillStyle = appearance.text;
-          const iconSize = 18 * layout.effScale;
-          const iconGap = 7 * layout.effScale;
+          const iconSize = appearance.iconId==='none'?0:18 * layout.effScale * appearance.iconScalePct/100;
+          const iconGap = iconSize>0?7 * layout.effScale:0;
           const textWidth = measureTrackedWidth(label, layout.trackingPx);
           const contentWidth = iconSize + iconGap + textWidth;
           const centerY = by + layout.badgeH * 0.52;
@@ -1756,14 +1765,18 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
           ctx.save();
           pathRoundRect(ctx,bx,by,bw,layout.badgeH,8*layout.effScale);
           ctx.clip();
+          if (iconSize>0) {
           ctx.translate(contentX,centerY-iconSize/2);
           ctx.scale(iconSize/24,iconSize/24);
-          ctx.strokeStyle = appearance.text;
+          ctx.strokeStyle = appearance.iconColor==='inherit'?appearance.text:appearance.iconColor;
           ctx.lineWidth = 1.8;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
-          ctx.stroke(new Path2D(badgeIconPath(id)));
+          ctx.stroke(new Path2D(badgeIconPath(appearance.iconId)));
+          }
           ctx.restore();
+          pathRoundRect(ctx,bx,by,bw,layout.badgeH,8*layout.effScale);
+          ctx.clip();
           drawTrackedCenteredText(label, contentX + iconSize + iconGap + textWidth/2, centerY, layout.trackingPx);
           ctx.restore();
         };
@@ -2712,7 +2725,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             }`}
             title={preset.text}
           >
-            <span className="inline-flex items-center gap-1.5"><BadgeIcon id={preset.id}/>{preset.text}</span>
+            <span className="inline-flex items-center gap-1.5">{resolveBadgeAppearance(activeConfig,preset.id).iconId!=='none'&&<BadgeIcon id={resolveBadgeAppearance(activeConfig,preset.id).iconId} color={resolveBadgeAppearance(activeConfig,preset.id).iconColor==='inherit'?undefined:resolveBadgeAppearance(activeConfig,preset.id).iconColor} size={14*resolveBadgeAppearance(activeConfig,preset.id).iconScalePct/100}/>} {preset.text}</span>
           </span>
           <button
             type="button"
@@ -3785,8 +3798,15 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     </div>
                     <label className="block text-xs text-white/80">Непрозрачность: {individualAppearance.opacity}%<input type="range" min={0} max={100} step={1} aria-label="Индивидуальная непрозрачность" value={individualAppearance.opacity} onChange={e=>updateBadgeAppearance({opacity:Number(e.target.value)})} className="block w-full accent-cyan-400"/></label>
                     <label className="block text-xs text-white/80">Толщина рамки: {individualAppearance.borderWidth}<input type="range" min={0} max={6} step={0.5} aria-label="Индивидуальная толщина рамки" value={individualAppearance.borderWidth} onChange={e=>updateBadgeAppearance({borderWidth:Number(e.target.value)})} className="block w-full accent-cyan-400"/></label>
+                    <div data-cover-badge-icon-editor className="space-y-2 border-t border-white/10 pt-3">
+                      <label className="block text-xs text-white/80">Иконка<select aria-label="Иконка бейджа" value={individualAppearance.iconId} onChange={e=>updateBadgeAppearance({iconId:e.target.value})} className="block w-full min-w-0 rounded-lg bg-[#111827] border border-white/10 p-2 text-white"><option value="none">Без иконки</option>{BADGE_PRESETS_CONFIG.map(p=><option key={p.id} value={p.id}>{p.text}</option>)}<option value="custom">Звезда</option></select></label>
+                      <div className="flex flex-wrap gap-1.5">{Object.keys(BADGE_ICON_PATHS).map(id=><button key={id} type="button" title={BADGE_PRESETS_CONFIG.find(p=>p.id===id)?.text||'Звезда'} aria-label={'Выбрать иконку '+id} aria-pressed={individualAppearance.iconId===id} onClick={()=>updateBadgeAppearance({iconId:id})} className={`p-2 rounded-lg border ${individualAppearance.iconId===id?'border-cyan-400 text-cyan-200':'border-white/10 text-white/70'}`}><BadgeIcon id={id}/></button>)}</div>
+                      <label className="flex flex-wrap items-center gap-2 text-xs text-white/80"><input type="checkbox" aria-label="Цвет иконки как текст" checked={individualAppearance.iconColor==='inherit'} onChange={e=>updateBadgeAppearance({iconColor:e.target.checked?'inherit':individualAppearance.text})}/>Цвет как у текста</label>
+                      <label className="flex items-center justify-between gap-2 text-xs text-white/80">Цвет иконки<input type="color" aria-label="Цвет иконки" value={individualAppearance.iconColor==='inherit'?individualAppearance.text:individualAppearance.iconColor} disabled={individualAppearance.iconColor==='inherit'||individualAppearance.iconId==='none'} onChange={e=>updateBadgeAppearance({iconColor:e.target.value})}/></label>
+                      <label className="block text-xs text-white/80">Размер иконки: {individualAppearance.iconScalePct}%<input type="range" min={50} max={150} step={1} aria-label="Размер иконки" disabled={individualAppearance.iconId==='none'} value={individualAppearance.iconScalePct} onChange={e=>updateBadgeAppearance({iconScalePct:Number(e.target.value)})} className="block w-full accent-cyan-400"/></label>
+                    </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 bg-[#182333] p-3 rounded-lg">
-                      <span data-cover-individual-preview style={{backgroundColor:individualAppearance.fill+Math.round(individualAppearance.opacity*255/100).toString(16).padStart(2,'0'),color:individualAppearance.text,border:individualAppearance.borderWidth+'px solid '+individualAppearance.border}} className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-extrabold break-all"><BadgeIcon id={appearanceBadgeId}/>{appearanceBadgeId==='custom'?activeConfig.customBadgeText||'CUSTOM':BADGE_PRESETS_CONFIG.find(p=>p.id===appearanceBadgeId)?.text}</span>
+                      <span data-cover-individual-preview style={{backgroundColor:individualAppearance.fill+Math.round(individualAppearance.opacity*255/100).toString(16).padStart(2,'0'),color:individualAppearance.text,border:individualAppearance.borderWidth+'px solid '+individualAppearance.border}} className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-extrabold break-all">{individualAppearance.iconId!=='none'&&<BadgeIcon id={individualAppearance.iconId} color={individualAppearance.iconColor==='inherit'?undefined:individualAppearance.iconColor} size={14*individualAppearance.iconScalePct/100}/>}{appearanceBadgeId==='custom'?activeConfig.customBadgeText||'CUSTOM':BADGE_PRESETS_CONFIG.find(p=>p.id===appearanceBadgeId)?.text}</span>
                       <button type="button" onClick={resetBadgeAppearance} className="min-h-[36px] text-xs text-cyan-200">Вернуть общий стиль</button>
                     </div>
                   </section>
