@@ -1,0 +1,80 @@
+"""Static regression guard; not a proof against arbitrary dynamic IndexedDB writes."""
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ALLOWED = {"src/utils/projectStorage.ts", "src/utils/legacyMigration.ts"}
+MARKERS = """
+CI315_ART_HISTORY_PASS
+CI316_ART_MEMORY_PASS
+CI313_ART_MASK_HISTORY_PASS
+CI319_ART_HEADER_PASS
+CI319_ART_HEADER_FORMATS_PASS
+CI314_ART_DOCUMENT_PASS
+CI319_ART_EXPORT_REVISION_PASS
+CI317_ART_LIBRARY_PASS
+CI318_ART_LIBRARY_SAFETY_PASS
+CI320_ART_METADATA_PASS
+CI320_ART_IMMUTABLE_ORIGINAL_PASS
+CI320_ART_DERIVATIVE_LINEAGE_PASS
+CI320_ART_INTEGRITY_PASS
+CI319_ART_QUOTAS_BROWSER_PASS
+CI320_ART_REVISION_GUARD_PASS
+CI320_ART_COMPENSATION_BROWSER_PASS
+CI320_ART_PROVENANCE_SAFETY_BROWSER_PASS
+CI321_ART_LIFECYCLE_SNAPSHOT_BROWSER_PASS
+CI321_ART_BACKUP_BROWSER_PASS
+CI321_ART_RESTORE_BROWSER_PASS
+CI321_ART_RESTORE_QUOTA_BROWSER_PASS
+CI321_ART_ARCHIVE_DELETE_BROWSER_PASS
+CI321_ART_CRASH_RECOVERY_PASS
+CI321_ART_ID_HISTORY_RECOVERY_PASS
+CI321_ART_PREDELETE_RECOVERY_PASS
+CI321_PROJECT_ID_TOMBSTONE_PASS
+CI321_ART_CLEANUP_ABORT_PASS
+CI321_ART_MULTITAB_LOCK_PASS
+CI319_ART_EXPORT_RACE_BROWSER_PASS
+CI320_ART_LIFECYCLE_BROWSER_PASS
+""".split()
+
+OLD = re.compile(r"""open\s*\(\s*['"]nexus-art-assets-v1['"]\s*,\s*[12]\s*\)""")
+WRITE = re.compile(r"""(?:objectStore\s*\(\s*['"]projects['"]\s*\)|\bprojects)\s*\.\s*(?:add|put|delete|clear)\s*\(""")
+def violations(path, source):
+    errors = []
+    if OLD.search(source):
+        errors.append(path + ": obsolete Art schema")
+    if path.startswith("src/") and path not in ALLOWED and WRITE.search(source):
+        errors.append(path + ": direct projects mutation")
+    return errors
+
+def missing(log):
+    observed = {line.strip().split()[0] for line in log.splitlines() if line.strip()}
+    return sorted(set(MARKERS) - observed)
+
+def self_test():
+    assert len(MARKERS) == len(set(MARKERS)) == 30
+    assert violations("src/x.ts", "indexedDB.open('nexus-art-assets-v1', 2)")
+    assert not violations("src/x.ts", "indexedDB.open('nexus-art-assets-v1', 3)")
+    assert violations("src/x.ts", "tx.objectStore('projects').add(p)")
+    assert not violations("src/utils/projectStorage.ts", "projects.add(p)")
+    assert not missing("\n".join(MARKERS))
+    assert missing("\n".join(MARKERS[1:])) == [MARKERS[0]]
+    assert missing("echo " + MARKERS[0])
+
+def main():
+    self_test()
+    errors = []
+    paths = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
+    for path in paths:
+        if path.startswith(("src/", "tests/")) and Path(path).suffix in {".ts", ".tsx", ".js", ".jsx", ".py"} and path != "tests/ci321-audit.py":
+            errors.extend(violations(path, (ROOT / path).read_text(encoding="utf-8")))
+    if len(sys.argv) > 1:
+        errors.extend("missing marker: " + m for m in missing("\n".join(Path(p).read_text() for p in sys.argv[1:])))
+    if errors:
+        raise SystemExit("\n".join(errors))
+    print("CI321_FINAL_AUDIT_PASS" if len(sys.argv) > 1 else "CI321_STATIC_AUDIT_PASS")
+
+if __name__ == "__main__":
+    main()
