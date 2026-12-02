@@ -1055,8 +1055,11 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
     for(const slot of ['A','B','C'] as const){
       const url=projectImageUrls?.[slot];
       if(!url){setSlotImages(prev=>prev[slot]?{...prev,[slot]:null}:prev);continue;}
+      // Never retain a previous asset while its replacement is decoding.
+      setSlotImages(prev=>prev[slot]?.src===url?prev:prev[slot]?{...prev,[slot]:null}:prev);
       const img=new Image();
       img.onload=()=>{if(live)setSlotImages(prev=>({...prev,[slot]:img}));};
+      img.onerror=()=>{if(live)setSlotImages(prev=>prev[slot]?{...prev,[slot]:null}:prev);};
       img.src=url;
     }
     return()=>{live=false;};
