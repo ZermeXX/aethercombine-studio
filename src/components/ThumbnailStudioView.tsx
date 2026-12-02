@@ -715,6 +715,25 @@ export const BADGE_PRESETS_CONFIG: BadgePresetConfig[] = [
   { id: 'asmr', text: 'ASMR', group: 'ambience_3h' }
 ];
 
+interface BadgeAppearance {
+  fill: string;
+  opacity: number;
+  text: string;
+  border: string;
+  borderWidth: number;
+}
+const cleanBadgeAppearance = (raw: unknown): Partial<BadgeAppearance> => {
+  if (!raw || typeof raw !== 'object') return {};
+  const v = raw as Partial<BadgeAppearance>;
+  const out: Partial<BadgeAppearance> = {};
+  for (const key of ['fill','text','border'] as const) {
+    if (typeof v[key] === 'string' && /^#[0-9a-f]{6}$/i.test(v[key]!)) out[key] = v[key];
+  }
+  if (typeof v.opacity === 'number' && Number.isFinite(v.opacity)) out.opacity = Math.max(0,Math.min(100,v.opacity));
+  if (typeof v.borderWidth === 'number' && Number.isFinite(v.borderWidth)) out.borderWidth = Math.max(0,Math.min(6,v.borderWidth));
+  return out;
+};
+
 export interface BadgeItemState {
   enabled: boolean;
   position: BadgePosition;
@@ -748,9 +767,19 @@ export interface ThumbnailSlotConfig {
   badgeFillColor: string;
   badgeFillOpacityPct: number;
   badgeTextColor: string;
+  badgeAppearances: Record<string, Partial<BadgeAppearance>>;
   hookLayout: HookTextLayout;
   bgAdjust: SlotBgAdjustConfig;
 }
+
+const resolveBadgeAppearance = (cfg: ThumbnailSlotConfig, id: string): BadgeAppearance => ({
+  fill: cfg.badgeFillColor ?? '#0A0E18',
+  opacity: cfg.badgeFillOpacityPct ?? 88,
+  text: cfg.badgeTextColor ?? '#FACC15',
+  border: '#F59E0B',
+  borderWidth: 2,
+  ...cleanBadgeAppearance(cfg.badgeAppearances?.[id])
+});
 
 interface PersistedSlotState {
   topText?: string;
@@ -772,6 +801,7 @@ interface PersistedSlotState {
   badgeFillColor?: string;
   badgeFillOpacityPct?: number;
   badgeTextColor?: string;
+  badgeAppearances?: Record<string, Partial<BadgeAppearance>>;
   hookLayout?: Partial<HookTextLayout>;
   bgAdjust?: Partial<SlotBgAdjustConfig>;
   title?: string;
@@ -822,6 +852,7 @@ const createDefaultSlotConfig = (
     badgeFillColor: '#0A0E18',
     badgeFillOpacityPct: 88,
     badgeTextColor: '#FACC15',
+    badgeAppearances: {},
     hookLayout: { ...DEFAULT_HOOK_LAYOUT },
     bgAdjust: { ...DEFAULT_BG_ADJUST }
   };
@@ -940,6 +971,7 @@ const hydrateSlotConfig = (
     badgeFillColor: typeof source.badgeFillColor === 'string' && /^#[0-9a-f]{6}$/i.test(source.badgeFillColor) ? source.badgeFillColor : base.badgeFillColor,
     badgeFillOpacityPct: typeof source.badgeFillOpacityPct === 'number' && Number.isFinite(source.badgeFillOpacityPct) ? Math.max(0, Math.min(100, source.badgeFillOpacityPct)) : base.badgeFillOpacityPct,
     badgeTextColor: typeof source.badgeTextColor === 'string' && /^#[0-9a-f]{6}$/i.test(source.badgeTextColor) ? source.badgeTextColor : base.badgeTextColor,
+    badgeAppearances: Object.fromEntries([...BADGE_PRESETS_CONFIG.map(p=>p.id),'custom'].filter(id=>source.badgeAppearances?.[id] && typeof source.badgeAppearances[id]==='object').map(id=>[id,cleanBadgeAppearance(source.badgeAppearances?.[id])])),
     hookLayout: {
       xPct: typeof hl.xPct === 'number' ? Math.max(6, Math.min(94, hl.xPct)) : DEFAULT_HOOK_LAYOUT.xPct,
       yPct: typeof hl.yPct === 'number' ? Math.max(8, Math.min(92, hl.yPct)) : DEFAULT_HOOK_LAYOUT.yPct,
@@ -1531,12 +1563,13 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         ctx.fillRect(0, 0, w, h);
       }
 
-      const activeBadgeItems: Array<{ label: string; position: BadgePosition }> = [];
+      const activeBadgeItems: Array<{ id: string; label: string; position: BadgePosition }> = [];
       if (cfg.badgesEnabled) {
         for (const preset of BADGE_PRESETS_CONFIG) {
           const state = cfg.presetBadges?.[preset.id];
           if (state?.enabled) {
             activeBadgeItems.push({
+              id: preset.id,
               label: preset.text.toUpperCase(),
               position: state.position === 'right' ? 'right' : 'left'
             });
@@ -1545,6 +1578,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         const customTrimmed = (cfg.customBadgeText || '').trim().toUpperCase();
         if (cfg.customBadgeEnabled && customTrimmed.length > 0) {
           activeBadgeItems.push({
+            id: 'custom',
             label: customTrimmed,
             position: cfg.customBadgePosition === 'right' ? 'right' : 'left'
           });
@@ -1587,6 +1621,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         };
 
         interface MeasuredBadge {
+          id: string;
           label: string;
           position: BadgePosition;
           w: number;
@@ -1608,6 +1643,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
           ctx.font = `800 ${Math.max(1, Math.round(fontPx))}px ${badgeFontFamily}`;
 
           const measured: MeasuredBadge[] = activeBadgeItems.map(item => ({
+            id: item.id,
             label: item.label,
             position: item.position,
             w: Math.min(
@@ -1672,17 +1708,19 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
           layout = computeBadgeLayout(fitFactor);
         }
 
-        const drawBadgeCapsule = (label: string, bx: number, by: number, bw: number) => {
+        const drawBadgeCapsule = (id: string, label: string, bx: number, by: number, bw: number) => {
+          const appearance = resolveBadgeAppearance(cfg,id);
           ctx.save();
-          ctx.fillStyle = cfg.badgeFillColor ?? '#0A0E18';
-          ctx.strokeStyle = '#F59E0B';
-          ctx.lineWidth = Math.max(1.5, 2 * layout.effScale);
+          const inheritedAlpha = ctx.globalAlpha;
+          ctx.fillStyle = appearance.fill;
+          ctx.strokeStyle = appearance.border;
+          ctx.lineWidth = Math.max(0.5, appearance.borderWidth * layout.effScale);
           pathRoundRect(ctx, bx, by, bw, layout.badgeH, 8 * layout.effScale);
-          ctx.globalAlpha = (cfg.badgeFillOpacityPct ?? 88) / 100;
+          ctx.globalAlpha *= appearance.opacity / 100;
           ctx.fill();
-          ctx.globalAlpha = 1;
-          ctx.stroke();
-          ctx.fillStyle = cfg.badgeTextColor ?? '#FACC15';
+          ctx.globalAlpha = inheritedAlpha;
+          if (appearance.borderWidth > 0) ctx.stroke();
+          ctx.fillStyle = appearance.text;
           drawTrackedCenteredText(label, bx + bw / 2, by + layout.badgeH * 0.52, layout.trackingPx);
           ctx.restore();
         };
@@ -1690,14 +1728,14 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
         for (const row of layout.rows) {
           let leftCursorX = paddingX;
           for (const item of row.left) {
-            drawBadgeCapsule(item.label, leftCursorX, row.y, item.w);
+            drawBadgeCapsule(item.id, item.label, leftCursorX, row.y, item.w);
             leftCursorX += item.w + layout.gapX;
           }
           let rightEdgeX = w - paddingX;
           for (let i = row.right.length - 1; i >= 0; i--) {
             const item = row.right[i];
             const bx = rightEdgeX - item.w;
-            drawBadgeCapsule(item.label, bx, row.y, item.w);
+            drawBadgeCapsule(item.id, item.label, bx, row.y, item.w);
             rightEdgeX = bx - layout.gapX;
           }
         }
@@ -2601,6 +2639,13 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
     p => p.group === 'ambience_3h' && (!normalizedFilter || p.text.includes(normalizedFilter))
   );
 
+  const [appearanceBadgeId,setAppearanceBadgeId] = useState('history');
+  const individualAppearance = resolveBadgeAppearance(activeConfig,appearanceBadgeId);
+  const updateBadgeAppearance = (patch: Partial<BadgeAppearance>) =>
+    updateSlotConfig(activeSlot,prev=>({...prev,badgeAppearances:{...prev.badgeAppearances,[appearanceBadgeId]:{...prev.badgeAppearances?.[appearanceBadgeId],...patch}}}));
+  const resetBadgeAppearance = () => updateSlotConfig(activeSlot,prev=>{
+    const next={...prev.badgeAppearances};delete next[appearanceBadgeId];return {...prev,badgeAppearances:next};
+  });
   const renderPresetCard = (preset: BadgePresetConfig) => {
     const itemState = activeConfig.presetBadges?.[preset.id] || {
       enabled: false,
@@ -3688,6 +3733,20 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     <label className="block text-xs text-white/80">Непрозрачность фона: {activeConfig.badgeFillOpacityPct}%<input type="range" aria-label="Непрозрачность заливки бейджей" min={0} max={100} step={1} value={activeConfig.badgeFillOpacityPct} onChange={e=>updateSlotConfig(activeSlot,prev=>({...prev,badgeFillOpacityPct:Number(e.target.value)}))} className="block w-full accent-amber-400"/></label>
                     <div className="rounded-lg p-3 bg-[#182333]"><span style={{backgroundColor:activeConfig.badgeFillColor+Math.round(activeConfig.badgeFillOpacityPct*2.55).toString(16).padStart(2,'0'),color:activeConfig.badgeTextColor}} className="inline-block border border-[#F59E0B] rounded-md px-3 py-1 text-xs font-extrabold tracking-wider">HISTORY</span></div>
                   </div>
+                  <section data-cover-individual-badge className="rounded-xl border border-cyan-400/25 bg-[#090D16] p-3 space-y-3">
+                    <h4 className="text-xs font-bold text-white">Индивидуальное оформление</h4>
+                    <p className="text-xs text-white/60">Неизменённые параметры наследуют общий стиль варианта.</p>
+                    <label className="block text-xs text-white/80">Бейдж<select aria-label="Бейдж для оформления" value={appearanceBadgeId} onChange={e=>setAppearanceBadgeId(e.target.value)} className="block w-full min-w-0 rounded-lg bg-[#111827] border border-white/10 p-2 text-white">{BADGE_PRESETS_CONFIG.map(p=><option key={p.id} value={p.id}>{p.text}</option>)}<option value="custom">Свой бейдж</option></select></label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {([['fill','Фон'],['text','Текст'],['border','Рамка']] as const).map(([key,label])=><label key={key} className="flex items-center justify-between gap-2 text-xs text-white/80">{label}<input type="color" aria-label={'Индивидуальный цвет: '+label} value={individualAppearance[key]} onChange={e=>updateBadgeAppearance({[key]:e.target.value})}/></label>)}
+                    </div>
+                    <label className="block text-xs text-white/80">Непрозрачность: {individualAppearance.opacity}%<input type="range" min={0} max={100} step={1} aria-label="Индивидуальная непрозрачность" value={individualAppearance.opacity} onChange={e=>updateBadgeAppearance({opacity:Number(e.target.value)})} className="block w-full accent-cyan-400"/></label>
+                    <label className="block text-xs text-white/80">Толщина рамки: {individualAppearance.borderWidth}<input type="range" min={0} max={6} step={0.5} aria-label="Индивидуальная толщина рамки" value={individualAppearance.borderWidth} onChange={e=>updateBadgeAppearance({borderWidth:Number(e.target.value)})} className="block w-full accent-cyan-400"/></label>
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#182333] p-3 rounded-lg">
+                      <span data-cover-individual-preview style={{backgroundColor:individualAppearance.fill+Math.round(individualAppearance.opacity*255/100).toString(16).padStart(2,'0'),color:individualAppearance.text,border:individualAppearance.borderWidth+'px solid '+individualAppearance.border}} className="rounded-md px-3 py-1 text-xs font-extrabold break-all">{appearanceBadgeId==='custom'?activeConfig.customBadgeText||'CUSTOM':BADGE_PRESETS_CONFIG.find(p=>p.id===appearanceBadgeId)?.text}</span>
+                      <button type="button" onClick={resetBadgeAppearance} className="min-h-[36px] text-xs text-cyan-200">Вернуть общий стиль</button>
+                    </div>
+                  </section>
                   {baseGroupPresets.length > 0 && (
                     <div className="space-y-1.5">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">
