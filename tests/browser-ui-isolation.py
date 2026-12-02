@@ -828,6 +828,44 @@ with sync_playwright() as p:
         expect(cover.locator("[data-cover-active]")).to_have_text("Вариант "+slot)
         expect(cover.locator('[data-cover-slot][aria-selected="true"]')).to_have_count(1)
     print("CI322_COVER_HEADER_BROWSER_PASS")
+    # Preview mode, real canvas and export controls survive responsive layout changes.
+    preview=cover.locator("[data-cover-preview-panel]")
+    export_panel=cover.locator("[data-cover-export-panel]")
+    canvas=preview.locator("[data-cover-main-canvas]")
+    toggle=cover.locator("[data-cover-compare-toggle]")
+    expect(canvas).to_be_visible()
+    expect(canvas).to_have_attribute("width","1280")
+    expect(canvas).to_have_attribute("height","720")
+    expect(export_panel.locator("[data-cover-export-state]")).to_have_text("Готово")
+    for label in ("4K JPEG (3840×2160)","4K PNG (3840×2160)","720p JPEG (1280×720)","720p PNG (1280×720)"):
+        expect(export_panel.get_by_role("button",name=label,exact=True)).to_be_enabled()
+    viewport=page.viewport_size
+    try:
+        for width in (320,390,768,1280):
+            page.set_viewport_size({"width":width,"height":900})
+            for selector in ("[data-cover-header]","[data-cover-preview-panel]","[data-cover-export-panel]","[data-cover-main-canvas]"):
+                element=cover.locator(selector)
+                expect(element).to_be_visible()
+                assert element.evaluate("""el=>{const r=el.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1;}"""), (width,selector)
+            toggle.click()
+            expect(toggle).to_have_attribute("aria-pressed","true")
+            expect(preview.locator("[data-cover-canvas-mode]")).to_have_text("Сравнение A/B/C")
+            expect(canvas).to_have_count(0)
+            for mode,count in (("desktop",3),("mobile",3),("both",6)):
+                preview.locator('[data-cover-feed-mode="'+mode+'"]').click()
+                expect(preview.locator("[data-cover-feed-card]")).to_have_count(count)
+                for card in preview.locator("[data-cover-feed-card]").all():
+                    assert card.evaluate("""el=>{const r=el.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1;}"""), (width,mode)
+            preview.locator('[data-cover-feed-card="desktop-B"]').click()
+            expect(cover.locator('[data-cover-slot="B"]')).to_have_attribute("aria-selected","true")
+            toggle.click()
+            expect(canvas).to_be_visible()
+            expect(preview.locator("[data-cover-canvas-mode]")).to_have_text("Вариант B")
+            cover.locator('[data-cover-slot="C"]').click()
+    finally:
+        if viewport: page.set_viewport_size(viewport)
+    print("CI322_COVER_RESPONSIVE_PREVIEW_PASS")
+
 
     # Hold the first IndexedDB asset read during a native refresh, then fail it.
     old_urls=page.evaluate("""() => Object.fromEntries(['A','B','C'].map(s=>[s,document.querySelector('img[alt="Stored project image '+s+'"]').src]))""")
@@ -970,6 +1008,8 @@ with sync_playwright() as p:
     try:
         page.get_by_role("button",name="4K PNG (3840×2160)",exact=True).click()
         page.wait_for_function("window.ci322PendingExports.length===1")
+        expect(cover.locator("[data-cover-export-state]")).to_have_text("Экспорт…")
+        expect(cover.get_by_role("button",name="720p JPEG (1280×720)",exact=True)).to_be_disabled()
         page.get_by_role("button",name="Close native module").click()
         expect(page.get_by_role("group",name="Native Thumbnail Studio")).to_have_count(0)
         page.get_by_role("button",name="Open native Thumbnail Studio").click()
@@ -988,6 +1028,8 @@ with sync_playwright() as p:
     assert fresh_export.value.failure() is None
     assert fresh_export.value.suggested_filename=="thumbnail_4k_3840x2160_C.png"
     print("CI322_COVER_EXPORT_UNMOUNT_PASS")
+    expect(cover.locator("[data-cover-export-state]")).to_have_text("Готово")
+    print("CI322_COVER_EXPORT_PANEL_PASS")
 
     page.get_by_role("button",name="Remove native thumbnail C").click()
     expect(page.get_by_alt_text("Stored project image C")).to_have_count(0)
