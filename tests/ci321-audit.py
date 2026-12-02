@@ -38,7 +38,7 @@ CI321_ART_MULTITAB_LOCK_PASS
 CI319_ART_EXPORT_RACE_BROWSER_PASS
 CI320_ART_LIFECYCLE_BROWSER_PASS
 """.split()
-COVER_MARKERS = ["CI322_COVER_DECODE_INVALIDATION_PASS", "CI322_COVER_BLOB_LIFECYCLE_PASS", "CI322_COVER_EXPORT_LIMIT_PASS", "CI322_COVER_EXPORT_UNMOUNT_PASS"]
+COVER_MARKERS = ["CI322_COVER_DECODE_INVALIDATION_PASS", "CI322_COVER_BLOB_LIFECYCLE_PASS", "CI322_COVER_EXPORT_LIMIT_PASS", "CI322_COVER_EXPORT_UNMOUNT_PASS", "CI322_COVER_HEADER_BROWSER_PASS", "CI322_COVER_SLOT_CARDS_BROWSER_PASS"]
 MARKERS += COVER_MARKERS
 
 OLD = re.compile(r"""open\s*\(\s*['"]nexus-art-assets-v1['"]\s*,\s*[12]\s*\)""")
@@ -60,7 +60,7 @@ def missing(log):
     return sorted(set(MARKERS) - observed)
 
 def self_test():
-    assert len(MARKERS) == len(set(MARKERS)) == 34
+    assert len(MARKERS) == len(set(MARKERS)) == 36
     assert violations("src/x.ts", "indexedDB.open('nexus-art-assets-v1', 2)")
     assert not violations("tests/browser-storage-smoke.ts", "indexedDB.open('nexus-art-assets-v1',1); onupgradeneeded; legacyAsset; legacyKey")
     assert violations("tests/browser-storage-smoke.ts", "indexedDB.open('nexus-art-assets-v1',2)")
