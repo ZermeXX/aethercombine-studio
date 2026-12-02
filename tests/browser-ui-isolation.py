@@ -967,7 +967,7 @@ with sync_playwright() as p:
         window.ci322OriginalAnchorClick=HTMLAnchorElement.prototype.click;
         HTMLAnchorElement.prototype.click=function(){if(this.download){window.ci322DownloadClicks++;return;}return window.ci322OriginalAnchorClick.call(this);};
         HTMLCanvasElement.prototype.toBlob=function(cb,type,quality){
-            if(type==='image/jpeg'){window.ci322OversizeCalls++;queueMicrotask(()=>cb(new Blob([new Uint8Array(2100000)],{type:'image/jpeg'})));return;}
+            if(type==='image/jpeg'){window.ci322OversizeCalls++;queueMicrotask(()=>cb(new Blob([new Uint8Array(2000001)],{type:'image/jpeg'})));return;}
             return window.ci322OriginalToBlob.call(this,cb,type,quality);
         };
     }""")
@@ -979,6 +979,7 @@ with sync_playwright() as p:
         assert page.evaluate("window.ci322DownloadClicks")==0
     finally:
         page.evaluate("""() => {HTMLCanvasElement.prototype.toBlob=window.ci322OriginalToBlob;HTMLAnchorElement.prototype.click=window.ci322OriginalAnchorClick;}""")
+    # 2,000,001 bytes exceeds the decimal 2 MB contract, even though it is below 2 MiB.
     print("CI322_COVER_EXPORT_LIMIT_PASS")
 
     page.get_by_role("button",name="Attach active thumbnail to project release").click()
