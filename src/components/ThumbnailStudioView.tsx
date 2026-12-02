@@ -736,8 +736,48 @@ const BADGE_ICON_PATHS: Record<string,string> = {
   "no_ads": "M12 2A10 10 0 1 1 12 22A10 10 0 1 1 12 2 M5 5L19 19",
   "dark_screen": "M2 4H22V18H2Z M8 22H16 M12 18V22",
   "asmr": "M3 13V11A9 9 0 0 1 21 11V13 M3 12H7V20H3Z M17 12H21V20H17Z",
-  "custom": "M12 2L15 9L22 9L16 14L18 22L12 17L6 22L8 14L2 9L9 9Z"
+  "custom": "M12 2L15 9L22 9L16 14L18 22L12 17L6 22L8 14L2 9L9 9Z",
+  "hourglass": "M5 2H19M5 22H19M7 2V6L17 18V22M17 2V6L7 18V22",
+  "scroll": "M5 3H17Q21 3 21 7H8Q8 3 5 3Q2 3 2 7V17Q2 21 6 21H18V7M6 21Q9 21 9 17H2",
+  "compass": "M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M16 8L14 14L8 16L10 10Z",
+  "castle": "M3 21V5H7V9H10V5H14V9H17V5H21V21H3M10 21V15H14V21",
+  "crown": "M3 6L7 12L12 4L17 12L21 6L19 19H5Z",
+  "globe": "M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M2 12H22M12 2Q4 12 12 22Q20 12 12 2",
+  "map": "M3 5L9 2L15 5L21 2V19L15 22L9 19L3 22ZM9 2V19M15 5V22",
+  "shovel": "M14 3L21 10L18 13L11 6ZM14 9L7 16M4 13L10 19Q5 24 2 21Q0 18 4 13",
+  "fingerprint": "M3 12A9 9 0 0 1 21 12M6 15V12A6 6 0 0 1 18 12V16M9 19V12A3 3 0 0 1 15 12V20M12 12V22",
+  "scan_eye": "M2 8V2H8M16 2H22V8M22 16V22H16M8 22H2V16M4 12Q12 3 20 12Q12 21 4 12M12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9",
+  "search": "M10 3A7 7 0 1 0 10 17A7 7 0 1 0 10 3M15 15L22 22",
+  "lock": "M5 11H19V22H5ZM8 11V6A4 4 0 0 1 16 6V11M12 15V18",
+  "key": "M8 3A5 5 0 1 0 8 13A5 5 0 1 0 8 3M12 11L22 21M17 16L20 13M19 18L22 15",
+  "skull": "M5 18Q1 15 2 9Q3 2 12 2Q21 2 22 9Q23 15 19 18V22H5ZM7 9A2 2 0 1 0 7 13A2 2 0 1 0 7 9M17 9A2 2 0 1 0 17 13A2 2 0 1 0 17 9M10 22V18M14 22V18",
+  "eye": "M2 12Q12 0 22 12Q12 24 2 12M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8",
+  "crosshair": "M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3M12 0V7M12 17V24M0 12H7M17 12H24",
+  "gem": "M2 8L7 2H17L22 8L12 22ZM2 8H22M7 2L12 8L17 2M12 8V22",
+  "clapperboard": "M3 9H21V22H3ZM3 9L2 4L20 1L21 6ZM7 3L10 7M14 2L17 6",
+  "camera": "M2 7H7L9 3H15L17 7H22V21H2ZM12 10A4 4 0 1 0 12 18A4 4 0 1 0 12 10",
+  "award": "M12 2A7 7 0 1 0 12 16A7 7 0 1 0 12 2M8 15L5 22L12 19L19 22L16 15",
+  "sparkles": "M12 2L14 9L21 12L14 15L12 22L9 15L2 12L9 9ZM21 2V6M19 4H23",
+  "trophy": "M7 3H17V10Q17 16 12 16Q7 16 7 10ZM7 5H2V8Q2 12 7 12M17 5H22V8Q22 12 17 12M12 16V21M7 22H17",
+  "atom": "M12 2C19 2 19 22 12 22S5 2 12 2M3 7C7 0 24 13 21 17S0 11 3 7M3 17C0 13 17 0 21 7S7 24 3 17M12 11V13",
+  "cpu": "M5 5H19V19H5ZM9 9H15V15H9ZM8 2V5M16 2V5M8 19V22M16 19V22M2 8H5M2 16H5M19 8H22M19 16H22",
+  "brain": "M12 5Q7 0 4 6Q0 10 4 14Q2 21 8 21L12 18V5M12 5Q17 0 20 6Q24 10 20 14Q22 21 16 21L12 18M5 10H8M16 10H19",
+  "telescope": "M3 8L16 2L20 8L7 14ZM12 12L12 22M12 15L5 22M12 15L19 22",
+  "microscope": "M9 2H14V11H9ZM11 11V16M5 16H17M14 5Q22 8 20 15Q18 21 6 21M3 22H21",
+  "orbit": "M12 6A6 6 0 1 0 12 18A6 6 0 1 0 12 6M2 8Q0 0 12 7Q24 14 22 20Q20 24 9 16Q0 10 2 8",
+  "rocket": "M9 15Q8 7 21 2Q22 15 14 17ZM9 12L3 13L7 17M14 17L11 22L9 18M5 19L2 22M16 7L18 9",
+  "radar": "M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M12 7A5 5 0 1 0 12 17A5 5 0 1 0 12 7M12 12L20 4",
+  "satellite": "M9 9L15 15L19 11L13 5ZM3 3L9 9L6 12L0 6ZM15 15L21 21L24 18L18 12M3 16Q8 16 8 21M3 20V22",
+  "mountain": "M2 21L9 7L13 13L16 3L22 21ZM7 11L9 14L11 11",
+  "snowflake": "M12 1V23M2 6L22 18M2 18L22 6M8 3L12 7L16 3M8 21L12 17L16 21",
+  "sun": "M12 6A6 6 0 1 0 12 18A6 6 0 1 0 12 6M12 0V3M12 21V24M0 12H3M21 12H24M3 3L5 5M19 19L21 21M3 21L5 19M19 5L21 3",
+  "leaf": "M3 21Q0 3 22 2Q21 22 3 21M3 21L17 7",
+  "infinity": "M12 12C3 0 -1 18 6 18C12 18 12 6 18 6C25 6 25 18 18 18C15 18 13 14 12 12",
+  "play": "M5 3L22 12L5 21Z",
+  "heart": "M12 21L3 12Q-1 4 6 3Q10 3 12 7Q14 3 18 3Q25 4 21 12Z",
+  "volume": "M2 9H7L13 3V21L7 15H2ZM16 8Q21 12 16 16M19 4Q27 12 19 20"
 };
+const badgeIconLabel = (id:string) => BADGE_PRESETS_CONFIG.find(p=>p.id===id)?.text || (id==='custom'?'STAR':id.replace(/_/g,' ').toUpperCase());
 const badgeIconPath = (id:string) => BADGE_ICON_PATHS[id] || BADGE_ICON_PATHS.custom;
 const BadgeIcon = ({id,color,size=14}: {id:string;color?:string;size?:number}) => <svg aria-hidden="true" data-cover-badge-icon={id} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={color||"currentColor"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d={badgeIconPath(id)}/></svg>;
 
@@ -3799,8 +3839,8 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     <label className="block text-xs text-white/80">Непрозрачность: {individualAppearance.opacity}%<input type="range" min={0} max={100} step={1} aria-label="Индивидуальная непрозрачность" value={individualAppearance.opacity} onChange={e=>updateBadgeAppearance({opacity:Number(e.target.value)})} className="block w-full accent-cyan-400"/></label>
                     <label className="block text-xs text-white/80">Толщина рамки: {individualAppearance.borderWidth}<input type="range" min={0} max={6} step={0.5} aria-label="Индивидуальная толщина рамки" value={individualAppearance.borderWidth} onChange={e=>updateBadgeAppearance({borderWidth:Number(e.target.value)})} className="block w-full accent-cyan-400"/></label>
                     <div data-cover-badge-icon-editor className="space-y-2 border-t border-white/10 pt-3">
-                      <label className="block text-xs text-white/80">Иконка<select aria-label="Иконка бейджа" value={individualAppearance.iconId} onChange={e=>updateBadgeAppearance({iconId:e.target.value})} className="block w-full min-w-0 rounded-lg bg-[#111827] border border-white/10 p-2 text-white"><option value="none">Без иконки</option>{BADGE_PRESETS_CONFIG.map(p=><option key={p.id} value={p.id}>{p.text}</option>)}<option value="custom">Звезда</option></select></label>
-                      <div className="flex flex-wrap gap-1.5">{Object.keys(BADGE_ICON_PATHS).map(id=><button key={id} type="button" title={BADGE_PRESETS_CONFIG.find(p=>p.id===id)?.text||'Звезда'} aria-label={'Выбрать иконку '+id} aria-pressed={individualAppearance.iconId===id} onClick={()=>updateBadgeAppearance({iconId:id})} className={`p-2 rounded-lg border ${individualAppearance.iconId===id?'border-cyan-400 text-cyan-200':'border-white/10 text-white/70'}`}><BadgeIcon id={id}/></button>)}</div>
+                      <label className="block text-xs text-white/80">Иконка<select aria-label="Иконка бейджа" value={individualAppearance.iconId} onChange={e=>updateBadgeAppearance({iconId:e.target.value})} className="block w-full min-w-0 rounded-lg bg-[#111827] border border-white/10 p-2 text-white"><option value="none">Без иконки</option>{Object.keys(BADGE_ICON_PATHS).map(id=><option key={id} value={id}>{badgeIconLabel(id)}</option>)}</select></label>
+                      <div className="flex flex-wrap gap-1.5">{Object.keys(BADGE_ICON_PATHS).map(id=><button key={id} type="button" title={badgeIconLabel(id)} aria-label={'Выбрать иконку '+id} aria-pressed={individualAppearance.iconId===id} onClick={()=>updateBadgeAppearance({iconId:id})} className={`p-2 rounded-lg border ${individualAppearance.iconId===id?'border-cyan-400 text-cyan-200':'border-white/10 text-white/70'}`}><BadgeIcon id={id}/></button>)}</div>
                       <label className="flex flex-wrap items-center gap-2 text-xs text-white/80"><input type="checkbox" aria-label="Цвет иконки как текст" checked={individualAppearance.iconColor==='inherit'} onChange={e=>updateBadgeAppearance({iconColor:e.target.checked?'inherit':individualAppearance.text})}/>Цвет как у текста</label>
                       <label className="flex items-center justify-between gap-2 text-xs text-white/80">Цвет иконки<input type="color" aria-label="Цвет иконки" value={individualAppearance.iconColor==='inherit'?individualAppearance.text:individualAppearance.iconColor} disabled={individualAppearance.iconColor==='inherit'||individualAppearance.iconId==='none'} onChange={e=>updateBadgeAppearance({iconColor:e.target.value})}/></label>
                       <label className="block text-xs text-white/80">Размер иконки: {individualAppearance.iconScalePct}%<input type="range" min={50} max={150} step={1} aria-label="Размер иконки" disabled={individualAppearance.iconId==='none'} value={individualAppearance.iconScalePct} onChange={e=>updateBadgeAppearance({iconScalePct:Number(e.target.value)})} className="block w-full accent-cyan-400"/></label>
