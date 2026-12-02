@@ -715,6 +715,32 @@ export const BADGE_PRESETS_CONFIG: BadgePresetConfig[] = [
   { id: 'asmr', text: 'ASMR', group: 'ambience_3h' }
 ];
 
+const BADGE_ICON_PATHS: Record<string,string> = {
+  "4k_ultra_hd": "M3 5H21V19H3Z M7 9V13H11 M10 9V15 M14 9V15 M18 9L14 12L18 15",
+  "documentary": "M3 4H21V20H3Z M7 4V20 M17 4V20 M3 9H7 M3 15H7 M17 9H21 M17 15H21",
+  "true_story": "M12 3L20 6V12Q20 18 12 22Q4 18 4 12V6Z M8 12L11 15L16 9",
+  "real_events": "M4 6H20V21H4Z M4 10H20 M8 3V8 M16 3V8 M8 15L11 18L16 13",
+  "based_on_facts": "M6 3H16L20 7V21H6Z M16 3V7H20 M9 12L11 14L16 10 M9 18H16",
+  "history": "M12 3L22 8H2Z M5 10V19 M10 10V19 M14 10V19 M19 10V19 M2 21H22",
+  "archive": "M3 4H21V9H3Z M5 9V21H19V9 M9 13H15",
+  "full_story": "M12 6Q7 2 3 4V20Q7 18 12 21Q17 18 21 20V4Q17 2 12 6Z M12 6V21",
+  "3_hours": "M12 2A10 10 0 1 1 12 22A10 10 0 1 1 12 2 M12 6V12L16 15",
+  "rain_sounds": "M5 13Q0 10 5 7Q7 1 13 5Q20 3 21 9Q25 13 18 13Z M7 16L5 20 M13 16L11 20 M19 16L17 20",
+  "thunderstorm": "M13 2L4 14H11L10 22L20 9H13Z",
+  "fireplace": "M12 2Q13 8 18 11Q23 17 17 21Q9 25 5 18Q2 13 9 7Q8 13 12 14Q15 10 12 2Z",
+  "ocean_waves": "M2 7Q7 2 12 7T22 7 M2 12Q7 7 12 12T22 12 M2 17Q7 12 12 17T22 17",
+  "forest_night": "M9 3L2 13H6L1 19H17L12 13H16Z M9 19V23 M20 2Q15 8 22 10Q14 12 13 5",
+  "deep_sleep": "M16 3Q5 5 7 14Q9 22 21 17Q16 24 8 20Q0 15 4 7Q8 1 16 3Z",
+  "study_and_focus": "M3 5Q8 3 12 7Q16 3 21 5V20Q16 18 12 21Q8 18 3 20Z M12 7V21",
+  "relax": "M12 21Q3 21 2 10Q9 10 12 17Q15 10 22 10Q21 21 12 21Z M12 17Q7 9 12 3Q17 9 12 17",
+  "no_ads": "M12 2A10 10 0 1 1 12 22A10 10 0 1 1 12 2 M5 5L19 19",
+  "dark_screen": "M2 4H22V18H2Z M8 22H16 M12 18V22",
+  "asmr": "M3 13V11A9 9 0 0 1 21 11V13 M3 12H7V20H3Z M17 12H21V20H17Z",
+  "custom": "M12 2L15 9L22 9L16 14L18 22L12 17L6 22L8 14L2 9L9 9Z"
+};
+const badgeIconPath = (id:string) => BADGE_ICON_PATHS[id] || BADGE_ICON_PATHS.custom;
+const BadgeIcon = ({id}: {id:string}) => <svg aria-hidden="true" data-cover-badge-icon={id} viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d={badgeIconPath(id)}/></svg>;
+
 interface BadgeAppearance {
   fill: string;
   opacity: number;
@@ -1648,7 +1674,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             position: item.position,
             w: Math.min(
               maxAvailableW,
-              Math.max(96 * effScale, measureTrackedWidth(item.label, trackingPx) + horizontalPad)
+              Math.max(96 * effScale, measureTrackedWidth(item.label, trackingPx) + horizontalPad + 25 * effScale)
             )
           }));
 
@@ -1721,7 +1747,24 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
           ctx.globalAlpha = inheritedAlpha;
           if (appearance.borderWidth > 0) ctx.stroke();
           ctx.fillStyle = appearance.text;
-          drawTrackedCenteredText(label, bx + bw / 2, by + layout.badgeH * 0.52, layout.trackingPx);
+          const iconSize = 18 * layout.effScale;
+          const iconGap = 7 * layout.effScale;
+          const textWidth = measureTrackedWidth(label, layout.trackingPx);
+          const contentWidth = iconSize + iconGap + textWidth;
+          const centerY = by + layout.badgeH * 0.52;
+          const contentX = bx + (bw - contentWidth) / 2;
+          ctx.save();
+          pathRoundRect(ctx,bx,by,bw,layout.badgeH,8*layout.effScale);
+          ctx.clip();
+          ctx.translate(contentX,centerY-iconSize/2);
+          ctx.scale(iconSize/24,iconSize/24);
+          ctx.strokeStyle = appearance.text;
+          ctx.lineWidth = 1.8;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.stroke(new Path2D(badgeIconPath(id)));
+          ctx.restore();
+          drawTrackedCenteredText(label, contentX + iconSize + iconGap + textWidth/2, centerY, layout.trackingPx);
           ctx.restore();
         };
 
@@ -2669,7 +2712,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             }`}
             title={preset.text}
           >
-            {preset.text}
+            <span className="inline-flex items-center gap-1.5"><BadgeIcon id={preset.id}/>{preset.text}</span>
           </span>
           <button
             type="button"
@@ -3731,7 +3774,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                       <label className="flex items-center gap-2 text-xs text-white/80">Цвет текста<input type="color" aria-label="Цвет текста бейджей" value={activeConfig.badgeTextColor} onChange={e=>updateSlotConfig(activeSlot,prev=>({...prev,badgeTextColor:e.target.value}))}/></label>
                     </div>
                     <label className="block text-xs text-white/80">Непрозрачность фона: {activeConfig.badgeFillOpacityPct}%<input type="range" aria-label="Непрозрачность заливки бейджей" min={0} max={100} step={1} value={activeConfig.badgeFillOpacityPct} onChange={e=>updateSlotConfig(activeSlot,prev=>({...prev,badgeFillOpacityPct:Number(e.target.value)}))} className="block w-full accent-amber-400"/></label>
-                    <div className="rounded-lg p-3 bg-[#182333]"><span style={{backgroundColor:activeConfig.badgeFillColor+Math.round(activeConfig.badgeFillOpacityPct*2.55).toString(16).padStart(2,'0'),color:activeConfig.badgeTextColor}} className="inline-block border border-[#F59E0B] rounded-md px-3 py-1 text-xs font-extrabold tracking-wider">HISTORY</span></div>
+                    <div className="rounded-lg p-3 bg-[#182333]"><span style={{backgroundColor:activeConfig.badgeFillColor+Math.round(activeConfig.badgeFillOpacityPct*2.55).toString(16).padStart(2,'0'),color:activeConfig.badgeTextColor}} className="inline-flex items-center gap-1.5 border border-[#F59E0B] rounded-md px-3 py-1 text-xs font-extrabold tracking-wider"><BadgeIcon id="history"/>HISTORY</span></div>
                   </div>
                   <section data-cover-individual-badge className="rounded-xl border border-cyan-400/25 bg-[#090D16] p-3 space-y-3">
                     <h4 className="text-xs font-bold text-white">Индивидуальное оформление</h4>
@@ -3743,7 +3786,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     <label className="block text-xs text-white/80">Непрозрачность: {individualAppearance.opacity}%<input type="range" min={0} max={100} step={1} aria-label="Индивидуальная непрозрачность" value={individualAppearance.opacity} onChange={e=>updateBadgeAppearance({opacity:Number(e.target.value)})} className="block w-full accent-cyan-400"/></label>
                     <label className="block text-xs text-white/80">Толщина рамки: {individualAppearance.borderWidth}<input type="range" min={0} max={6} step={0.5} aria-label="Индивидуальная толщина рамки" value={individualAppearance.borderWidth} onChange={e=>updateBadgeAppearance({borderWidth:Number(e.target.value)})} className="block w-full accent-cyan-400"/></label>
                     <div className="flex flex-wrap items-center justify-between gap-2 bg-[#182333] p-3 rounded-lg">
-                      <span data-cover-individual-preview style={{backgroundColor:individualAppearance.fill+Math.round(individualAppearance.opacity*255/100).toString(16).padStart(2,'0'),color:individualAppearance.text,border:individualAppearance.borderWidth+'px solid '+individualAppearance.border}} className="rounded-md px-3 py-1 text-xs font-extrabold break-all">{appearanceBadgeId==='custom'?activeConfig.customBadgeText||'CUSTOM':BADGE_PRESETS_CONFIG.find(p=>p.id===appearanceBadgeId)?.text}</span>
+                      <span data-cover-individual-preview style={{backgroundColor:individualAppearance.fill+Math.round(individualAppearance.opacity*255/100).toString(16).padStart(2,'0'),color:individualAppearance.text,border:individualAppearance.borderWidth+'px solid '+individualAppearance.border}} className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-extrabold break-all"><BadgeIcon id={appearanceBadgeId}/>{appearanceBadgeId==='custom'?activeConfig.customBadgeText||'CUSTOM':BADGE_PRESETS_CONFIG.find(p=>p.id===appearanceBadgeId)?.text}</span>
                       <button type="button" onClick={resetBadgeAppearance} className="min-h-[36px] text-xs text-cyan-200">Вернуть общий стиль</button>
                     </div>
                   </section>
