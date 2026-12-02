@@ -813,6 +813,22 @@ with sync_playwright() as p:
     expect(page.get_by_text("Native image saved: C",exact=True)).to_be_visible()
     expect(page.get_by_alt_text("Stored project image C")).to_be_visible()
     print("NATIVE_THUMBNAIL_COPY_PASS")
+    # CI322.3: the new header and slot cards reflect actual scoped image state.
+    cover=page.get_by_role("group",name="Native Thumbnail Studio")
+    expect(cover.locator("[data-cover-header]")).to_be_visible()
+    expect(cover.get_by_role("heading",name="Nexus Cover",exact=True)).to_be_visible()
+    expect(cover.locator("[data-cover-image-count]")).to_have_text("Фоны: 3/3")
+    cards=cover.locator("[data-cover-slot]")
+    expect(cards).to_have_count(3)
+    for slot in ("A","B","C"):
+        card=cover.locator('[data-cover-slot="'+slot+'"]')
+        expect(card).to_have_attribute("data-cover-source","own")
+        card.click()
+        expect(card).to_have_attribute("aria-selected","true")
+        expect(cover.locator("[data-cover-active]")).to_have_text("Вариант "+slot)
+        expect(cover.locator('[data-cover-slot][aria-selected="true"]')).to_have_count(1)
+    print("CI322_COVER_HEADER_BROWSER_PASS")
+
     # Hold the first IndexedDB asset read during a native refresh, then fail it.
     old_urls=page.evaluate("""() => Object.fromEntries(['A','B','C'].map(s=>[s,document.querySelector('img[alt="Stored project image '+s+'"]').src]))""")
     page.evaluate("""() => {
@@ -874,6 +890,10 @@ with sync_playwright() as p:
     expect(page.get_by_alt_text("Stored project image A")).to_be_visible()
     expect(page.get_by_alt_text("Stored project image B")).to_be_visible()
     print("NATIVE_THUMBNAIL_REMOVAL_PASS")
+    expect(cover.locator('[data-cover-slot="C"]')).to_have_attribute("data-cover-source","shared")
+    expect(cover.locator("[data-cover-image-count]")).to_have_text("Фоны: 2/3")
+    print("CI322_COVER_SLOT_CARDS_BROWSER_PASS")
+
     source_dimensions=page.get_by_alt_text("Stored project image A").evaluate("(img) => [img.naturalWidth,img.naturalHeight]")
     page.get_by_role("button",name="1920×1080 Full HD",exact=False).click()
     expect(page.get_by_text("Native image saved: C",exact=True)).to_be_visible()
