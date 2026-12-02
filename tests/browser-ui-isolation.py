@@ -901,6 +901,28 @@ with sync_playwright() as p:
         if width==1280 and ext=="jpg": assert len(data)<2_000_000,len(data)
         print("NATIVE_THUMBNAIL_EXPORT_PASS",ext,width,height,len(data))
     print("NATIVE_THUMBNAIL_EXPORT_ALL_FORMATS_PASS")
+    # Force the JPEG encoder to return an oversized result even at minimum quality.
+    page.evaluate("""() => {
+        window.ci322OriginalToBlob=HTMLCanvasElement.prototype.toBlob;
+        window.ci322OversizeCalls=0;
+        window.ci322DownloadClicks=0;
+        window.ci322OriginalAnchorClick=HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click=function(){if(this.download){window.ci322DownloadClicks++;return;}return window.ci322OriginalAnchorClick.call(this);};
+        HTMLCanvasElement.prototype.toBlob=function(cb,type,quality){
+            if(type==='image/jpeg'){window.ci322OversizeCalls++;queueMicrotask(()=>cb(new Blob([new Uint8Array(2100000)],{type:'image/jpeg'})));return;}
+            return window.ci322OriginalToBlob.call(this,cb,type,quality);
+        };
+    }""")
+    try:
+        jpeg=page.get_by_role("button",name="720p JPEG (1280×720)",exact=True)
+        jpeg.click()
+        page.wait_for_function("window.ci322OversizeCalls===10")
+        expect(jpeg).to_be_enabled()
+        assert page.evaluate("window.ci322DownloadClicks")==0
+    finally:
+        page.evaluate("""() => {HTMLCanvasElement.prototype.toBlob=window.ci322OriginalToBlob;HTMLAnchorElement.prototype.click=window.ci322OriginalAnchorClick;}""")
+    print("CI322_COVER_EXPORT_LIMIT_PASS")
+
     page.get_by_role("button",name="Attach active thumbnail to project release").click()
     expect(page.get_by_text("Project release thumbnail saved",exact=True)).to_be_visible()
     release=page.get_by_alt_text("Stored project release thumbnail")
