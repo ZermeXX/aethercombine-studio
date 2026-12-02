@@ -9,7 +9,7 @@ const categories=['image','background','overlay','texture','reference'];
 const validId=(v:unknown):v is string=>typeof v==='string'&&v.length>0&&v.length<=256;
 const checksum=(v:unknown)=>assetDigest(new Blob([JSON.stringify(v)]));
 function checkHistory(ids:unknown,assets:readonly {id:string}[]):asserts ids is string[]{
- if(!Array.isArray(ids)||ids.length>100000||!ids.every(validId)||new Set(ids).size!==ids.length||assets.some(a=>!ids.includes(a.id)))throw new Error('Invalid ID history');
+ if(!Array.isArray(ids)||ids.length>100000||!ids.every(validId)||new Set(ids).size!==ids.length||assets.some(a=>!a||!ids.includes(a.id)))throw new Error('Invalid ID history');
 }
 function checkCatalog(items:readonly VisualAsset[]){
  if(items.length>30||items.reduce((n,a)=>n+a.file.size,0)>ASSET_LIMIT)throw new Error('Backup quota');
@@ -56,10 +56,17 @@ export async function validateArtBackup(input:unknown,project:ProjectRecord){
   const bytes=Uint8Array.from(atob(a.base64),ch=>ch.charCodeAt(0));
   const file=new File([bytes],a.name,{type:a.mime,lastModified:a.lastModified});
   if(file.size!==a.size||await assetDigest(file)!==a.sha256)throw new Error('Asset checksum mismatch');
+  if(a.metadata!==undefined&&(!a.metadata||typeof a.metadata!=='object'||(a.metadata.provenance!==undefined&&(!a.metadata.provenance||typeof a.metadata.provenance!=='object'))))throw new Error('Invalid backup metadata');
   const item:VisualAsset={id:a.id,file,category:a.category,metadata:cleanMetadata(a.metadata)};
   await verifyAssetIntegrity(item);
   items.push({...item,...await inspectVisualAsset(file)});
  }
  checkCatalog(items);
  return {items,usedIds:[...c.usedIds]};
+}
+
+export const ART_BACKUP_FILE_LIMIT=80*1024*1024;
+export async function readArtBackup(file:Blob,project:ProjectRecord){
+ if(!(file instanceof Blob)||!file.size||file.size>ART_BACKUP_FILE_LIMIT)throw new Error('Backup file size');
+ return validateArtBackup(JSON.parse(await file.text()),project);
 }

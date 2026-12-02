@@ -1,5 +1,5 @@
 import {openProjectDatabase,ProjectStorage} from '../../utils/projectStorage';
-import {createArtBackup,type ArtBackup} from './artBackup';
+import {createArtBackup,readArtBackup,type ArtBackup} from './artBackup';
 import {inspectVisualAsset} from './visualAssets';
 import {verifyAssetIntegrity,validateProvenance,type Provenance} from './assetMetadata';
 import {validateProject,type ProjectRecord} from '../../design-system/projectRegistry';
@@ -10,7 +10,7 @@ export class AssetStore {
  static async open():Promise<AssetStore>{return new Promise((resolve,reject)=>{const r=indexedDB.open('nexus-art-assets-v1',2);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('catalogs'))r.result.createObjectStore('catalogs');const ids=r.result.createObjectStore('usedIds');const cursor=r.transaction!.objectStore('catalogs').openCursor();cursor.onsuccess=()=>{const c=cursor.result;if(c){ids.put([...new Set((c.value as VisualAsset[]).map(a=>a.id))],c.key);c.continue();}};};r.onblocked=()=>reject(new Error('Asset database upgrade blocked'));r.onerror=()=>reject(r.error);r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();resolve(new AssetStore(r.result));};});}
  close(){this.db.close();}
  list(project:ProjectRecord):Promise<VisualAsset[]>{const key=assetScope(project);return new Promise((resolve,reject)=>{const tx=this.db.transaction('catalogs','readonly');const r=tx.objectStore('catalogs').get(key);tx.oncomplete=()=>resolve(r.result??[]);tx.onabort=()=>reject(tx.error);});}
- private change(project:ProjectRecord,update:(items:VisualAsset[])=>VisualAsset[],authorized:()=>boolean=()=>true,restore=false):Promise<void>{const key=assetScope(project);return new Promise((resolve,reject)=>{const tx=this.db.transaction(['catalogs','usedIds'],'readwrite'),s=tx.objectStore('catalogs'),ids=tx.objectStore('usedIds'),r=s.get(key),history=ids.get(key);let error:unknown; history.onsuccess=()=>{try{if(!authorized())throw new Error('Authorization expired');const previous:VisualAsset[]=r.result??[];const next=update(previous);const used=new Set<string>(history.result??[]);for(const a of previous)used.add(a.id);const active=new Set(previous.map(a=>a.id));for(const a of next){if(!restore&&!active.has(a.id)&&used.has(a.id))throw new Error('Asset ID already used');used.add(a.id);}ids.put([...used],key);const all=s.openCursor();let total=next.reduce((n,a)=>n+a.file.size+(a.thumbnail?.length??0)*2,0);all.onsuccess=()=>{try{const c=all.result;if(c){if(c.key!==key)total+=(c.value as VisualAsset[]).reduce((n,a)=>n+a.file.size+(a.thumbnail?.length??0)*2,0);c.continue();}else{if(total>128*1024*1024)throw new Error('global quota');if(!authorized())throw new Error('Authorization expired');const write=s.put(next,key);write.onsuccess=()=>{if(!authorized()){error=new Error('Authorization expired');tx.abort();}};}}catch(e){error=e;tx.abort();}};}catch(e){error=e;tx.abort();}};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(error??tx.error);});}
+ private change(project:ProjectRecord,update:(items:VisualAsset[])=>VisualAsset[],authorized:()=>boolean=()=>true,restore=false,extraIds:readonly string[]=[]):Promise<void>{const key=assetScope(project);return new Promise((resolve,reject)=>{const tx=this.db.transaction(['catalogs','usedIds'],'readwrite'),s=tx.objectStore('catalogs'),ids=tx.objectStore('usedIds'),r=s.get(key),history=ids.get(key);let error:unknown; history.onsuccess=()=>{try{if(!authorized())throw new Error('Authorization expired');const previous:VisualAsset[]=r.result??[];const next=update(previous);const used=new Set<string>(history.result??[]);for(const a of previous)used.add(a.id);const active=new Set(previous.map(a=>a.id));for(const a of next){if(!restore&&!active.has(a.id)&&used.has(a.id))throw new Error('Asset ID already used');used.add(a.id);}for(const id of extraIds)used.add(id);if(extraIds.length&&used.size>100000)throw new Error('Invalid ID history');ids.put([...used],key);const all=s.openCursor();let total=next.reduce((n,a)=>n+a.file.size+(a.thumbnail?.length??0)*2,0);all.onsuccess=()=>{try{const c=all.result;if(c){if(c.key!==key)total+=(c.value as VisualAsset[]).reduce((n,a)=>n+a.file.size+(a.thumbnail?.length??0)*2,0);c.continue();}else{if(total>128*1024*1024)throw new Error('global quota');if(!authorized())throw new Error('Authorization expired');const write=s.put(next,key);write.onsuccess=()=>{if(!authorized()){error=new Error('Authorization expired');tx.abort();}};}}catch(e){error=e;tx.abort();}};}catch(e){error=e;tx.abort();}};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(error??tx.error);});}
  private exclusive<T>(work:()=>Promise<T>):Promise<T>{if(!navigator.locks)return Promise.reject(new Error('Asset write lock unavailable'));return navigator.locks.request('nexus-art-catalog-write',work);}
  private async checkedChange(project:ProjectRecord,update:(items:VisualAsset[])=>VisualAsset[]){
   return this.exclusive(async()=>{
@@ -53,6 +53,31 @@ export class AssetStore {
     });
     const result=await createArtBackup(project,snapshot.items,snapshot.usedIds);
     await check();return result;
+   }finally{storage.close();}
+  });
+ }
+ /** Restore only into a never-used catalog of the same live project. No overwrite or ID resurrection. */
+ async restoreBackup(project:ProjectRecord,file:Blob,authorized:()=>boolean){
+  assetScope(project);
+  const decoded=await readArtBackup(file,project);
+  return this.exclusive(async()=>{
+   const storage=new ProjectStorage(await openProjectDatabase());
+   try{
+    const check=async()=>{const current=await storage.getProject(project.workspaceId,project.projectId);if(!current||current.archived||current.revision!==project.revision||!authorized())throw new Error('Project revision conflict');};
+    await check();
+    const key=assetScope(project);
+    const empty=await new Promise<boolean>((resolve,reject)=>{
+     const tx=this.db.transaction(['catalogs','usedIds'],'readonly'),a=tx.objectStore('catalogs').get(key),h=tx.objectStore('usedIds').get(key);
+     tx.oncomplete=()=>resolve(!(a.result??[]).length&&!(h.result??[]).length);tx.onabort=()=>reject(tx.error);
+    });
+    if(!empty)throw new Error('Restore requires unused catalog');
+    await check();
+    await this.change(project,items=>{if(items.length)throw new Error('Restore requires unused catalog');return decoded.items;},authorized,false,decoded.usedIds);
+    try{await check();}catch(e){
+     // No previous records existed. Retain reserved IDs after compensation, fail closed.
+     await this.change(project,()=>[]);
+     throw e;
+    }
    }finally{storage.close();}
   });
  }

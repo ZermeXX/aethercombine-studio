@@ -1,4 +1,4 @@
-import {validateArtBackup} from '../src/components/art/artBackup';
+import {createArtBackup,validateArtBackup,ART_BACKUP_FILE_LIMIT} from '../src/components/art/artBackup';
 import {createAssetMetadata,createDerivative} from '../src/components/art/assetMetadata';
 import {AssetStore} from '../src/components/art/assetStore';
 import {WorkspaceProjectContext,WorkspaceSwitchCoordinator,emptyProjectPayload} from '../src/utils/workspaceProjectContext';
@@ -233,6 +233,37 @@ async function main(){
   if(archivedDecoded.items.length!==1||!archivedDecoded.usedIds.includes(derived.id))throw new Error('Backup lost deleted ID history');
   await reject(lifecycle.exportBackup(updated),'Project revision conflict');
   console.log('CI321_ART_BACKUP_BROWSER_PASS');
+  const target=createProject('histoviva','Restore target'),raceTarget=createProject('histoviva','Restore race');
+  await registry.createProject(target);await registry.createProject(raceTarget);
+  const asFile=(value:unknown)=>new Blob([JSON.stringify(value)]);
+  const fixture=await createArtBackup(target,decoded.items,[...decoded.usedIds,raceDerived.id]);
+  try{
+   await reject(lifecycle.restoreBackup(target,asFile({...fixture,sha256:'bad'}),()=>true),'Backup checksum mismatch');
+   await reject(lifecycle.restoreBackup(target,asFile(backup),()=>true),'Backup ownership mismatch');
+   await reject(lifecycle.restoreBackup(target,new Blob([new Uint8Array(ART_BACKUP_FILE_LIMIT+1)]),()=>true),'Backup file size');
+   await reject(lifecycle.restoreBackup(target,asFile(fixture),()=>false),'Project revision conflict');
+   if((await lifecycle.list(target)).length)throw new Error('Invalid restore wrote data');
+   await lifecycle.restoreBackup(target,asFile(fixture),()=>true);
+   const restoredBackup=await lifecycle.exportBackup(target);
+   if(restoredBackup.content.assets.length!==2||!restoredBackup.content.usedIds.includes(raceDerived.id)||restoredBackup.content.assets[0].sha256!==fixture.content.assets[0].sha256)throw new Error('Restore mismatch');
+   await reject(lifecycle.restoreBackup(target,asFile(fixture),()=>true),'Restore requires unused catalog');
+   await lifecycle.remove(target,derived.id);
+   await reject(lifecycle.addDerivative(target,derived,()=>true),'Asset ID already used');
+   const raceFixture=await createArtBackup(raceTarget,decoded.items,decoded.usedIds);
+   let restoreReads=0,restoreObserved=false;
+   const read=ProjectStorage.prototype.getProject;
+   ProjectStorage.prototype.getProject=async function(w,id){
+    if(id===raceTarget.projectId&&++restoreReads===3){
+     restoreObserved=(await lifecycle.list(raceTarget)).length===2;
+     await registry.archiveProject(w,id,raceTarget.revision);
+    }
+    return read.call(this,w,id);
+   };
+   try{await reject(lifecycle.restoreBackup(raceTarget,asFile(raceFixture),()=>true),'Project revision conflict');}
+   finally{ProjectStorage.prototype.getProject=read;}
+   if(!restoreObserved||(await lifecycle.list(raceTarget)).length)throw new Error('Restore compensation failed');
+   console.log('CI321_ART_RESTORE_BROWSER_PASS');
+  }finally{await lifecycle.clear(target);await lifecycle.clear(raceTarget);}
  }finally{try{await lifecycle.clear(owner);await lifecycle.clear(other);}finally{lifecycle.close();registry.close();}}
  document.body.textContent='BROWSER_STORAGE_PASS';
 }
