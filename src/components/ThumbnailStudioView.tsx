@@ -745,6 +745,9 @@ export interface ThumbnailSlotConfig {
   customBadgeEnabled: boolean;
   customBadgePosition: BadgePosition;
   badgeScalePct: number;
+  badgeFillColor: string;
+  badgeFillOpacityPct: number;
+  badgeTextColor: string;
   hookLayout: HookTextLayout;
   bgAdjust: SlotBgAdjustConfig;
 }
@@ -766,6 +769,9 @@ interface PersistedSlotState {
   badgeTexts?: string[];
   badgePositions?: BadgePosition[];
   badgeScalePct?: number;
+  badgeFillColor?: string;
+  badgeFillOpacityPct?: number;
+  badgeTextColor?: string;
   hookLayout?: Partial<HookTextLayout>;
   bgAdjust?: Partial<SlotBgAdjustConfig>;
   title?: string;
@@ -813,6 +819,9 @@ const createDefaultSlotConfig = (
     customBadgeEnabled: false,
     customBadgePosition: 'left',
     badgeScalePct: 100,
+    badgeFillColor: '#0A0E18',
+    badgeFillOpacityPct: 88,
+    badgeTextColor: '#FACC15',
     hookLayout: { ...DEFAULT_HOOK_LAYOUT },
     bgAdjust: { ...DEFAULT_BG_ADJUST }
   };
@@ -928,6 +937,9 @@ const hydrateSlotConfig = (
       typeof source.badgeScalePct === 'number'
         ? Math.max(60, Math.min(150, source.badgeScalePct))
         : base.badgeScalePct,
+    badgeFillColor: typeof source.badgeFillColor === 'string' && /^#[0-9a-f]{6}$/i.test(source.badgeFillColor) ? source.badgeFillColor : base.badgeFillColor,
+    badgeFillOpacityPct: typeof source.badgeFillOpacityPct === 'number' && Number.isFinite(source.badgeFillOpacityPct) ? Math.max(0, Math.min(100, source.badgeFillOpacityPct)) : base.badgeFillOpacityPct,
+    badgeTextColor: typeof source.badgeTextColor === 'string' && /^#[0-9a-f]{6}$/i.test(source.badgeTextColor) ? source.badgeTextColor : base.badgeTextColor,
     hookLayout: {
       xPct: typeof hl.xPct === 'number' ? Math.max(6, Math.min(94, hl.xPct)) : DEFAULT_HOOK_LAYOUT.xPct,
       yPct: typeof hl.yPct === 'number' ? Math.max(8, Math.min(92, hl.yPct)) : DEFAULT_HOOK_LAYOUT.yPct,
@@ -1662,13 +1674,15 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
 
         const drawBadgeCapsule = (label: string, bx: number, by: number, bw: number) => {
           ctx.save();
-          ctx.fillStyle = 'rgba(10, 14, 24, 0.88)';
+          ctx.fillStyle = cfg.badgeFillColor ?? '#0A0E18';
           ctx.strokeStyle = '#F59E0B';
           ctx.lineWidth = Math.max(1.5, 2 * layout.effScale);
           pathRoundRect(ctx, bx, by, bw, layout.badgeH, 8 * layout.effScale);
+          ctx.globalAlpha = (cfg.badgeFillOpacityPct ?? 88) / 100;
           ctx.fill();
+          ctx.globalAlpha = 1;
           ctx.stroke();
-          ctx.fillStyle = '#FACC15';
+          ctx.fillStyle = cfg.badgeTextColor ?? '#FACC15';
           drawTrackedCenteredText(label, bx + bw / 2, by + layout.badgeH * 0.52, layout.trackingPx);
           ctx.restore();
         };
@@ -3659,6 +3673,21 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
                     </button>
                   </div>
 
+                  <div data-cover-badge-fill className="rounded-xl border border-white/10 bg-[#090D16] p-3 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-white">Заливка бейджей</span>
+                      <button type="button" onClick={()=>updateSlotConfig(activeSlot,prev=>({...prev,badgeFillColor:'#0A0E18',badgeFillOpacityPct:88,badgeTextColor:'#FACC15'}))} className="text-xs text-cyan-300 min-h-[36px]">Сбросить заливку</button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {([{label:'Тёмная',fill:'#0A0E18',text:'#FACC15'},{label:'Золотая',fill:'#F59E0B',text:'#0A0E18'},{label:'Красная',fill:'#991B1B',text:'#FFFFFF'},{label:'Белая',fill:'#FFFFFF',text:'#0A0E18'},{label:'Синяя',fill:'#1D4ED8',text:'#FFFFFF'}]).map(p=><button key={p.label} type="button" aria-pressed={activeConfig.badgeFillColor.toUpperCase()===p.fill&&activeConfig.badgeTextColor.toUpperCase()===p.text&&activeConfig.badgeFillOpacityPct===100} onClick={()=>updateSlotConfig(activeSlot,prev=>({...prev,badgeFillColor:p.fill,badgeTextColor:p.text,badgeFillOpacityPct:100}))} style={{background:p.fill,color:p.text}} className="rounded-lg border border-amber-500 px-3 py-2 min-h-[36px] text-xs font-bold">{p.label}</button>)}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label className="flex items-center gap-2 text-xs text-white/80">Цвет фона<input type="color" aria-label="Цвет заливки бейджей" value={activeConfig.badgeFillColor} onChange={e=>updateSlotConfig(activeSlot,prev=>({...prev,badgeFillColor:e.target.value}))}/></label>
+                      <label className="flex items-center gap-2 text-xs text-white/80">Цвет текста<input type="color" aria-label="Цвет текста бейджей" value={activeConfig.badgeTextColor} onChange={e=>updateSlotConfig(activeSlot,prev=>({...prev,badgeTextColor:e.target.value}))}/></label>
+                    </div>
+                    <label className="block text-xs text-white/80">Непрозрачность фона: {activeConfig.badgeFillOpacityPct}%<input type="range" aria-label="Непрозрачность заливки бейджей" min={0} max={100} step={1} value={activeConfig.badgeFillOpacityPct} onChange={e=>updateSlotConfig(activeSlot,prev=>({...prev,badgeFillOpacityPct:Number(e.target.value)}))} className="block w-full accent-amber-400"/></label>
+                    <div className="rounded-lg p-3 bg-[#182333]"><span style={{backgroundColor:activeConfig.badgeFillColor+Math.round(activeConfig.badgeFillOpacityPct*2.55).toString(16).padStart(2,'0'),color:activeConfig.badgeTextColor}} className="inline-block border border-[#F59E0B] rounded-md px-3 py-1 text-xs font-extrabold tracking-wider">HISTORY</span></div>
+                  </div>
                   {baseGroupPresets.length > 0 && (
                     <div className="space-y-1.5">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">
