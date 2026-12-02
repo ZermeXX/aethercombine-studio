@@ -1147,19 +1147,22 @@ with sync_playwright() as p:
     print("CI322_COVER_INDIVIDUAL_BADGE_ISOLATION_PASS")
     badge_panel=cover.locator("[data-cover-badges]")
     badge_panel.get_by_label("Поиск бейджей",exact=True).fill("")
-    preset_icons=badge_panel.locator("svg[data-cover-badge-icon]")
-    ids=preset_icons.evaluate_all("els=>els.map(e=>e.getAttribute('data-cover-badge-icon'))")
-    assert len(set(ids)-{"custom"})==20,ids
     editor=badge_panel.locator("[data-cover-individual-badge]")
     picker=editor.get_by_label("Бейдж для оформления")
-    paths=[]
-    for option in picker.locator("option").all():
-        badge_id=option.get_attribute("value")
-        picker.select_option(badge_id)
+    controls=editor.locator("[data-cover-badge-icon-editor]")
+    library=controls.locator("button[aria-label^='Выбрать иконку ']")
+    expect(library).to_have_count(60)
+    ids=library.locator("svg").evaluate_all("els=>els.map(e=>e.getAttribute('data-cover-badge-icon'))")
+    paths=library.locator("svg path").evaluate_all("els=>els.map(e=>e.getAttribute('d'))")
+    assert len(set(ids))==60 and len(set(paths))==60 and all(paths),ids
+    picker.select_option("archive")
+    selector=controls.get_by_label("Иконка бейджа",exact=True)
+    for icon_id,path in zip(ids,paths):
+        selector.select_option(icon_id)
         preview=editor.locator("[data-cover-individual-preview]")
-        expect(preview.locator("svg")).to_have_attribute("data-cover-badge-icon",badge_id)
-        paths.append(preview.locator("svg path").get_attribute("d"))
-    assert len(paths)==21 and len(set(paths))==21 and all(paths)
+        expect(preview.locator("svg")).to_have_attribute("data-cover-badge-icon",icon_id)
+        expect(preview.locator("svg path")).to_have_attribute("d",path)
+    selector.select_option("archive")
     print("CI322_COVER_BADGE_ICONS_PASS")
     icon_profiles={
         "A":{"history":("archive","#ff3300","125"),"custom":("none","#ffffff","100")},
