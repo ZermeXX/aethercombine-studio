@@ -2069,6 +2069,103 @@ with sync_playwright() as p:
         raise
     print("LEGACY_BOOT_MIGRATION_PASS")
     legacy.close()
+    # CI323: independent actual UI acceptance, no external API calls or existing project mutations.
+    import json
+    sub_context=browser.new_context(accept_downloads=True)
+    sub_context.route("https://**/*",lambda route: route.abort())
+    sub=sub_context.new_page()
+    preview_url="http://127.0.0.1:8765/story-nexus-studio/?v9-project-preview=1"
+    sub.goto(preview_url)
+    sub.get_by_role("button",name="Open isolated project editor").click()
+    sub_ws=sub.get_by_label("Isolated workspace")
+    sub_name=sub.get_by_label("New project name")
+    def create_sub_project(workspace,title):
+        sub_ws.select_option(workspace)
+        expect(sub_name).to_be_enabled()
+        sub.get_by_label("Project format").select_option("shorts")
+        sub_name.fill(title)
+        sub.get_by_role("button",name="Create isolated project").click()
+        expect(sub.locator(".nexus-project-card").filter(has_text=title).locator(":scope > button")).to_have_attribute("aria-pressed","true")
+    def open_subtitle_editor():
+        sub.get_by_role("button",name="Open native Montage Combine").click()
+        view=sub.get_by_role("group",name="Native Montage Combine")
+        expect(view).to_be_visible()
+        return view,view.locator('textarea[placeholder="Содержимое .SRT файла титров..."]'),view.locator('input[type=file][accept=".srt"]'),view.locator('select').filter(has=view.locator('option[value="original"]'))
+    def import_subtitle(view,upload,name,raw):
+        upload.set_input_files({"name":name,"mimeType":"application/x-subrip","buffer":raw})
+        expect(sub.get_by_text("SRT загружен без изменения текста и таймкодов. Перевод не выполнялся.",exact=True)).to_be_visible()
+    def verify_subtitle_export(view,raw,name):
+        with sub.expect_download() as result:
+            view.get_by_role("button",name="Скачать .SRT файл",exact=False).click()
+        download=result.value
+        assert download.suggested_filename==name
+        with open(download.path(),"rb") as f:
+            assert f.read()==raw
+    def save_sub_project():
+        sub.get_by_role("button",name="Save project",exact=True).click()
+        expect(sub.locator(".nexus-header-status")).to_have_attribute("data-state","saved")
+        expect(sub.get_by_role("group",name="Native Montage Combine")).to_have_count(0)
+    # DOM textarea normalizes CRLF; downloads and manifest are the byte-exact evidence.
+    first_text="\ufeff7\r\n00:00:01,123 --> 00:00:03,456\r\nТроя — древний город.\r\nTroy line two.\r\n\r\n9\r\n00:00:10,001 --> 00:00:12,999\r\nTroie\r\n"
+    first_raw=first_text.encode("utf-8")
+    second_text="1\n00:00:00,050 --> 00:00:02,600\nWhisker private fixture\n"
+    second_raw=second_text.encode("utf-8")
+    create_sub_project("histoviva","CI323 subtitle A")
+    view,editor,upload,language=open_subtitle_editor()
+    import_subtitle(view,upload,"history.srt",first_raw)
+    expect(editor).to_have_value(first_text.replace("\r\n","\n"))
+    expect(language).to_have_value("original")
+    verify_subtitle_export(view,first_raw,"history.srt")
+    for lang in ("en-US","ru-RU","es-ES","de-DE","fr-FR","original"):
+        language.select_option(lang)
+        expect(editor).to_have_value(first_text.replace("\r\n","\n"))
+    language.select_option("fr-FR")
+    # Reject malformed timing and invalid UTF-8 without overwriting the valid track.
+    upload.set_input_files({"name":"invalid.srt","mimeType":"application/x-subrip","buffer":b"1\n00:00:04,000 --> 00:00:02,000\nbad"})
+    expect(sub.get_by_text("Invalid SRT cue timing",exact=True)).to_be_visible()
+    expect(editor).to_have_value(first_text.replace("\r\n","\n"))
+    verify_subtitle_export(view,first_raw,"history.srt")
+    # The local full JSON export must preserve the original text and chosen metadata.
+    view.get_by_label("Выгрузить .SRT файл на Google Диск").check()
+    with sub.expect_download() as result:
+        view.get_by_role("button",name="Экспорт JSON",exact=True).click()
+    with open(result.value.path(),encoding="utf-8") as f:
+        manifest=json.load(f)
+    assert manifest["subtitles_burn_in"]["srt_content"]==first_text
+    assert manifest["subtitles_burn_in"]["target_language"]=="fr-FR"
+    assert manifest["subtitles_burn_in"]["srt_filename"]=="history.srt"
+    print("CI323_SRT_BROWSER_IMPORT_EXPORT_PASS")
+    save_sub_project()
+    create_sub_project("histoviva","CI323 subtitle B")
+    view,editor,upload,language=open_subtitle_editor()
+    assert "Троя" not in editor.input_value()
+    import_subtitle(view,upload,"second.srt",second_raw)
+    save_sub_project()
+    create_sub_project("the_whisker_trio","CI323 subtitle C")
+    view,editor,upload,language=open_subtitle_editor()
+    assert "Whisker private fixture" not in editor.input_value()
+    third_raw=b"1\n00:00:00,100 --> 00:00:01,900\nWorkspace C\n"
+    import_subtitle(view,upload,"third.srt",third_raw)
+    save_sub_project()
+    sub.reload()
+    sub.get_by_role("button",name="Open isolated project editor").click()
+    for workspace,title,raw,filename,lang in (
+        ("histoviva","CI323 subtitle A",first_raw,"history.srt","fr-FR"),
+        ("histoviva","CI323 subtitle B",second_raw,"second.srt","original"),
+        ("the_whisker_trio","CI323 subtitle C",third_raw,"third.srt","original"),
+    ):
+        sub_ws.select_option(workspace)
+        card=sub.locator(".nexus-project-card").filter(has_text=title).locator(":scope > button")
+        expect(card).to_be_visible()
+        if card.get_attribute("aria-pressed")!="true":
+            card.click()
+        view,editor,upload,language=open_subtitle_editor()
+        expect(editor).to_have_value(raw.decode("utf-8").replace("\r\n","\n"))
+        expect(language).to_have_value(lang)
+        verify_subtitle_export(view,raw,filename)
+        sub.get_by_role("button",name="Close native module").click()
+    print("CI323_SRT_BROWSER_RELOAD_ISOLATION_PASS")
+    sub_context.close()
     main_context.close()
     browser.close()
     print("BROWSER_UI_ISOLATION_PASS")
