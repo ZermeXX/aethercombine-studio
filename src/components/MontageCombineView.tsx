@@ -2917,7 +2917,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
     try {
       if (!file.name.toLowerCase().endsWith('.srt')) throw new Error('Импортируйте SRT с готовыми таймкодами; TXT не содержит таймингов.');
       if (file.size > MAX_SUBTITLE_BYTES) throw new Error('Размер SRT превышает 2 МБ.');
-      const content = preserveSrt(await file.text());
+      const content = preserveSrt(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer()));
       if (generation !== srtImportGeneration.current) return;
       setSubtitleLanguage('original');
       setSrtFilename(file.name);
