@@ -28,13 +28,44 @@ function thumbnailSlots(v:unknown):NonNullable<LegacyExtras['thumbnails']>{
  const badges=['4k_ultra_hd','documentary','true_story','real_events','based_on_facts','history','archive','full_story','3_hours','rain_sounds','thunderstorm','fireplace','ocean_waves','forest_night','deep_sleep','study_and_focus','relax','no_ads','dark_screen','asmr'];
  for(const id of ['A','B','C'] as const){
   if(a[id]===undefined)continue;
-  const s=obj(a[id]),q:Obj=pick(s,['topText','topColor','bottomText','bottomColor','splashShape','splashColor','customBadgeText','customBadgePosition','title','bottomLine','splashPreset','splashCustomColor'],['splashPaddingPct','splashShadowPct','badgeScalePct'],['badgesEnabled','customBadgeEnabled']);
+  const s=obj(a[id]),q:Obj=pick(s,['topText','topColor','bottomText','bottomColor','splashShape','splashColor','customBadgeText','customBadgePosition','title','bottomLine','splashPreset','splashCustomColor','badgeFillColor','badgeTextColor'],['splashPaddingPct','splashShadowPct','badgeScalePct','badgeFillOpacityPct'],['badgesEnabled','customBadgeEnabled']);
   if(q.splashShape!==undefined)choice(q.splashShape,['monolith_bristle','jagged_splash','bottom_slash','double_strokes','distressed_grunge','tapered_speed','none']);
   if(q.splashPreset!==undefined)choice(q.splashPreset,['red','charcoal','gold','custom','none']);
   if(q.customBadgePosition!==undefined)choice(q.customBadgePosition,['left','right']);
   if(s.badgeTexts!==undefined)q.badgeTexts=strings(s.badgeTexts);
   if(s.badgePositions!==undefined)q.badgePositions=strings(s.badgePositions).map(x=>choice(x,['left','right']));
   if(s.presetBadges!==undefined){const p=obj(s.presetBadges),items:Obj={};for(const k of badges){if(p[k]===undefined)continue;const item=pick(p[k],['position'],[],['enabled']);if(item.position!==undefined)choice(item.position,['left','right']);items[k]=item;}q.presetBadges=items;}
+  // Preserve only explicitly approved Badge Studio fields, never arbitrary nested data.
+  const color=(v:unknown)=>{const c=text(v);if(!/^#[0-9a-f]{6}$/i.test(c))throw new Error('Invalid badge color');return c;};
+  const range=(v:unknown,min:number,max:number)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)throw new Error('Invalid badge range');return v;};
+  for(const k of ['badgeFillColor','badgeTextColor'])if(q[k]!==undefined)q[k]=color(q[k]);
+  if(q.badgeFillOpacityPct!==undefined)q.badgeFillOpacityPct=range(q.badgeFillOpacityPct,0,100);
+  const extraIds:string[]=[];
+  if(s.extraBadges!==undefined){
+   if(!Array.isArray(s.extraBadges)||s.extraBadges.length>12)throw new Error('Invalid extra badges');
+   q.extraBadges=s.extraBadges.map(v=>{
+    const x=obj(v),id=text(x.id),label=text(x.label);
+    if(!/^extra_[a-z0-9-]{1,60}$/.test(id)||extraIds.includes(id)||label.length>80||typeof x.enabled!=='boolean')throw new Error('Invalid extra badge');
+    extraIds.push(id);return {id,label,position:choice(x.position,['left','right']),enabled:x.enabled};
+   });
+  }
+  if(s.badgeAppearances!==undefined){
+   const raw=obj(s.badgeAppearances),styles:Obj={};
+   const icons=["none","4k_ultra_hd","documentary","true_story","real_events","based_on_facts","history","archive","full_story","3_hours","rain_sounds","thunderstorm","fireplace","ocean_waves","forest_night","deep_sleep","study_and_focus","relax","no_ads","dark_screen","asmr","custom","hourglass","scroll","compass","castle","crown","globe","map","shovel","fingerprint","scan_eye","search","lock","key","skull","eye","crosshair","gem","clapperboard","camera","award","sparkles","trophy","atom","cpu","brain","telescope","microscope","orbit","rocket","radar","satellite","mountain","snowflake","sun","leaf","infinity","play","heart","volume"];
+   for(const k of [...badges,'custom',...extraIds]){
+    if(raw[k]===undefined)continue;
+    const a=obj(raw[k]),style:Obj=pick(a,['fill','text','border','iconId','iconColor','label','font','gradientEnd','iconSide'],['opacity','borderWidth','iconScalePct','fontScale','radius'],['gradient']);
+    for(const c of ['fill','text','border','gradientEnd'])if(style[c]!==undefined)style[c]=color(style[c]);
+    if(style.iconColor!==undefined&&style.iconColor!=='inherit')style.iconColor=color(style.iconColor);
+    if(style.iconId!==undefined)choice(style.iconId,icons);
+    if(style.font!==undefined)choice(style.font,['montserrat','serif','mono','sans']);
+    if(style.iconSide!==undefined)choice(style.iconSide,['left','right']);
+    if(typeof style.label==='string'&&style.label.length>80)throw new Error('Invalid badge label');
+    for(const [n,min,max] of [['opacity',0,100],['borderWidth',0,6],['iconScalePct',50,150],['fontScale',70,150],['radius',0,21]] as const)if(style[n]!==undefined)style[n]=range(style[n],min,max);
+    styles[k]=style;
+   }
+   q.badgeAppearances=styles;
+  }
   if(s.hookLayout!==undefined)q.hookLayout=pick(s.hookLayout,[],['xPct','yPct','topScalePct','bottomScalePct','blockTiltDeg','lineSpacingPct'],['autoFitBottomToTop']);
   if(s.bgAdjust!==undefined)q.bgAdjust=pick(s.bgAdjust,[],['contrastPct','brightnessPct','vibrancePct'],[]);
   out[id]=q;
