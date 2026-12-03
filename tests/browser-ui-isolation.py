@@ -15,7 +15,7 @@ with sync_playwright() as p:
       }
     }"""
     page.add_init_script("("+audit+")()")
-    page.goto("http://127.0.0.1:8765/aethercombine-studio/?v9-project-preview=1")
+    page.goto("http://127.0.0.1:8765/story-nexus-studio/?v9-project-preview=1")
     expect(page.get_by_role("button",name="Open isolated project editor")).to_be_visible()
     assert page.evaluate("window.__storageAudit.length") == 0
     page.evaluate("""() => {window.__auditEnabled=false;try{localStorage.setItem('aether_workspace_draft','legacy-fixture');localStorage.setItem('ac_youtube_seo_state_v1','seo-fixture');localStorage.setItem('ac_gh_token','synthetic-migration-fixture');}finally{window.__auditEnabled=true;}}""")
@@ -30,7 +30,7 @@ with sync_playwright() as p:
     first=conflict_context.new_page()
     second=conflict_context.new_page()
     for tab in (first,second):
-        tab.goto("http://127.0.0.1:8765/aethercombine-studio/?v9-project-preview=1")
+        tab.goto("http://127.0.0.1:8765/story-nexus-studio/?v9-project-preview=1")
         tab.get_by_role("button",name="Open isolated project editor").click()
         expect(tab.get_by_label("New project name")).to_be_enabled()
         if tab==first:
@@ -59,7 +59,7 @@ with sync_playwright() as p:
     print("NEXUS_PROJECT_MULTITAB_CONFLICT_PASS")
     # Active archive must never discard an unsaved draft or leave modules bound to an archived project.
     ap=browser.new_page()
-    ap.goto("http://127.0.0.1:8765/aethercombine-studio/?v9-project-preview=1")
+    ap.goto("http://127.0.0.1:8765/story-nexus-studio/?v9-project-preview=1")
     ap.get_by_role("button",name="Open isolated project editor").click()
     expect(ap.get_by_label("New project name")).to_be_enabled()
     ap.get_by_label("New project name").fill("Active archive fixture")
@@ -105,7 +105,7 @@ with sync_playwright() as p:
     print("NEXUS_ACTIVE_ARCHIVE_PASS")
     # Dedicated shell acceptance in an independent browser context.
     shell = browser.new_page(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
-    shell.goto("http://127.0.0.1:8765/aethercombine-studio/?v9-project-preview=1")
+    shell.goto("http://127.0.0.1:8765/story-nexus-studio/?v9-project-preview=1")
     shell.get_by_role("button",name="Open isolated project editor").click()
     expect(shell.get_by_label("New project name")).to_be_enabled()
     expect(shell.get_by_label("Project format").locator("option[value=ambient]")).to_have_count(0)
@@ -153,7 +153,7 @@ with sync_playwright() as p:
     expect(compact).to_have_attribute("aria-pressed","false")
     shell.close()
     responsive=browser.new_page(viewport={"width":1280,"height":800})
-    responsive.goto("http://127.0.0.1:8765/aethercombine-studio/?v9-project-preview=1")
+    responsive.goto("http://127.0.0.1:8765/story-nexus-studio/?v9-project-preview=1")
     responsive.get_by_role("button",name="Open isolated project editor").click()
     long_name="HISTOVIVA — Documentary " + "LongProjectTitle"*5
     expect(responsive.get_by_label("New project name")).to_be_enabled()
@@ -2046,7 +2046,7 @@ with sync_playwright() as p:
     legacy_errors = []
     legacy.on("pageerror", lambda error: legacy_errors.append(str(error).splitlines()[0][:160]))
     legacy.route("https://**/*", lambda route: route.abort())
-    legacy.goto("http://127.0.0.1:8765/aethercombine-studio/?v9-project-preview=1")
+    legacy.goto("http://127.0.0.1:8765/story-nexus-studio/?v9-project-preview=1")
     expect(legacy.get_by_role("button",name="Open legacy Studio")).to_be_visible()
     # Seed on the actual application origin, after the mode chooser has loaded.
     legacy.evaluate("""() => {
@@ -2056,7 +2056,7 @@ with sync_playwright() as p:
     assert legacy.evaluate("localStorage.getItem('ac_gh_token')==='synthetic-legacy-boot-token'")
     legacy.get_by_role("button",name="Open legacy Studio").click()
     try:
-        expect(legacy.locator("footer")).to_contain_text("AetherCombine Studio",timeout=10000)
+        expect(legacy.locator("footer")).to_contain_text("Story Nexus Studio",timeout=10000)
         legacy.wait_for_function("""() => localStorage.getItem('ac_gh_token')===null && JSON.parse(sessionStorage.getItem('aether_github_token_session')||'{}').github_token==='synthetic-legacy-boot-token'""",timeout=10000)
     except Exception:
         print("LEGACY_BOOT_DIAGNOSTICS", legacy.evaluate("""() => ({

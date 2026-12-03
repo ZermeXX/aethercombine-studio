@@ -485,7 +485,7 @@ const DEFAULT_SEAMLESS_ASYMMETRY: SeamlessAsymmetryConfig = {
 export default function App(){
  // Do not unmount live legacy production state: isolated mode is only offered before mounting it.
  const [mode,setMode]=useState<'choose'|'legacy'|'isolated'>(()=>new URLSearchParams(window.location.search).get('v9-project-preview')==='1'?'choose':'legacy');
- if(mode==='choose')return <main className="mx-auto max-w-xl space-y-4 p-6 text-studio-text"><h1>AetherCombine Studio V9.0</h1><p>Choose legacy production or the isolated project editor preview. No automatic migration.</p><button type="button" onClick={()=>setMode('legacy')}>Open legacy Studio</button><button type="button" onClick={()=>setMode('isolated')}>Open isolated project editor</button></main>;
+ if(mode==='choose')return <main className="mx-auto max-w-xl space-y-4 p-6 text-studio-text"><h1>Story Nexus Studio V9.0</h1><p>Choose legacy production or the isolated project editor preview. No automatic migration.</p><button type="button" onClick={()=>setMode('legacy')}>Open legacy Studio</button><button type="button" onClick={()=>setMode('isolated')}>Open isolated project editor</button></main>;
  if(mode==='isolated')return <IsolatedProjectEditor onExit={()=>setMode('choose')}/>;
  return <LegacyStudio/>;
 }
@@ -7078,7 +7078,7 @@ function LegacyStudio() {
       </div>
 
       <footer className="relative z-10 border-t border-white/[0.08] bg-[#080c14]/90 backdrop-blur-md py-3.5 px-6 text-center text-xs text-white/55 font-mono">
-        AetherCombine Studio • Cloud 4K Production Pipeline (GitHub Actions FFmpeg + Rclone Google
+        Story Nexus Studio • Cloud 4K Production Pipeline (GitHub Actions FFmpeg + Rclone Google
         Drive)
       </footer>
     </div>

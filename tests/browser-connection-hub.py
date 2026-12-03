@@ -4,7 +4,7 @@ import json
 with sync_playwright() as p:
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":390,"height":844})
-    base="http://127.0.0.1:8765/aethercombine-studio/"
+    base="http://127.0.0.1:8765/story-nexus-studio/"
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base) else r.abort())
     page.add_init_script("""const NativeAudio=window.Audio; window.Audio=function(...args){const audio=new NativeAudio(...args);window.__ci302Preview=audio;return audio;};window.Audio.prototype=NativeAudio.prototype;""")
     page.goto(base+"?v9-project-preview=1")

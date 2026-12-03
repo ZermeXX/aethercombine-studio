@@ -25,7 +25,7 @@ jobs:
           bun test 2>&1 | tee /tmp/ci321-unit.log
       - run: bun run build
         env:
-          GITHUB_REPOSITORY: ZermeXX/aethercombine-studio
+          GITHUB_REPOSITORY: ZermeXX/story-nexus-studio
       - name: Cache pinned FFmpeg archive
         uses: actions/cache@v4
         with:
@@ -47,8 +47,8 @@ jobs:
           trap 'kill "$server_pid" || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           python tests/browser-storage-smoke.py | tee /tmp/ci321-storage.log
-          mkdir -p /tmp/aether-browser-smoke/aethercombine-studio
-          cp -r dist/. /tmp/aether-browser-smoke/aethercombine-studio/
+          mkdir -p /tmp/aether-browser-smoke/story-nexus-studio
+          cp -r dist/. /tmp/aether-browser-smoke/story-nexus-studio/
           python tests/browser-ui-isolation.py | tee /tmp/ci321-ui.log
           python tests/ci321-audit.py /tmp/ci321-unit.log /tmp/ci321-storage.log /tmp/ci321-ui.log
           python tests/browser-connection-hub.py
@@ -115,9 +115,9 @@ jobs:
       - name: Package isolated V9 preview
         if: success() && ((github.event_name == 'pull_request' && github.head_ref == 'feature/v9-workspace-isolation') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/v9-workspace-isolation'))
         run: |
-          mkdir -p preview/aethercombine-studio
-          cp -r dist/. preview/aethercombine-studio/
-          printf '%s\n' 'Run from the extracted preview directory:' 'python -m http.server 8765 --bind 127.0.0.1' 'Open http://127.0.0.1:8765/aethercombine-studio/?v9-project-preview=1' 'Do not expose this server on a public network. Use only a test project. Stop server with Ctrl+C.' > preview/README.txt
+          mkdir -p preview/story-nexus-studio
+          cp -r dist/. preview/story-nexus-studio/
+          printf '%s\n' 'Run from the extracted preview directory:' 'python -m http.server 8765 --bind 127.0.0.1' 'Open http://127.0.0.1:8765/story-nexus-studio/?v9-project-preview=1' 'Do not expose this server on a public network. Use only a test project. Stop server with Ctrl+C.' > preview/README.txt
       - name: Upload isolated V9 preview ZIP
         if: success() && ((github.event_name == 'pull_request' && github.head_ref == 'feature/v9-workspace-isolation') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/v9-workspace-isolation'))
         uses: actions/upload-artifact@v4
