@@ -1,6 +1,6 @@
-# Nexus Montage CI323 — preliminary static architecture audit
+# Nexus Montage CI323 — architecture and functional evidence audit
 
-Base: 2ba99819b0e1d5ce8c2729485a9b6c86098f8e60. Implementation blocked on exact HEAD CI322 acceptance. No production changes.
+Base: 2ba99819b0e1d5ce8c2729485a9b6c86098f8e60. CI322 acceptance satisfied by Regression #390 (53/53); final Freeze at exact HEAD. CI323 implementation remains subject to new acceptance gates. No production changes.
 
 ## Evidence and risks
 - MontageCombineView.tsx: 5,919 lines / 267,298 characters, 32 useState and 14 useEffect occurrences; combines UI, scene contracts, storyboard export, upload and manifest logic. Extract pure domain helpers incrementally; avoid rewriting renderer contracts.
@@ -19,3 +19,30 @@ User-visible context names Wan 2.2 TI2V-5B, Kandinsky 6.0 Lite, LongCat-Video, C
 
 ## Gates
 Keep 53 CI322 markers; add proposed CI323 checks for same-name storyboard isolation, reload, project switch during generation, grant revocation, revision conflict, cancellation, duplicate job, quota, corrupted media, archive/delete, export/import, secret redaction, mock provider failure, manifest roundtrip and FFmpeg integration. Run both regression jobs on exact SHA; no merge/freeze until proof. Existing Freeze branches and other studios unchanged. No runtime code or model installations in this audit branch.
+
+## CI323 detailed review — 2026-12-03
+Scope: static source inspection and existing functional test evidence, not a new browser run, penetration test or benchmark. Baseline Regression #390: https://github.com/ZermeXX/story-nexus-studio/actions/runs/47179273464 ; both jobs passed at exact SHA. Final backup branch backup/v9-nexus-cover-final-freeze-ci322-2026-12-03. 45 backup refs present before documentation update.
+
+| ID | Priority | Evidence at base | Remediation / acceptance |
+|---|---|---|---|
+| M01 | P0 content integrity | MontageCombineView.tsx 2856–2945: ES/DE/FR always return unrelated canned narrative; EN/RU conditionally substitute it | Remove fabricated fallback; retain original or explicit unavailable status; approved translation only; semantic fixture across all six languages |
+| M02 | P1 timing | 3010–3035: non-original SRT import strips timestamps, assigns 5s blocks; original preserves raw content | Parse and validate cues; preserve timing across translation; explicit TXT timing mode; malformed/overlap tests |
+| M03 | P1 security | 4137: JSON.stringify title interpolated into inline script; closing script injection risk; legacy only, isolated guard at 3771 | Avoid inline interpolation or escape HTML script context; adversarial title test in sandbox; no activation before fix |
+| M04 | P1 isolation | 4137–4162: storyboard localStorage title prefix key | UUID scoped namespace; same-name and rename tests; legacy route guarded in isolated mode |
+| M05 | P1 export | 3448–3485: synthesizes missing filenames and mutates scene state; 3594 exports without explicit validateManifestV8 call | Separate draft/export/preflight; resolve actual scoped media, do not silently attach invented filenames; validation and exception UI |
+| M06 | P1 reproducibility | 4218–4304: legacy narrative dispatch main, HTTP 204 only accepted, no request ID or AbortSignal; isolated guard present | Pin approved renderer revision, verify exact run identity, idempotency, cancel and sanitized error; no cloud enablement in isolated mode until proven |
+| M07 | P1 data validation | narrativeSceneProjection.ts 20–39: start_time arbitrary string or finite number, finite but unbounded numeric fields; transition nested values partially validated | Central semantic validator incl timing, ranges, unique IDs, safe filenames, scene count; reject malformed import without destroying prior state |
+| M08 | P2 resource lifecycle | 2666–2690, 3010–3035: FileReader full reads without size cap; 2785–2803: audio metadata callbacks lack request generation guard and unmount cleanup | File limits, abort readers, latest-only updates, cleanup on error/unmount; rapid select/switch tests |
+| M09 | P2 performance | 5919-line view; whole draft effect 1692–1715, scene grid 2749–2751 no upper cap in builder, repeated full-scene projections | Profile 50/250/1000 scenes; cap inputs, memoize/virtualize if measurements warrant; no performance claims without benchmark |
+| M10 | P2 UI | scene drag handle and controls have some aria-labels; no dedicated evidence for keyboard reorder, focus restoration, narrow viewport or RU/EN completeness | Keyboard controls, visible focus, accessible errors; browser checks at 360/768/1440px |
+| M11 | P1 export contracts | manifestDispatch.ts measures UTF-16 length; strictPreflightDispatch.ts measures UTF-8 bytes; full roundtrip preserves unknown metadata but scoped payload projects allowlist | Verify transport limit with Unicode fixtures; document lossless legacy vs scoped projection; reject credentials and unsafe arbitrary metadata |
+
+## Functional evidence and gaps
+- tests/browser-ui-isolation.py 748–769 seeds a scene, edits CTA SFX 1 to 0.75 and brand hide, saves, switches workspaces and reopens; checks legacy localStorage fixture remains unchanged. Existing passed workflow is evidence for this specific path only.
+- IsolatedProjectEditor 247–256 flags unrepresentable Montage changes; save and close blocked when invalid. 362–363 keyed remount and blank credentials; external render/upload/storyboard disabled intentionally. nativeCombineBinding and scopedModulePersistence preserve unrelated typed fields. Test rapid switch, same names, stale callbacks, duplicate/archive/delete, backup/restore and quota in CI323.
+- Existing manifest-roundtrip tests cover metadata, reorder, explicit false, removal and version detection; additional full/patch/SRT exports, failed validation and scoped reload required.
+- Existing #390 synthetic loop FFmpeg verifies timing, frame size/rate, audio, transitions and monotonic DTS using pinned build_timeline.py 5aa1f3d. This is NOT narrative render_scenes end-to-end evidence. Add deterministic narrative fixtures for mixed media, missing files, subtitles, CTA, voice drift, fps/resolution, output QC and failure recovery; no production Drive or external paid API calls in regression.
+- No independent UI screenshot, live narrative render, GPU execution, latency/memory benchmark or security exploit test performed. No runtime fixes made.
+
+## Release gates
+Fix M01 first; M02–M07 before enabling external operations or certifying Montage. Add proposed markers CI323_SUBTITLE_CONTENT_PASS, CI323_SRT_TIMING_PASS, CI323_STORYBOARD_ESCAPE_PASS, CI323_STORYBOARD_SCOPE_PASS, CI323_MANIFEST_ASSET_PREFLIGHT_PASS, CI323_RENDER_IDENTITY_PASS, CI323_IMPORT_VALIDATION_PASS, CI323_ASYNC_LIFECYCLE_PASS, CI323_UI_ACCESSIBILITY_PASS, CI323_NARRATIVE_FFMPEG_PASS, CI323_PROJECT_ISOLATION_PASS, CI323_PERFORMANCE_PASS. These are proposals, not observed results. Keep existing 53 required markers and both jobs; freeze only after exact new SHA evidence. Audit-only branch; main and all backup refs must remain untouched.
