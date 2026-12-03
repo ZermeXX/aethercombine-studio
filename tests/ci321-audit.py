@@ -54,6 +54,8 @@ PHASE3_CLOUD_MARKERS = ['CI323_CLOUD_EXACT_CANCEL_BROWSER_PASS', 'CI323_CLOUD_PR
 MARKERS += PHASE3_CLOUD_MARKERS
 PHASE3_SCOPE_MARKERS = ['CI323_CLOUD_TRACKING_SCOPE_PASS', 'CI323_DRIVE_SCOPE_AUTH_PASS', 'CI323_CLOUD_RECOVERY_BROWSER_PASS']
 MARKERS += PHASE3_SCOPE_MARKERS
+PHASE3_SECURITY_MARKERS = ['CI323_CLOUD_DRIVE_DENIED_BROWSER_PASS', 'CI323_CLOUD_DRIVE_UUID_TAMPER_BROWSER_PASS', 'CI323_CLOUD_DELAYED_API_BROWSER_PASS']
+MARKERS += PHASE3_SECURITY_MARKERS
 
 OLD = re.compile(r"""open\s*\(\s*['"]nexus-art-assets-v1['"]\s*,\s*[12]\s*\)""")
 WRITE = re.compile(r"""(?:objectStore\s*\(\s*['"]projects['"]\s*\)|\bprojects)\s*\.\s*(?:add|put|delete|clear)\s*\(""")
@@ -74,7 +76,7 @@ def missing(log):
     return sorted(set(MARKERS) - observed)
 
 def self_test():
-    assert len(MARKERS) == len(set(MARKERS)) == 77
+    assert len(MARKERS) == len(set(MARKERS)) == 80
     assert violations("src/x.ts", "indexedDB.open('nexus-art-assets-v1', 2)")
     assert not violations("tests/browser-storage-smoke.ts", "indexedDB.open('nexus-art-assets-v1',1); onupgradeneeded; legacyAsset; legacyKey")
     assert violations("tests/browser-storage-smoke.ts", "indexedDB.open('nexus-art-assets-v1',2)")

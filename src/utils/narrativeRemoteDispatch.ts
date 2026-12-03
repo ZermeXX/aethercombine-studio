@@ -19,14 +19,16 @@ export async function dispatchNarrativeCandidate(payload:string,mode:'preview'|'
  if(!preflightOnly)throw new Error('Candidate production render disabled pending acceptance');
  signal.throwIfAborted();
  const response=await request(API+'/actions/workflows/render_scenes.yml/dispatches',{method:'POST',headers:h,signal,redirect:'error',cache:'no-store',body:JSON.stringify({ref:NARRATIVE_RENDER_REF,inputs:{request_id:requestId,expected_renderer_sha:NARRATIVE_RENDER_SHA,manifest_payload:payload,render_mode:mode,preflight_only:'true'}})});
+ signal.throwIfAborted();
  if(response.status!==204)throw new Error('Dispatch not accepted: HTTP '+response.status);
  return {accepted:true as const,requestId,runConfirmed:false as const};
 }
 export async function lookupNarrativeRun(requestId:string,token:string,signal?:AbortSignal,request:typeof fetch=fetch){
  if(!uuid.test(requestId))throw new Error('Invalid request identity');
  const r=await request(API+'/actions/workflows/render_scenes.yml/runs?event=workflow_dispatch&branch='+encodeURIComponent(NARRATIVE_RENDER_REF)+'&per_page=100',{headers:headers(token),signal,redirect:'error',cache:'no-store'});
+ signal?.throwIfAborted();
  if(!r.ok)throw new Error('Narrative lookup failed');
- const data=await r.json();
+ const data=await r.json();signal?.throwIfAborted();
  return exactNarrativeRun(Array.isArray(data.workflow_runs)?data.workflow_runs:[],requestId);
 }
 export async function cancelExactNarrativeRun(requestId:string,token:string,signal?:AbortSignal,request:typeof fetch=fetch,expectedRunId?:number){
@@ -34,6 +36,7 @@ export async function cancelExactNarrativeRun(requestId:string,token:string,sign
  if(!run||(expectedRunId!==undefined&&run.id!==expectedRunId)||!['queued','in_progress','waiting','pending','requested'].includes(run.status))throw new Error('No exact cancellable run');
  signal?.throwIfAborted();
  const result=await request(API+'/actions/runs/'+run.id+'/cancel',{method:'POST',headers:headers(token),signal,redirect:'error',cache:'no-store'});
+ signal?.throwIfAborted();
  if(result.status!==202)throw new Error('Cancellation not accepted: HTTP '+result.status);
  return {accepted:true as const,runId:run.id,cancelled:false as const};
 }

@@ -2483,6 +2483,94 @@ with sync_playwright() as p:
     expect(panel.get_by_label("Narrative session token")).to_have_value("")
     expect(panel.get_by_role("button",name="Cancel exact run")).to_be_disabled()
     print("CI323_CLOUD_PROJECT_SCOPE_BROWSER_PASS")
+    cloud.get_by_role("button",name="Close native module").click()
+    panel=cloud_project("Cloud Security")
+    # Negative Drive fixtures: independent metadata, not derived from submitted values.
+    def fill_credentials(panel):
+        panel.get_by_label("Narrative session token").fill("ci323-fixture-token")
+        panel.get_by_label("Narrative Drive token").fill("ci323-drive-fixture")
+        panel.get_by_label("Narrative Drive folder").fill("fixture_folder_12345")
+    drive_scope.update(nexusProjectId=panel.get_attribute("data-project-id"),nexusWorkspaceId=panel.get_attribute("data-workspace-id"))
+    cloud_context.unroute("https://www.googleapis.com/drive/v3/files/**",drive_metadata)
+    negative={"status":403,"properties":dict(drive_scope)}
+    def denied_drive(route):
+        if route.request.method=="OPTIONS":
+            route.fulfill(status=204,headers=cors);return
+        route.fulfill(status=negative["status"],json={"id":"fixture_folder_12345","mimeType":"application/vnd.google-apps.folder","trashed":False,"capabilities":{"canListChildren":True},"appProperties":negative["properties"]},headers=cors)
+    cloud_context.route("https://www.googleapis.com/drive/v3/files/**",denied_drive)
+    before_calls=len(calls)
+    for status in (401,403,404):
+        negative["status"]=status
+        fill_credentials(panel)
+        panel.get_by_role("button",name="Start narrative preflight").click()
+        expect(panel.get_by_text("Drive authorization or folder scope rejected",exact=True)).to_be_visible()
+        expect(panel.get_by_role("button",name="Start narrative preflight")).to_be_enabled()
+        expect(panel.get_by_label("Narrative task")).to_have_count(0)
+        assert len(calls)==before_calls
+    print("CI323_CLOUD_DRIVE_DENIED_BROWSER_PASS")
+    negative["status"]=200
+    for properties in ({"nexusProjectId":"11111111-1111-4111-8111-111111111111","nexusWorkspaceId":drive_scope["nexusWorkspaceId"]},{"nexusProjectId":drive_scope["nexusProjectId"],"nexusWorkspaceId":"wrong-workspace"}):
+        negative["properties"]=properties
+        fill_credentials(panel)
+        panel.get_by_role("button",name="Start narrative preflight").click()
+        expect(panel.get_by_text("Drive authorization or folder scope rejected",exact=True)).to_be_visible()
+        expect(panel.get_by_role("button",name="Start narrative preflight")).to_be_enabled()
+        expect(panel.get_by_label("Narrative task")).to_have_count(0)
+        assert len(calls)==before_calls
+    print("CI323_CLOUD_DRIVE_UUID_TAMPER_BROWSER_PASS")
+    cloud_context.unroute("https://www.googleapis.com/drive/v3/files/**",denied_drive)
+    cloud_context.route("https://www.googleapis.com/drive/v3/files/**",drive_metadata)
+    # Hold the actual fetch promise, deliberately ignoring AbortSignal, then release it.
+    cloud.evaluate("""() => {
+      const original=window.fetch;
+      window.__cloudHeld={};window.__cloudReleased=[];
+      window.fetch=function(url,init){
+        const target=String(url);
+        if(target.includes('/git/ref/heads/') && !window.__cloudHeld.ref){
+          return new Promise(resolve=>{window.__cloudHeld.ref=()=>{window.__cloudReleased.push('ref');resolve(new Response(JSON.stringify({object:{sha:'0b62c41f59d7dfc444bda606b567d5db4e9c4972'}}),{status:200}));};});
+        }
+        return original.call(this,url,init);
+      };
+    }""")
+    fill_credentials(panel)
+    panel.get_by_role("button",name="Start narrative preflight").click()
+    cloud.wait_for_function("typeof window.__cloudHeld.ref==='function'")
+    expect(panel.get_by_label("Narrative request ID")).to_be_visible()
+    panel.get_by_role("button",name="Clear local tracking").click()
+    expect(panel.get_by_label("Narrative task")).to_have_count(0)
+    expect(panel.get_by_role("button",name="Start narrative preflight")).to_be_enabled()
+    cloud.evaluate("() => window.__cloudHeld.ref()")
+    cloud.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    assert cloud.evaluate("window.__cloudReleased.includes('ref')")
+    assert len(ids)==2
+    expect(panel.get_by_label("Narrative task")).to_have_count(0)
+    submit(panel)
+    expect(panel.get_by_role("link",name="Run 103")).to_be_visible()
+    current_id=ids[-1]
+    # Deliver a stale poll result after leaving the project.
+    cloud.evaluate("""() => {
+      const original=window.fetch;
+      window.fetch=function(url,init){
+        if(String(url).includes('/runs?')&&!window.__cloudHeld.poll){
+          return new Promise(resolve=>{window.__cloudHeld.poll=(body)=>{window.__cloudReleased.push('poll');resolve(new Response(JSON.stringify(body),{status:200}));};});
+        }
+        return original.call(this,url,init);
+      };
+    }""")
+    panel.get_by_role("button",name="Refresh exact run").click()
+    cloud.wait_for_function("typeof window.__cloudHeld.poll==='function'")
+    cloud.get_by_role("button",name="Close native module").click()
+    cloud.locator(".nexus-project-card").filter(has_text="Cloud A").locator(":scope > button").click()
+    cloud.get_by_role("button",name="Open native Montage Combine").click()
+    panel=cloud.get_by_role("region",name="Nexus Cloud preflight")
+    expect(panel.get_by_label("Narrative request ID")).to_have_text(ids[0])
+    cloud.evaluate("(body)=>window.__cloudHeld.poll(body)",{"workflow_runs":[{"id":103,"display_title":"Nexus narrative "+current_id,"head_sha":sha,"head_branch":branch,"event":"workflow_dispatch","status":"completed","conclusion":"success"}]})
+    cloud.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    expect(panel.get_by_label("Narrative request ID")).to_have_text(ids[0])
+    expect(panel.get_by_label("Narrative task state")).to_have_text("Reauthorize to recover exact run")
+    expect(panel.get_by_role("link",name="Run 103")).to_have_count(0)
+    expect(panel.get_by_role("button",name="Cancel exact run")).to_be_disabled()
+    print("CI323_CLOUD_DELAYED_API_BROWSER_PASS")
     cloud_context.close()
     main_context.close()
     browser.close()
