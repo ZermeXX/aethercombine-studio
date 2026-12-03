@@ -1,6 +1,8 @@
 {
-  "name": "AetherCombine Studio",
-  "description": "Автономный облачный видеокомбайн и рендер-лупер 4K с интеграцией GitHub Actions FFmpeg, студией превью и генератором вирусных хуков.",
+  "name": "Story Nexus Studio V9",
+  "description": "Студия видеопродакшна с ИИ для Histoviva и The Whisker Trio: сценарии, озвучка, визуальные ресурсы, обложки, монтаж, Ambient, SEO и Shorts. V9 находится в разработке.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
