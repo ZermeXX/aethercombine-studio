@@ -2198,7 +2198,7 @@ with sync_playwright() as p:
         return json.dumps({"project_name":title,"scenes":[{"scene_id":i,"scene_index":n+1,"file_name":i+".mp4","text_overlay":hostile if i=="alpha" else "Second scene","duration":8,"start_time":n*8,"transition":{"type":"fade","duration_sec":0.5}} for n,i in enumerate(order)]},ensure_ascii=False).encode()
     def import_security(v,title,order=("alpha","beta")):
         v.locator('input[type=file][accept=".json,application/json"]:not([aria-label])').set_input_files({"name":"security.json","mimeType":"application/json","buffer":scenario_bytes(title,order)})
-        expect(v.get_by_placeholder("Narrative Movie 4K")).to_have_value(title)
+        expect(v.locator('input[type="text"][placeholder="Narrative Movie 4K"]')).to_have_value(title)
     documents={}
     def export_storyboard(v,alias):
         with sec.expect_download() as info:
@@ -2269,7 +2269,7 @@ with sync_playwright() as p:
     expect(copy).to_be_visible()
     copy.locator(":scope > button").click()
     v=open_security_montage()
-    expect(v.get_by_placeholder("Narrative Movie 4K")).to_have_value(hostile)
+    expect(v.locator('input[type="text"][placeholder="Narrative Movie 4K"]')).to_have_value(hostile)
     url_c,key_c=export_storyboard(v,"c")
     assert len({key_a,key_b,key_c})==3
     read_storyboard(url_c)
@@ -2326,7 +2326,7 @@ with sync_playwright() as p:
     import_security(v,"Newest JSON")
     sec.evaluate("(data)=>window.__ci323Held['held-old.json'](data)",scenario_bytes("Stale JSON").decode())
     sec.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
-    expect(v.get_by_placeholder("Narrative Movie 4K")).to_have_value("Newest JSON")
+    expect(v.locator('input[type="text"][placeholder="Narrative Movie 4K"]')).to_have_value("Newest JSON")
     json_input.set_input_files({"name":"held-unmount.json","mimeType":"application/json","buffer":b"{}"})
     sec.wait_for_function("typeof window.__ci323Held['held-unmount.json']==='function'")
     save_security()
@@ -2334,7 +2334,7 @@ with sync_playwright() as p:
     v=open_security_montage()
     sec.evaluate("(data)=>window.__ci323Held['held-unmount.json'](data)",scenario_bytes("Wrong project").decode())
     sec.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
-    expect(v.get_by_placeholder("Narrative Movie 4K")).to_have_value(hostile)
+    expect(v.locator('input[type="text"][placeholder="Narrative Movie 4K"]')).to_have_value(hostile)
     sec.evaluate("() => {File.prototype.text=window.__ci323OriginalText;}")
     print("CI323_SCENARIO_RACE_BROWSER_PASS")
     # Hold metadata callbacks and explicitly deliver stale and current events.
@@ -2383,12 +2383,12 @@ with sync_playwright() as p:
         view=cloud.get_by_role("group",name="Native Montage Combine")
         expect(view).to_be_visible()
         view.locator('input[type=file][accept=".json,application/json"]:not([aria-label])').set_input_files({"name":"cloud.json","mimeType":"application/json","buffer":json.dumps({"project_name":"CloudFixture","scenes":[{"scene_id":"one","file_name":"one.mp4","text_overlay":"Fixture","duration":8,"start_time":0,"transition":{"type":"cut","duration_sec":0}}]}).encode()})
-        expect(view.get_by_placeholder("Narrative Movie 4K")).to_have_value("CloudFixture")
+        expect(view.locator('input[type="text"][placeholder="Narrative Movie 4K"]')).to_have_value("CloudFixture")
         # Persist the imported draft before dispatch: opening a module saves dirty drafts and advances revision.
         cloud.get_by_role("button",name="Save project",exact=True).click()
         expect(view).to_have_count(0)
         cloud.get_by_role("button",name="Open native Montage Combine").click()
-        expect(view.get_by_placeholder("Narrative Movie 4K")).to_have_value("CloudFixture")
+        expect(view.locator('input[type="text"][placeholder="Narrative Movie 4K"]')).to_have_value("CloudFixture")
         return view.get_by_role("region",name="Nexus Cloud preflight")
     calls=[]
     ids=[]
