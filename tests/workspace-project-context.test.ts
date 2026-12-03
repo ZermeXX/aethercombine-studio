@@ -242,7 +242,7 @@ test('authenticated dispatch uses fixed preflight-only inputs and rejects candid
  expect(body.inputs.request_id).toBe(result.requestId);
  expect(body.inputs.strict_project_contract).toBe('true');
  expect(body.inputs.manifest_payload).not.toContain('synthetic-token');
- expect(calls[1].url).toBe('https://api.github.com/repos/ZermeXX/aetherflow-render/actions/workflows/render_loop.yml/dispatches');
+ expect(calls[1].url).toBe('https://api.github.com/repos/ZermeXX/story-nexus-render/actions/workflows/render_loop.yml/dispatches');
  let count=0;
  const mismatch=(async()=>{count++;return Response.json({object:{sha:'wrong'}});}) as typeof fetch;
  await expect(dispatchStrictPreflight(storage,scope,production,'fixture-folder','synthetic-token',mismatch)).rejects.toThrow('Renderer candidate changed');
