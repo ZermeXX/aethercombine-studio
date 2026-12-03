@@ -1135,7 +1135,7 @@ with sync_playwright() as p:
                 control=editor.get_by_label(label,exact=True)
                 if edit: control.fill(value)
                 expect(control).to_have_value(value)
-        chooser.select_option("archive")
+        chooser.select_option("documentary")
         for label,value in zip(individual_labels,(badge_fills[slot][0],badge_fills[slot][1],"#f59e0b",badge_fills[slot][2],"2")):
             expect(editor.get_by_label(label,exact=True)).to_have_value(value)
         if edit:
