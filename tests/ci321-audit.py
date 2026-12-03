@@ -42,6 +42,8 @@ COVER_MARKERS = ["CI322_COVER_DECODE_INVALIDATION_PASS", "CI322_COVER_BLOB_LIFEC
 MARKERS += COVER_MARKERS
 PHASE1_MARKERS = ['CI323_SUBTITLE_CONTENT_PASS', 'CI323_SRT_TIMING_PASS']
 MARKERS += PHASE1_MARKERS
+PHASE2_MARKERS = ['CI323_SRT_BROWSER_IMPORT_EXPORT_PASS', 'CI323_SRT_BROWSER_RELOAD_ISOLATION_PASS', 'CI323_STORYBOARD_ESCAPE_PASS', 'CI323_STORYBOARD_SCOPE_PASS', 'CI323_ASYNC_LIFECYCLE_PASS']
+MARKERS += PHASE2_MARKERS
 
 OLD = re.compile(r"""open\s*\(\s*['"]nexus-art-assets-v1['"]\s*,\s*[12]\s*\)""")
 WRITE = re.compile(r"""(?:objectStore\s*\(\s*['"]projects['"]\s*\)|\bprojects)\s*\.\s*(?:add|put|delete|clear)\s*\(""")
@@ -62,7 +64,7 @@ def missing(log):
     return sorted(set(MARKERS) - observed)
 
 def self_test():
-    assert len(MARKERS) == len(set(MARKERS)) == 55
+    assert len(MARKERS) == len(set(MARKERS)) == 60
     assert violations("src/x.ts", "indexedDB.open('nexus-art-assets-v1', 2)")
     assert not violations("tests/browser-storage-smoke.ts", "indexedDB.open('nexus-art-assets-v1',1); onupgradeneeded; legacyAsset; legacyKey")
     assert violations("tests/browser-storage-smoke.ts", "indexedDB.open('nexus-art-assets-v1',2)")
@@ -91,6 +93,7 @@ def main():
     if len(sys.argv) > 1:
         print("CI322_FINAL_AUDIT_PASS")
         print("CI323_PHASE1_FINAL_AUDIT_PASS")
+        print("CI323_PHASE2_FINAL_AUDIT_PASS")
 
 if __name__ == "__main__":
     main()

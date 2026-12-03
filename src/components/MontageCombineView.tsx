@@ -56,6 +56,8 @@ import {
 import { serializeCompactDispatchJson } from '../utils/manifestDispatch';
 import type { AetherCombineDraftSlice } from '../utils/aetherPersistence';
 import { MAX_SUBTITLE_BYTES, preserveSrt, sourceSubtitleText } from '../utils/subtitleIntegrity';
+import { escapeStoryboardHtml, storyboardScriptString, storyboardStorageKey, createMontageOperation, MAX_SCENARIO_BYTES } from '../utils/montageSecurity';
+import type { ProjectScope } from '../utils/workspaceProjectContext';
 
 const normalizeV8Volume = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(4, value)) : fallback;
@@ -623,6 +625,7 @@ export interface NarrativeMontageManifest {
 
 interface MontageCombineViewProps {
   isolatedEditing?: boolean;
+  projectScope?: ProjectScope;
   ghToken: string;
   ghRepo: string;
   ghBranch: string;
@@ -1217,6 +1220,7 @@ const DraggableSceneRow: React.FC<DraggableSceneRowProps> = ({
 
 export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
   isolatedEditing = false,
+  projectScope,
   ghToken,
   ghRepo,
   ghBranch,
@@ -1575,6 +1579,9 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
       : 64
   );
   const [masterAudioFile, setMasterAudioFile] = useState<File | null>(null);
+  const audioOperation = useRef(createMontageOperation()).current;
+  const scenarioOperation = useRef(createMontageOperation()).current;
+  useEffect(() => () => { audioOperation.invalidate(); scenarioOperation.invalidate(); }, [audioOperation, scenarioOperation]);
   const [masterAudioUploadProgress, setMasterAudioUploadProgress] = useState<{
     uploading: boolean;
     progress: number;
@@ -1589,6 +1596,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
   // Авто-подстановка master_voiceover.mp3 из Дикторского цеха (Voice Studio)
   useEffect(() => {
     if (externalMasterAudioFile && externalMasterAudioFile.fileName) {
+      audioOperation.invalidate();
       setMasterAudio(prev => ({
         ...prev,
         file_name: externalMasterAudioFile.fileName
@@ -1849,6 +1857,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
 
   useEffect(() => {
     if (isPerSceneVoiceMode && perSceneVoiceStats.totalVoiceDurationSec > 0) {
+      audioOperation.invalidate();
       setMasterAudioDurationSec(perSceneVoiceStats.totalVoiceDurationSec);
     }
   }, [isPerSceneVoiceMode, perSceneVoiceStats.totalVoiceDurationSec]);
@@ -1945,6 +1954,9 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
     fileNameLabel: string,
     emitToApp = true
   ) => {
+    scenarioOperation.invalidate();
+    audioOperation.invalidate();
+    srtImportGeneration.current++;
     const timelineSub =
       raw.timeline && typeof raw.timeline === 'object' && !Array.isArray(raw.timeline)
         ? (raw.timeline as Record<string, unknown>)
@@ -2426,7 +2438,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
         fade_out_sec: typeof ma.fade_out_sec === 'number' ? ma.fade_out_sec : prev.fade_out_sec
       }));
       if (!audioName) {
-        setMasterAudioFile(null);
+        audioOperation.invalidate(); setMasterAudioFile(null);
       } else if (typeof ma.duration_sec === 'number' && ma.duration_sec > 0) {
         setMasterAudioDurationSec(ma.duration_sec);
       }
@@ -2434,7 +2446,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
       const audioName = String(raw.master_audio || raw.audio_filename || '').trim();
       setMasterAudio(prev => ({ ...prev, file_name: audioName }));
       if (!audioName) {
-        setMasterAudioFile(null);
+        audioOperation.invalidate(); setMasterAudioFile(null);
       }
     } else if (
       rawScenesArray &&
@@ -2457,7 +2469,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
       })
     ) {
       setMasterAudio(prev => ({ ...prev, file_name: '' }));
-      setMasterAudioFile(null);
+      audioOperation.invalidate(); setMasterAudioFile(null);
     }
 
     // Маппинг cloud_export.target_folder_id
@@ -2664,28 +2676,21 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
     onV21LocksChange(v21Locks, summary);
   }, [v21Locks, exportSettings, onV21LocksChange]);
 
-  const handleImportScenarioFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportScenarioFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      try {
-        const text = String(ev.target?.result || '');
-        const parsed = JSON.parse(text);
-        if (Array.isArray(parsed)) {
-          applyNarrativeScenarioJson({ scenes: parsed }, file.name);
-        } else if (parsed && typeof parsed === 'object') {
-          applyNarrativeScenarioJson(parsed as Record<string, unknown>, file.name);
-        } else {
-          onNotify('Некорректный JSON-файл сценария!', 'error');
-        }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        onNotify('Ошибка парсинга JSON-сценария: ' + msg, 'error');
-      }
-    };
-    reader.readAsText(file);
     e.target.value = '';
+    if (!file) return;
+    const ticket = scenarioOperation.begin();
+    try {
+      if (file.size > MAX_SCENARIO_BYTES) throw new Error('JSON exceeds 8 MiB');
+      const parsed = JSON.parse(await file.text());
+      if (!scenarioOperation.current(ticket)) return;
+      if (Array.isArray(parsed)) applyNarrativeScenarioJson({ scenes: parsed }, file.name);
+      else if (parsed && typeof parsed === 'object') applyNarrativeScenarioJson(parsed as Record<string, unknown>, file.name);
+      else throw new Error('Invalid scenario JSON');
+    } catch (err) {
+      if (scenarioOperation.current(ticket)) onNotify('Ошибка импорта JSON: ' + (err instanceof Error ? err.message : String(err)), 'error');
+    }
   };
 
   const didReorderRef = useRef<boolean>(false);
@@ -2785,20 +2790,31 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
 
   // Авто-определение длительности загруженного мастер-аудиофайла для Матрицы рассинхрона (Audio-to-Video Drift Guard)
   const detectAudioFileDuration = (file: File) => {
+    const ticket = audioOperation.begin();
+    let objectUrl: string | undefined;
     try {
-      const objectUrl = URL.createObjectURL(file);
-      const audioEl = new Audio(objectUrl);
-      audioEl.addEventListener('loadedmetadata', () => {
-        if (audioEl.duration && isFinite(audioEl.duration) && audioEl.duration > 0) {
-          setMasterAudioDurationSec(Math.round(audioEl.duration * 10) / 10);
-        }
-        URL.revokeObjectURL(objectUrl);
-      });
-      audioEl.addEventListener('error', () => {
-        URL.revokeObjectURL(objectUrl);
-      });
+      objectUrl = URL.createObjectURL(file);
+      const audioEl = new Audio();
+      const release = () => {
+        audioEl.onloadedmetadata = null;
+        audioEl.onerror = null;
+        audioEl.removeAttribute('src');
+        audioEl.load();
+        if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = undefined; }
+      };
+      audioOperation.attach(ticket, release);
+      audioEl.onloadedmetadata = () => {
+        if (!audioOperation.current(ticket)) return;
+        const duration = audioEl.duration;
+        audioOperation.invalidate();
+        if (Number.isFinite(duration) && duration > 0) setMasterAudioDurationSec(Math.round(duration * 10) / 10);
+      };
+      audioEl.onerror = () => { if (audioOperation.current(ticket)) audioOperation.invalidate(); };
+      audioEl.preload = 'metadata';
+      audioEl.src = objectUrl;
     } catch {
-      // Fallback: ручной ввод длительности мастер-дорожки
+      audioOperation.invalidate();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     }
   };
 
@@ -3658,14 +3674,11 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
 
   // Экспорт автономной интерактивной раскадровки (storyboard.html) без внешних зависимостей
   const handleExportInteractiveStoryboardHtml = () => {
-    if (isolatedEditing) { onNotify('This action is unavailable in isolated editing preview.', 'info'); return; }
-    const escHtml = (str: string): string =>
-      str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+    if (isolatedEditing && !projectScope) { onNotify('Missing storyboard project scope', 'error'); return; }
+    const escHtml = escapeStoryboardHtml;
+    const exportId = crypto.randomUUID();
+    const nonce = crypto.randomUUID().replace(/-/g, '');
+    const storageKey = storyboardStorageKey(projectScope, exportId);
 
     const safeProjectTitle = projectName.trim() || 'Narrative Movie 4K';
     const releaseTitle = youtubeSeo?.title?.trim() || safeProjectTitle;
@@ -3800,10 +3813,10 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
                 <span class="badge badge-idx">#${idx + 1} • ${escHtml(sc.scene_id)}</span>
                 <span class="badge badge-time">${escHtml(startFmt)} → ${escHtml(endFmt)} (${dur}s)</span>
                 <span class="badge badge-cam" style="border-color:${camInfo.color}66;color:${camInfo.color}">${camInfo.arrow} ${camInfo.label}</span>
-                <span class="badge badge-trans">${escHtml(sc.transition.type)} ${sc.transition.duration_sec}s</span>
+                <span class="badge badge-trans">${escHtml(sc.transition.type)} ${escHtml(String(sc.transition.duration_sec))}s</span>
               </div>
               <label class="approve-toggle">
-                <input type="checkbox" data-scene-check="${idx + 1}" />
+                <input type="checkbox" data-scene-check="${escHtml(sc.scene_id)}" />
                 <span>Проверено</span>
               </label>
             </div>
@@ -3849,6 +3862,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'" />
   <title>${escHtml(releaseTitle)} — Интерактивная раскадровка (${narrativeScenes.length} сцен)</title>
   <style>
     :root {
@@ -3969,7 +3983,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
           <span class="stat-pill">Сцен: <strong>${narrativeScenes.length}</strong></span>
           <span class="stat-pill">Длительность: <strong>${escHtml(totalDurStr)}</strong></span>
           <span class="stat-pill">Ритм: <strong>${escHtml(rhythmProfile)}</strong></span>
-          <span class="stat-pill">Рендер: <strong>${escHtml(exportSettings.resolution.toUpperCase())} • ${exportSettings.fps}fps</strong></span>
+          <span class="stat-pill">Рендер: <strong>${escHtml(exportSettings.resolution.toUpperCase())} • ${escHtml(String(exportSettings.fps))}fps</strong></span>
         </div>
       </div>
 
@@ -4017,16 +4031,16 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
     </main>
   </div>
 
-  <script>
+  <script nonce="${nonce}">
     (function () {
       var cards = Array.prototype.slice.call(document.querySelectorAll('.scene-card'));
       var searchEl = document.getElementById('sbSearch');
       var btns = Array.prototype.slice.call(document.querySelectorAll('.f-btn'));
       var progressEl = document.getElementById('sbProgress');
       var activeFilter = 'all';
-      var storageKey = 'aether_sb_' + ${JSON.stringify(safeProjectTitle.slice(0, 40))};
-      var checkedMap = {};
-      try { checkedMap = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch (e) {}
+      var storageKey = ${storyboardScriptString(storageKey)};
+      var checkedMap = Object.create(null);
+      try { var saved = JSON.parse(localStorage.getItem(storageKey) || '{}'); if (saved && typeof saved === 'object' && !Array.isArray(saved)) Object.keys(saved).forEach(function(k) { if (saved[k] === true) checkedMap[k] = true; }); } catch (e) {}
 
       function updateProgress() {
         var count = 0;
@@ -4442,7 +4456,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
                   onChange={e => {
                     const nextName = e.target.value;
                     if (!nextName.trim()) {
-                      setMasterAudioFile(null);
+                      audioOperation.invalidate(); setMasterAudioFile(null);
                     }
                     setMasterAudio(prev => ({ ...prev, file_name: nextName }));
                   }}
@@ -4908,6 +4922,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
                   readOnly={isPerSceneVoiceMode}
                   onChange={e => {
                     if (isPerSceneVoiceMode) return;
+                    audioOperation.invalidate();
                     setMasterAudioDurationSec(Math.max(1, Number(e.target.value) || 60));
                   }}
                   className={`w-full bg-slate-950 border rounded-lg px-2 py-1 text-xs font-mono font-bold outline-none ${
