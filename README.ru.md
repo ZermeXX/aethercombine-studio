@@ -6,10 +6,12 @@
 
 <div align="center">
 
-# STORY NEXUS STUDIO
+# STORY NEXUS STUDIO V9
 ### V9.0 · Production Workspace
 
 **Облачная студия 4K-продакшна для YouTube — от сценария до готового мастера на Google Drive**
+
+Студия видеопродакшна с ИИ для Histoviva и The Whisker Trio: сценарии, озвучка, визуальные ресурсы, обложки, монтаж, Ambient, SEO и Shorts. V9 находится в разработке.
 
 [![Version](https://img.shields.io/badge/Development-V9.0-9747FF?style=for-the-badge)](#)
 [![Deploy](https://github.com/ZermeXX/aethercombine-studio/actions/workflows/deploy.yml/badge.svg)](https://github.com/ZermeXX/aethercombine-studio/actions/workflows/deploy.yml)
