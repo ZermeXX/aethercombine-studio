@@ -2,8 +2,7 @@
 
 **English** · [Русский](README.ru.md)
 
-# STORY NEXUS STUDIO
-#
+# STORY NEXUS STUDIO V9
 </div>
 
 ---
@@ -11,6 +10,8 @@
 ## V9.0 · Production Workspace
 
 **From script to cloud-rendered video.**
+
+AI-assisted video production workspace for Histoviva and The Whisker Trio: Nexus Script, Voice, Art, Cover, Montage, Ambient, Growth and Shorts. V9 is under development.
 
 [![Development](https://img.shields.io/badge/Development-V9.0-9747FF?style=for-the-badge)](#status)
 [![Renderer](https://img.shields.io/badge/Renderer-V8.1-D4A64E?style=for-the-badge)](https://github.com/ZermeXX/aetherflow-render)
