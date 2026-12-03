@@ -15,7 +15,7 @@ AI-assisted video production workspace for Histoviva and The Whisker Trio: Nexus
 
 [![Development](https://img.shields.io/badge/Development-V9.0-9747FF?style=for-the-badge)](#status)
 [![Renderer](https://img.shields.io/badge/Renderer-V8.1-D4A64E?style=for-the-badge)](https://github.com/ZermeXX/aetherflow-render)
-[![Live](https://img.shields.io/badge/Live-Studio-00B8D9?style=for-the-badge)](https://zermexx.github.io/aethercombine-studio/)
+[![Live](https://img.shields.io/badge/Live-Studio-00B8D9?style=for-the-badge)](https://zermexx.github.io/story-nexus-studio/)
 
 ## Status
 
@@ -51,8 +51,8 @@ The browser is the control center; heavy rendering runs in the separate renderer
 ## Quick start
 
 ```bash
-git clone https://github.com/ZermeXX/aethercombine-studio.git
-cd aethercombine-studio
+git clone https://github.com/ZermeXX/story-nexus-studio.git
+cd story-nexus-studio
 bun install
 bun run dev
 bun run typecheck
@@ -72,7 +72,7 @@ Google OAuth and GitHub PAT are session credentials; repository, branch and fold
 
 React 19 · TypeScript · Vite · Bun · Canvas · Google Drive API · GitHub Actions.
 
-Use [Actions](https://github.com/ZermeXX/aethercombine-studio/actions) to inspect regression results. Passing CI does not establish production acceptance. Do not deploy a development branch as the live studio without review.
+Use [Actions](https://github.com/ZermeXX/story-nexus-studio/actions) to inspect regression results. Passing CI does not establish production acceptance. Do not deploy a development branch as the live studio without review.
 
 ## License
 
