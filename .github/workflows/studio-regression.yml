@@ -34,6 +34,16 @@ jobs:
       - name: Prepare FFmpeg once
         timeout-minutes: 12
         run: bash tests/ci-ensure-ffmpeg.sh
+      - name: Pinned Narrative FFmpeg integration
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          mkdir -p "$work/tests"
+          for file in assemble_scenes.py lower_third_overlay.py tests/narrative_integration.py; do
+            curl --fail --silent --show-error --location "https://raw.githubusercontent.com/ZermeXX/story-nexus-render/0b62c41f59d7dfc444bda606b567d5db4e9c4972/$file" -o "$work/$file"
+          done
+          python -m pip install pillow
+          python "$work/tests/narrative_integration.py" | tee /tmp/ci323-narrative.log
       - name: Browser IndexedDB acceptance
         run: |
           set -o pipefail
@@ -50,7 +60,7 @@ jobs:
           mkdir -p /tmp/aether-browser-smoke/story-nexus-studio
           cp -r dist/. /tmp/aether-browser-smoke/story-nexus-studio/
           python tests/browser-ui-isolation.py | tee /tmp/ci321-ui.log
-          python tests/ci321-audit.py /tmp/ci321-unit.log /tmp/ci321-storage.log /tmp/ci321-ui.log
+          python tests/ci321-audit.py /tmp/ci321-unit.log /tmp/ci321-storage.log /tmp/ci321-ui.log /tmp/ci323-narrative.log
           python tests/browser-connection-hub.py
       - name: Synthetic loop renderer integration
         run: |
@@ -58,7 +68,7 @@ jobs:
           work=$(mktemp -d)
           bun tests/export-loop-fixture.ts > "$work/manifest.json"
           bun tests/export-loop-fixture.ts --advanced > "$work/advanced.json"
-          curl --fail --silent --show-error --location https://raw.githubusercontent.com/ZermeXX/aetherflow-render/5aa1f3dbfc4f3e22fcfa0a78a8515761bffdffb7/build_timeline.py -o "$work/build_timeline.py"
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/ZermeXX/story-nexus-render/5aa1f3dbfc4f3e22fcfa0a78a8515761bffdffb7/build_timeline.py -o "$work/build_timeline.py"
           cd "$work"
           mkdir input_clips
           ffmpeg -v error -f lavfi -i color=c=blue:s=1280x720:r=24 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 2 -c:v libx264 -pix_fmt yuv420p -c:a aac input_clips/base.mp4

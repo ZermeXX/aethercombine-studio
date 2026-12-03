@@ -4141,7 +4141,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
     setIsDispatching(true);
     try {
       const response = await fetch(
-        'https://api.github.com/repos/ZermeXX/aetherflow-render/actions/workflows/render_scenes.yml/dispatches',
+        'https://api.github.com/repos/ZermeXX/story-nexus-render/actions/workflows/render_scenes.yml/dispatches',
         {
           method: 'POST',
           signal: request.signal,
@@ -4168,7 +4168,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
         onStartRenderStatus(
           `${renderMode === 'preview' ? 'Fast Preview 720p' : 'Master Render'} принят GitHub API; конкретный run ещё не подтверждён.`,
           `Режим: ${renderMode} | Workflow: render_scenes.yml (${fullManifestToDispatch.total_scenes} сцен • ${calcTotalDuration(narrativeScenes)} • ${serialized.finalLength} байт • local request ${request.requestId}) | Папка GDrive: ${gdriveFolderId || 'не указана'}`,
-          'ZermeXX/aetherflow-render',
+          'ZermeXX/story-nexus-render',
           dispatchTime,
           {
             workflow: 'render_scenes.yml',
@@ -5748,7 +5748,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
             <span className="text-slate-400 block">
               Целевой репозиторий:{' '}
               <code className="text-amber-300 font-mono">
-                {ghRepo || 'ZermeXX/aetherflow-render'}
+                {ghRepo || 'ZermeXX/story-nexus-render'}
               </code>{' '}
               | Всего сцен: <strong className="text-indigo-300">{narrativeScenes.length}</strong> | Хронометраж:{' '}
               <strong className="text-emerald-400">{calcTotalDuration(narrativeScenes)}</strong> | Аудио:{' '}

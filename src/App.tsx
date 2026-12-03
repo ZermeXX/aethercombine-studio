@@ -306,7 +306,7 @@ interface QueuedManifestItem {
 const MANIFEST_PRESETS_STORAGE_KEY = 'ac_manifest_presets_v1';
 const BATCH_QUEUE_STORAGE_KEY = 'ac_batch_queue_v1';
 const RENDER_REPO_WORKFLOW_URL =
-  'https://github.com/ZermeXX/aetherflow-render/blob/main/.github/workflows/render_loop.yml';
+  'https://github.com/ZermeXX/story-nexus-render/blob/main/.github/workflows/render_loop.yml';
 
 const formatTimeHMS = (totalSeconds: number): string => {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -908,7 +908,7 @@ function LegacyStudio() {
 
   const [ghToken, setGhToken] = useState<string>(() => bootSnapshot.googleAuth.github_token || '');
   const [ghRepo, setGhRepo] = useState<string>(
-    () => bootSnapshot.googleAuth.repo || 'ZermeXX/aetherflow-render'
+    () => bootSnapshot.googleAuth.repo || 'ZermeXX/story-nexus-render'
   );
   const [ghBranch, setGhBranch] = useState<string>(() => bootSnapshot.googleAuth.branch || 'main');
   const [gdriveFolderId, setGdriveFolderId] = useState<string>(
@@ -1132,7 +1132,7 @@ function LegacyStudio() {
           desc: 'GitHub Actions FFmpeg выполняет компиляцию кадров',
           stepLabel: 'Шаг: Скачивание клипов из Google Drive...',
           seconds: 0,
-          runUrl: 'https://github.com/ZermeXX/aetherflow-render/actions'
+          runUrl: 'https://github.com/ZermeXX/story-nexus-render/actions'
         }
   );
 
@@ -1409,7 +1409,7 @@ function LegacyStudio() {
     const cancelTargetRepo = (
       activeRenderMetaRef.current?.repo ||
       ghRepo ||
-      'ZermeXX/aetherflow-render'
+      'ZermeXX/story-nexus-render'
     ).trim();
     const headers: Record<string, string> = {
       Accept: 'application/vnd.github+json',
@@ -1418,42 +1418,25 @@ function LegacyStudio() {
     };
     try {
       if (!activeRunId) {
-        const runsRes = await fetch(
-          `https://api.github.com/repos/${cancelTargetRepo}/actions/runs?event=workflow_dispatch&per_page=5`,
-          { headers }
-        );
-        if (runsRes.ok) {
-          const runsData = (await runsRes.json()) as {
-            workflow_runs?: Array<{ id: number; status: string }>;
-          };
-          const running = (runsData.workflow_runs || []).find(
-            r => r.status === 'in_progress' || r.status === 'queued'
-          );
-          if (running) {
-            activeRunId = running.id;
-            activeRunIdRef.current = running.id;
-          }
-        }
-      }
-      if (!activeRunId) {
         showToast('Активный run_id еще не зарегистрирован на стороне GitHub Actions', 'info');
         return;
       }
-      await fetch(
+      const cancelled = await fetch(
         `https://api.github.com/repos/${cancelTargetRepo}/actions/runs/${activeRunId}/cancel`,
-        { method: 'POST', headers }
+        { method: 'POST', headers, redirect: 'error' }
       );
+      if (cancelled.status !== 202) throw new Error('Cancellation not accepted: HTTP '+cancelled.status);
       appendTerminalLog('[ПРЕРВАНО]: Запрос на отмену отправлен в GitHub Actions.', 'error');
       setRenderStatus(prev => ({
         ...prev,
         status: 'failure',
-        title: '⏹ Сборка отменена пользователем',
+        title: '⏹ Запрос отмены принят; завершение не подтверждено',
         stepLabel: '[ПРЕРВАНО]: Запрос на отмену отправлен в GitHub Actions.'
       }));
       showToast('Запрос на отмену отправлен в GitHub Actions', 'info');
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      appendTerminalLog(`[ПРЕРВАНО]: Запрос на отмену отправлен в GitHub Actions (${msg}).`, 'error');
+      appendTerminalLog(`Отмена не подтверждена (${msg}).`, 'error');
     }
   }, [ghToken, ghRepo, renderStatus.runId, appendTerminalLog, showToast]);
 
@@ -1462,7 +1445,7 @@ function LegacyStudio() {
     const targetRepo = (
       activeRenderMetaRef.current?.repo ||
       ghRepo ||
-      'ZermeXX/aetherflow-render'
+      'ZermeXX/story-nexus-render'
     ).trim();
     const headers: Record<string, string> = {
       Accept: 'application/vnd.github+json',
@@ -2002,7 +1985,7 @@ function LegacyStudio() {
     if ('Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission().catch(() => {});
     }
-    const cleanRepo = (repo || 'ZermeXX/aetherflow-render').trim();
+    const cleanRepo = (repo || 'ZermeXX/story-nexus-render').trim();
     const startedAt = customDispatchTime || new Date().getTime();
     const resolvedWorkflow = meta?.workflow || 'render_scenes.yml';
     const resolvedBranch = (meta?.branch || ghBranch || 'main').trim();
@@ -3839,7 +3822,7 @@ function LegacyStudio() {
       return;
     }
 
-    const targetRepo = (ghRepo || 'ZermeXX/aetherflow-render').trim();
+    const targetRepo = (ghRepo || 'ZermeXX/story-nexus-render').trim();
     const targetBranch = (ghBranch || 'main').trim();
     const startTime = Date.now();
     const scaleFlag = getScaleFilter(manifestToSend.resolution);
@@ -4256,7 +4239,7 @@ function LegacyStudio() {
                 id="gh-status-text"
                 className="font-mono text-amber-300 truncate max-w-[100px] sm:max-w-[160px] xl:max-w-none"
               >
-                {ghRepo || 'ZermeXX/aetherflow-render'}
+                {ghRepo || 'ZermeXX/story-nexus-render'}
               </span>
               <span className="h-4 w-px bg-white/[0.1] hidden md:inline-block" />
               <span className="hidden md:flex items-center gap-1.5 font-mono text-[11px] font-medium text-emerald-400 whitespace-nowrap">
@@ -6908,7 +6891,7 @@ function LegacyStudio() {
                     value={modalRepo}
                     onChange={e => setModalRepo(e.target.value)}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-xs text-slate-200 outline-none focus:border-amber-500"
-                    placeholder="ZermeXX/aetherflow-render"
+                    placeholder="ZermeXX/story-nexus-render"
                   />
                 </div>
                 <div>

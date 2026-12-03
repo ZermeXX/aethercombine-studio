@@ -3,7 +3,7 @@ import type {ProjectStorage} from './projectStorage';
 import type {ProjectScope} from './workspaceProjectContext';
 import type {ProjectPayload} from './projectPayload';
 export const PREFLIGHT_REF='fix/loop-timestamp-boundaries-v81';
-const API='https://api.github.com/repos/ZermeXX/aetherflow-render';
+const API='https://api.github.com/repos/ZermeXX/story-nexus-render';
 /** Explicit invocation only. Credentials never enter the manifest or persistence. */
 export async function dispatchStrictPreflight(
  storage:ProjectStorage,scope:ProjectScope,production:NonNullable<ProjectPayload['production']>,
