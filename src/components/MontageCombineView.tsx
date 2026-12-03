@@ -3027,7 +3027,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
     [srtTextContent, narrativeScenes, subtitleLanguage, transferredScript]
   );
 
-  const subtitlesConfigObject: SubtitlesFlexibleConfig = useMemo(() => {
+  const subtitlesConfigObject: SubtitlesFlexibleConfig & { target_language: SubtitleTargetLanguage } = useMemo(() => {
     const effectiveLanguage = srtTextContent.trim() ? subtitleLanguage : 'original';
     const shortLang = getShortSubtitleLangCode(effectiveLanguage);
     const isSubtitlesActive = Boolean(burnInSrtEnabled || uploadSrtToDriveEnabled);
