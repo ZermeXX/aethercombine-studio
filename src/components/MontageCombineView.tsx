@@ -54,6 +54,7 @@ import {
   parseV21ManifestObject
 } from '../utils/manifestV21';
 import { serializeCompactDispatchJson } from '../utils/manifestDispatch';
+import { actualVisualName, validateScenarioInput, narrativeAssetIssues, redactManifestCredentials, validateManifestSubtitles, createRenderRequest } from '../utils/narrativeRenderIntegrity';
 import type { AetherCombineDraftSlice } from '../utils/aetherPersistence';
 import { MAX_SUBTITLE_BYTES, preserveSrt, sourceSubtitleText } from '../utils/subtitleIntegrity';
 import { escapeStoryboardHtml, storyboardScriptString, storyboardStorageKey, createMontageOperation, MAX_SCENARIO_BYTES } from '../utils/montageSecurity';
@@ -1747,6 +1748,8 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
   const roundTripRef = useRef<{ original: Record<string, unknown>; baseline?: NarrativeMontageManifest } | null>(null);
   const [importedScenarioName, setImportedScenarioName] = useState<string>('');
   const [isDispatching, setIsDispatching] = useState<boolean>(false);
+  const activeRenderRequest = useRef<ReturnType<typeof createRenderRequest> | null>(null);
+  useEffect(() => () => { activeRenderRequest.current?.cancel(); activeRenderRequest.current = null; }, []);
   const [renderMode, setRenderMode] = useState<'preview' | 'master'>('preview');
 
   const scenarioJsonInputRef = useRef<HTMLInputElement | null>(null);
@@ -1954,7 +1957,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
     fileNameLabel: string,
     emitToApp = true
   ) => {
-    scenarioOperation.invalidate();
+    validateScenarioInput(raw);
     audioOperation.invalidate();
     srtImportGeneration.current++;
     const timelineSub =
@@ -2631,7 +2634,9 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
   // Синхронизация импорта манифеста v2.1 из Tab 2 / App.tsx без повторной эмиссии вверх
   useEffect(() => {
     if (!externalV21Manifest) return;
-    applyNarrativeScenarioJson(externalV21Manifest.raw, externalV21Manifest.fileName, false);
+    scenarioOperation.invalidate();
+    try { applyNarrativeScenarioJson(externalV21Manifest.raw, externalV21Manifest.fileName, false); }
+    catch (err) { onNotify(err instanceof Error ? err.message : String(err), 'error'); }
     onConsumeExternalV21Manifest?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [externalV21Manifest?.nonce]);
@@ -3081,9 +3086,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
     sc: NarrativeSceneItem,
     idx: number
   ): ExportedNarrativeSceneItem => {
-    const resolvedVideoFile =
-      (sc.file_name || sc.video_file || sc.assets?.video_file || '').trim() ||
-      `scene_${String(idx + 1).padStart(3, '0')}_vid.mp4`;
+    const resolvedVideoFile = actualVisualName(sc as unknown as Record<string, unknown>);
     const resolvedVoiceoverFile = (
       sc.voiceover_file ||
       sc.audio_file ||
@@ -3350,45 +3353,15 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
     };
   };
 
-  // Проверка и авто-нормализация пустых file_name (подстановка scene_001_vid.mp4) перед экспортом/отправкой
+  // Draft export is lossless and never invents asset filenames or mutates scene state.
   const prepareValidatedManifestForOutput = (): NarrativeMontageManifest => {
     const imported = roundTripRef.current;
-    if (imported) {
-      if (!imported.baseline) throw new Error('Imported manifest baseline is not ready; retry export.');
-      return mergeManifestRoundTrip(imported.original, imported.baseline, buildNormalizedManifestForScenes(narrativeScenes)) as NarrativeMontageManifest;
-    }
-    let filledAny = false;
-    const normalizedStateScenes = narrativeScenes.map((sc, idx) => {
-      const fallbackName = `scene_${String(idx + 1).padStart(3, '0')}_vid.mp4`;
-      const existingName = (
-        sc.file_name ||
-        sc.video_file ||
-        sc.assets?.video_file ||
-        ''
-      ).trim();
-      if (existingName && sc.file_name.trim() === existingName) {
-        return sc;
-      }
-      filledAny = true;
-      const finalName = existingName || fallbackName;
-      return transferSceneKey(sc, {
-        ...sc,
-        file_name: finalName,
-        video_file: finalName,
-        assets: {
-          ...(sc.assets || {}),
-          video_file: finalName
-        }
-      });
-    });
-
-    if (filledAny) {
-      setNarrativeScenes(normalizedStateScenes);
-    }
-
-    onNotify(formatScenesReadyLabel(normalizedStateScenes.length), 'success');
-    const generated = buildNormalizedManifestForScenes(normalizedStateScenes);
-    return generated;
+    if (imported && !imported.baseline) throw new Error('Imported manifest baseline is not ready; retry export.');
+    const generated = buildNormalizedManifestForScenes(narrativeScenes);
+    const merged = imported?.baseline ? mergeManifestRoundTrip(imported.original, imported.baseline, generated) : generated;
+    const clean = redactManifestCredentials(merged) as NarrativeMontageManifest;
+    validateManifestSubtitles(clean);
+    return clean;
   };
 
   // Полный JSON-манифест для N-сцен (схема 2.2-FINAL с одновременными scenes[] и timeline[])
@@ -3498,8 +3471,10 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
   };
 
   const handleExportScenarioJson = () => {
-    const manifestToExport = prepareValidatedManifestForOutput();
-    downloadFullManifestJson(manifestToExport);
+    try {
+      const manifestToExport = prepareValidatedManifestForOutput();
+      downloadFullManifestJson(manifestToExport);
+    } catch (err) { onNotify(err instanceof Error ? err.message : String(err), 'error'); }
   };
 
   // Компактная облегчённая структура для GitHub workflow_dispatch (только timeline[], без дублей и справочных полей)
@@ -4120,7 +4095,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
   // Прямой и чистый запуск облачной сборки N-сцен: ровно один POST workflow_dispatch
   const startNarrativeScenesRender = async () => {
     if (isolatedEditing) { onNotify('This action is unavailable in isolated editing preview.', 'info'); return; }
-    if (isRunnerBusy || isDispatching) {
+    if (isRunnerBusy || isDispatching || activeRenderRequest.current) {
       onNotify('Сборка уже выполняется в GitHub Actions! Дождитесь завершения или отмените текущий run.', 'info');
       return;
     }
@@ -4131,8 +4106,12 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
       return;
     }
 
-    const fullManifestToDispatch = prepareValidatedManifestForOutput();
+    let fullManifestToDispatch: NarrativeMontageManifest;
+    try { fullManifestToDispatch = prepareValidatedManifestForOutput(); }
+    catch (err) { onNotify(err instanceof Error ? err.message : String(err), 'error'); return; }
     const compactManifest = buildCompactDispatchManifest(fullManifestToDispatch);
+    const assetErrors = narrativeAssetIssues(compactManifest);
+    if (assetErrors.length) { onNotify(assetErrors.slice(0,4).join(' '), 'error'); return; }
     const issues = validateManifestV8(compactManifest);
     const errors = issues.filter(issue => issue.severity === 'error');
     const warnings = issues.filter(issue => issue.severity === 'warning');
@@ -4157,12 +4136,16 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
 
     const dispatchTime = new Date().getTime();
 
+    const request = createRenderRequest();
+    activeRenderRequest.current = request;
     setIsDispatching(true);
     try {
       const response = await fetch(
         'https://api.github.com/repos/ZermeXX/aetherflow-render/actions/workflows/render_scenes.yml/dispatches',
         {
           method: 'POST',
+          signal: request.signal,
+          redirect: 'error',
           headers: {
             Accept: 'application/vnd.github+json',
             Authorization: `Bearer ${githubToken}`,
@@ -4180,10 +4163,11 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
         }
       );
 
+      if (request.signal.aborted || activeRenderRequest.current !== request) return;
       if (response.status === 204) {
         onStartRenderStatus(
-          `${renderMode === 'preview' ? 'Fast Preview 720p' : 'Master Render'} успешно запущен в GitHub Actions!`,
-          `Режим: ${renderMode} | Workflow: render_scenes.yml (${fullManifestToDispatch.total_scenes} сцен • ${calcTotalDuration(narrativeScenes)} • ${serialized.finalLength} симв.) | Папка GDrive: ${gdriveFolderId || 'не указана'}`,
+          `${renderMode === 'preview' ? 'Fast Preview 720p' : 'Master Render'} принят GitHub API; конкретный run ещё не подтверждён.`,
+          `Режим: ${renderMode} | Workflow: render_scenes.yml (${fullManifestToDispatch.total_scenes} сцен • ${calcTotalDuration(narrativeScenes)} • ${serialized.finalLength} байт • local request ${request.requestId}) | Папка GDrive: ${gdriveFolderId || 'не указана'}`,
           'ZermeXX/aetherflow-render',
           dispatchTime,
           {
@@ -4192,17 +4176,18 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
             projectName: fullManifestToDispatch.project_name
           }
         );
-        onNotify(`${renderMode === 'preview' ? 'Fast Preview 720p' : 'Master Render'} успешно запущен в GitHub Actions!`, 'success');
+        onNotify(`${renderMode === 'preview' ? 'Fast Preview 720p' : 'Master Render'} принят GitHub API; конкретный run ещё не подтверждён.`, 'success');
       } else {
         const errBody = await response.text().catch(() => '');
+        if (request.signal.aborted || activeRenderRequest.current !== request) return;
         const exactError = errBody.trim() || response.statusText || `HTTP ${response.status}`;
         onNotify(`Ошибка GitHub API (${response.status}): ${exactError}`, 'error');
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      onNotify('Сетевой сбой при запуске сборки: ' + msg, 'error');
+      if (!request.signal.aborted && activeRenderRequest.current === request) onNotify('Сетевой сбой при запуске сборки: ' + msg, 'error');
     } finally {
-      setIsDispatching(false);
+      if (activeRenderRequest.current === request) { activeRenderRequest.current = null; setIsDispatching(false); }
     }
   };
 
@@ -4250,7 +4235,9 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
     const rawText = e.clipboardData?.getData('text/plain')?.trim();
     if (!rawText || (!rawText.startsWith('{') && !rawText.startsWith('['))) return;
     try {
+      if (new TextEncoder().encode(rawText).length > MAX_SCENARIO_BYTES) throw new Error('JSON exceeds 8 MiB');
       const parsed = JSON.parse(rawText);
+      scenarioOperation.invalidate();
       if (Array.isArray(parsed)) {
         e.preventDefault();
         e.stopPropagation();
@@ -5804,6 +5791,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
                 ? `⏳ Сборка ${terminalStatus === 'queued' ? 'QUEUED' : 'RUNNING'} • ${formatTerminalTime(terminalSeconds)}`
                 : renderMode === 'preview' ? 'Запустить Fast Preview 720p' : 'Запустить Master Render'}
             </button>
+            {isDispatching && <button type="button" onClick={()=>{activeRenderRequest.current?.cancel();activeRenderRequest.current=null;setIsDispatching(false);onNotify('Локальное ожидание отменено; удалённый запуск мог быть принят.','info');}}>Отменить ожидание отправки</button>}
             {isRunnerBusy && terminalRunUrl && terminalRunUrl !== '#' && (
               <a
                 href={terminalRunUrl}

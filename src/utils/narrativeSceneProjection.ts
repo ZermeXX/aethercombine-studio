@@ -1,4 +1,5 @@
 // Explicit V8.1 scene projection. Unknown properties are not copied.
+import {validNarrativeStart} from './narrativeRenderIntegrity';
 import type {NarrativeSceneItem} from '../components/MontageCombineView';
 type Obj=Record<string,unknown>;
 function obj(v:unknown):Obj{if(!v||typeof v!=='object'||Array.isArray(v))throw new Error('Invalid scene object');return v as Obj;}
@@ -27,7 +28,7 @@ export function narrativeScenes(v:unknown):NarrativeSceneItem[]{
  return v.map(value=>{
   const a=obj(value);
   const s={...fields(a,['scene_id','title','file_name','video_file','voiceover_file','audio_file','image_reference','visual_style','revision_note','ambient_audio','text_overlay','ai_video_prompt','prompt_ru','historical_date','historical_location',...audioStrings],['scene_index','duration','voiceover_duration_sec','voice_start','voice_end','source_audio_volume','voiceover_volume','ambient_volume',...audioNumbers],['needs_revision','brand_identity_visible','adaptive_audio','audio_ducking','source_audio_enabled','video_ambient_mute']),...camera(a)};
-  if(typeof s.scene_id!=='string'||!s.scene_id||ids.has(s.scene_id)||typeof s.scene_index!=='number'||!Number.isInteger(s.scene_index)||s.scene_index<0||typeof s.file_name!=='string'||typeof s.text_overlay!=='string'||typeof s.duration!=='number'||s.duration<=0||!(typeof a.start_time==='string'||typeof a.start_time==='number'&&Number.isFinite(a.start_time)))throw new Error('Invalid narrative scene');
+  if(typeof s.scene_id!=='string'||!s.scene_id||ids.has(s.scene_id)||typeof s.scene_index!=='number'||!Number.isInteger(s.scene_index)||s.scene_index<0||typeof s.file_name!=='string'||typeof s.text_overlay!=='string'||typeof s.duration!=='number'||s.duration<=0||!validNarrativeStart(a.start_time))throw new Error('Invalid narrative scene');
   ids.add(s.scene_id);s.start_time=a.start_time;s.transition=transition(a.transition);
   if(a.assets!==undefined)s.assets=fields(a.assets,['video_file','voiceover_file','audio_file','image_reference'],[],[]);
   if(a.video_processing!==undefined){const p=obj(a.video_processing),out=camera(p);for(const k of ['transition_in','transition_out'])if(p[k]!==undefined)out[k]=typeof p[k]==='string'?p[k]:fields(p[k],['type'],['duration_sec'],[]);s.video_processing=out;}

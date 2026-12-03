@@ -46,6 +46,8 @@ PHASE2_MARKERS = ['CI323_SRT_BROWSER_IMPORT_EXPORT_PASS', 'CI323_SRT_BROWSER_REL
 MARKERS += PHASE2_MARKERS
 PHASE2_BROWSER_MARKERS = ['CI323_STORYBOARD_XSS_CSP_BROWSER_PASS', 'CI323_STORYBOARD_UUID_RELOAD_BROWSER_PASS', 'CI323_SCENARIO_RACE_BROWSER_PASS', 'CI323_AUDIO_RACE_BROWSER_PASS']
 MARKERS += PHASE2_BROWSER_MARKERS
+PHASE3_MARKERS = ['CI323_MANIFEST_ASSET_PREFLIGHT_PASS', 'CI323_IMPORT_VALIDATION_PASS', 'CI323_UTF8_DISPATCH_PASS', 'CI323_RENDER_LOCAL_LIFECYCLE_PASS']
+MARKERS += PHASE3_MARKERS
 
 OLD = re.compile(r"""open\s*\(\s*['"]nexus-art-assets-v1['"]\s*,\s*[12]\s*\)""")
 WRITE = re.compile(r"""(?:objectStore\s*\(\s*['"]projects['"]\s*\)|\bprojects)\s*\.\s*(?:add|put|delete|clear)\s*\(""")
@@ -66,7 +68,7 @@ def missing(log):
     return sorted(set(MARKERS) - observed)
 
 def self_test():
-    assert len(MARKERS) == len(set(MARKERS)) == 64
+    assert len(MARKERS) == len(set(MARKERS)) == 68
     assert violations("src/x.ts", "indexedDB.open('nexus-art-assets-v1', 2)")
     assert not violations("tests/browser-storage-smoke.ts", "indexedDB.open('nexus-art-assets-v1',1); onupgradeneeded; legacyAsset; legacyKey")
     assert violations("tests/browser-storage-smoke.ts", "indexedDB.open('nexus-art-assets-v1',2)")
@@ -96,6 +98,7 @@ def main():
         print("CI322_FINAL_AUDIT_PASS")
         print("CI323_PHASE1_FINAL_AUDIT_PASS")
         print("CI323_PHASE2_FINAL_AUDIT_PASS")
+        print("CI323_PHASE3_INITIAL_AUDIT_PASS")
 
 if __name__ == "__main__":
     main()
