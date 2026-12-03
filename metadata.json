@@ -1,6 +1,6 @@
 {
-  "name": "AetherCombine Studio",
-  "description": "Автономный облачный видеокомбайн и рендер-лупер 4K с интеграцией GitHub Actions FFmpeg, студией превью и генератором вирусных хуков.",
+  "name": "Story Nexus Studio",
+  "description": "Студия видеопродакшна для Histoviva и The Whisker Trio. Текущая производственная версия сохраняет контракт Renderer V8.1; V9 находится в разработке.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
