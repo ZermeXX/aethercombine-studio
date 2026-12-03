@@ -2166,6 +2166,197 @@ with sync_playwright() as p:
         sub.get_by_role("button",name="Close native module").click()
     print("CI323_SRT_BROWSER_RELOAD_ISOLATION_PASS")
     sub_context.close()
+    # CI323 Phase 2: actual exported document, same-origin storage, no external network.
+    import re
+    sec_context=browser.new_context(accept_downloads=True)
+    sec_context.route("https://**/*",lambda route: route.abort())
+    sec=sec_context.new_page()
+    sec.goto(preview_url)
+    sec.get_by_role("button",name="Open isolated project editor").click()
+    sec_ws=sec.get_by_label("Isolated workspace")
+    sec_name=sec.get_by_label("New project name")
+    shared="CI323 identical title"
+    hostile='<img src=x onerror="window.__sbUnexpected=1"> & </script>'
+    def new_security_project(workspace,title):
+        sec_ws.select_option(workspace)
+        expect(sec_name).to_be_enabled()
+        sec.get_by_label("Project format").select_option("shorts")
+        sec_name.fill(title)
+        sec.get_by_role("button",name="Create isolated project").click()
+        expect(sec.locator(".nexus-header-status")).to_have_attribute("data-state","saved")
+        expect(sec.locator(".nexus-project-card").filter(has_text=title).locator(":scope > button")).to_have_attribute("aria-pressed","true")
+    def open_security_montage():
+        sec.get_by_role("button",name="Open native Montage Combine").click()
+        v=sec.get_by_role("group",name="Native Montage Combine")
+        expect(v).to_be_visible()
+        return v
+    def save_security():
+        sec.get_by_role("button",name="Save project",exact=True).click()
+        expect(sec.locator(".nexus-header-status")).to_have_attribute("data-state","saved")
+        expect(sec.get_by_role("group",name="Native Montage Combine")).to_have_count(0)
+    def scenario_bytes(title,order=("alpha","beta")):
+        return json.dumps({"project_name":title,"scenes":[{"scene_id":i,"scene_index":n+1,"file_name":i+".mp4","text_overlay":hostile if i=="alpha" else "Second scene","duration":8,"start_time":n*8,"transition":{"type":"fade","duration_sec":0.5}} for n,i in enumerate(order)]},ensure_ascii=False).encode()
+    def import_security(v,title,order=("alpha","beta")):
+        v.locator('input[type=file][accept=".json,application/json"]').set_input_files({"name":"security.json","mimeType":"application/json","buffer":scenario_bytes(title,order)})
+        expect(v.get_by_placeholder("Narrative Movie 4K")).to_have_value(title)
+    documents={}
+    def export_storyboard(v,alias):
+        with sec.expect_download() as info:
+            v.get_by_role("button",name="Скачать интерактивную раскадровку (.html)",exact=False).click()
+        with open(info.value.path(),encoding="utf-8") as f:
+            raw=f.read()
+        key=re.search(r'var storageKey = "([^"]+)";',raw).group(1)
+        assert re.fullmatch(r'nexus_sb_v2:(histoviva|the_whisker_trio):[0-9a-f-]{36}',key)
+        assert "aether_sb_" not in raw
+        url="http://127.0.0.1:8765/story-nexus-studio/ci323-fixture-"+alias+".html"
+        documents[url]=raw
+        return url,key
+    sec_context.route("**/ci323-fixture-*.html",lambda route: route.fulfill(status=200,content_type="text/html; charset=utf-8",body=documents[route.request.url]))
+    review=sec_context.new_page()
+    def read_storyboard(url):
+        review.goto(url)
+        expect(review.locator("#sbProgress")).to_have_text("Проверено: 0/2")
+        expect(review.locator('script')).to_have_count(1)
+    def checkbox(scene):
+        return review.locator('input[data-scene-check="'+scene+'"]')
+    new_security_project("histoviva",shared)
+    v=open_security_montage()
+    import_security(v,hostile)
+    url_a,key_a=export_storyboard(v,"a")
+    read_storyboard(url_a)
+    expect(review.locator("h1")).to_have_text(hostile)
+    expect(review.locator(".scene-voice p").first).to_have_text(hostile)
+    expect(review.locator("img")).to_have_count(0)
+    assert review.evaluate("window.__sbUnexpected===undefined")
+    policy=review.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")
+    assert "default-src 'none'" in policy and "connect-src 'none'" in policy and "'unsafe-inline'" not in policy.split("script-src ")[1].split(";")[0]
+    # Test actual browser CSP enforcement with a harmless local sentinel.
+    review.evaluate("""() => {const s=document.createElement('script');s.textContent='window.__sbUnexpected=2';document.body.append(s);}""")
+    assert review.evaluate("window.__sbUnexpected===undefined")
+    assert review.evaluate("""async () => {try{await fetch('/ci323-blocked');return false}catch{return true}}""")
+    checkbox("alpha").check()
+    expect(review.locator("#sbProgress")).to_have_text("Проверено: 1/2")
+    assert review.evaluate("(k)=>JSON.parse(localStorage.getItem(k)).alpha===true",key_a)
+    review.reload()
+    expect(checkbox("alpha")).to_be_checked()
+    expect(checkbox("beta")).not_to_be_checked()
+    review.locator("#sbSearch").fill("Second scene")
+    expect(review.locator("#scene-1")).not_to_be_visible()
+    expect(review.locator("#scene-2")).to_be_visible()
+    print("CI323_STORYBOARD_XSS_CSP_BROWSER_PASS")
+    save_security()
+    # Same title in another workspace: both project identities and review data are independent.
+    new_security_project("the_whisker_trio",shared)
+    v=open_security_montage()
+    import_security(v,hostile)
+    url_b,key_b=export_storyboard(v,"b")
+    assert key_a!=key_b
+    read_storyboard(url_b)
+    expect(checkbox("alpha")).not_to_be_checked()
+    checkbox("beta").check()
+    save_security()
+    sec_ws.select_option("histoviva")
+    expect(sec.locator(".nexus-project-card").filter(has_text=shared).locator(":scope > button")).to_have_attribute("aria-pressed","true")
+    # Duplicate the project in the same workspace with a different registry title, then give
+    # its Montage export the exact same title. The key still cannot collide.
+    menu=sec.locator(".nexus-project-card").filter(has_text=shared).locator(".nexus-card-menu")
+    menu.locator("summary").click()
+    menu.get_by_role("button",name="Duplicate",exact=True).click()
+    dialog=sec.get_by_role("dialog",name="Duplicate project")
+    dialog.get_by_role("textbox",name="Project name").fill("CI323 independent copy")
+    dialog.get_by_role("button",name="Duplicate",exact=True).click()
+    copy=sec.locator(".nexus-project-card").filter(has_text="CI323 independent copy")
+    expect(copy).to_be_visible()
+    copy.locator(":scope > button").click()
+    v=open_security_montage()
+    expect(v.get_by_placeholder("Narrative Movie 4K")).to_have_value(hostile)
+    url_c,key_c=export_storyboard(v,"c")
+    assert len({key_a,key_b,key_c})==3
+    read_storyboard(url_c)
+    expect(checkbox("alpha")).not_to_be_checked()
+    expect(checkbox("beta")).not_to_be_checked()
+    save_security()
+    sec.locator(".nexus-project-card").filter(has_text=shared).locator(":scope > button").click()
+    menu=sec.locator(".nexus-project-card").filter(has_text=shared).locator(".nexus-card-menu")
+    menu.locator("summary").click()
+    menu.get_by_role("button",name="Rename",exact=True).click()
+    dialog=sec.get_by_role("dialog",name="Rename project")
+    dialog.get_by_role("textbox",name="Project name").fill("CI323 renamed original")
+    dialog.get_by_role("button",name="Rename",exact=True).click()
+    expect(sec.locator(".nexus-project-card").filter(has_text="CI323 renamed original")).to_be_visible()
+    sec.reload()
+    sec.get_by_role("button",name="Open isolated project editor").click()
+    expect(sec.locator(".nexus-project-card").filter(has_text="CI323 renamed original").locator(":scope > button")).to_have_attribute("aria-pressed","true")
+    v=open_security_montage()
+    import_security(v,"Renamed export",("beta","alpha"))
+    url_d,key_d=export_storyboard(v,"d")
+    assert key_d==key_a
+    review.goto(url_d)
+    expect(review.locator("#sbProgress")).to_have_text("Проверено: 1/2")
+    expect(checkbox("alpha")).to_be_checked()
+    expect(checkbox("beta")).not_to_be_checked()
+    assert review.locator("#scene-2 input").get_attribute("data-scene-check")=="alpha"
+    review.goto(url_b)
+    expect(checkbox("beta")).to_be_checked()
+    expect(checkbox("alpha")).not_to_be_checked()
+    print("CI323_STORYBOARD_UUID_RELOAD_BROWSER_PASS")
+    # Deterministic race: hold actual File.text completion; newer import must win.
+    sec.evaluate("""() => {
+      window.__ci323OriginalText=File.prototype.text;
+      window.__ci323Held={};
+      File.prototype.text=function(){
+        if(this.name.startsWith('held-'))return new Promise(resolve=>{window.__ci323Held[this.name]=resolve;});
+        return window.__ci323OriginalText.call(this);
+      };
+    }""")
+    json_input=v.locator('input[type=file][accept=".json,application/json"]')
+    json_input.set_input_files({"name":"held-old.json","mimeType":"application/json","buffer":b"{}"})
+    sec.wait_for_function("typeof window.__ci323Held['held-old.json']==='function'")
+    import_security(v,"Newest JSON")
+    sec.evaluate("(data)=>window.__ci323Held['held-old.json'](data)",scenario_bytes("Stale JSON").decode())
+    sec.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    expect(v.get_by_placeholder("Narrative Movie 4K")).to_have_value("Newest JSON")
+    json_input.set_input_files({"name":"held-unmount.json","mimeType":"application/json","buffer":b"{}"})
+    sec.wait_for_function("typeof window.__ci323Held['held-unmount.json']==='function'")
+    save_security()
+    sec.locator(".nexus-project-card").filter(has_text="CI323 independent copy").locator(":scope > button").click()
+    v=open_security_montage()
+    sec.evaluate("(data)=>window.__ci323Held['held-unmount.json'](data)",scenario_bytes("Wrong project").decode())
+    sec.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    expect(v.get_by_placeholder("Narrative Movie 4K")).to_have_value(hostile)
+    sec.evaluate("() => {File.prototype.text=window.__ci323OriginalText;}")
+    print("CI323_SCENARIO_RACE_BROWSER_PASS")
+    # Hold metadata callbacks and explicitly deliver stale and current events.
+    sec.evaluate("""() => {
+      window.__ci323Audio=[];
+      window.__ci323Revoked=[];
+      const orig=URL.revokeObjectURL;
+      URL.revokeObjectURL=function(u){window.__ci323Revoked.push(u);return orig.call(URL,u);};
+      window.Audio=function(){
+        const a={duration:0,src:'',onloadedmetadata:null,onerror:null,removeAttribute(){this.src='';},load(){}};
+        window.__ci323Audio.push(a);return a;
+      };
+    }""")
+    audio_input=v.locator('input[type=file][accept=".mp3,.wav,.aac,.flac,audio/*"]')
+    audio_input.set_input_files({"name":"first.wav","mimeType":"audio/wav","buffer":b"first"})
+    sec.wait_for_function("window.__ci323Audio.length===1")
+    sec.evaluate("() => {window.__ci323OldAudio=window.__ci323Audio[0].onloadedmetadata;window.__ci323FirstUrl=window.__ci323Audio[0].src;}")
+    audio_input.set_input_files({"name":"second.wav","mimeType":"audio/wav","buffer":b"second"})
+    sec.wait_for_function("window.__ci323Audio.length===2")
+    assert sec.evaluate("window.__ci323Revoked.includes(window.__ci323FirstUrl)")
+    sec.evaluate("""() => {
+      const a=window.__ci323Audio[1];a.duration=23.4;window.__ci323SecondUrl=a.src;a.onloadedmetadata();
+      window.__ci323Audio[0].duration=99;window.__ci323OldAudio();
+    }""")
+    assert sec.evaluate("window.__ci323Revoked.includes(window.__ci323SecondUrl)")
+    with sec.expect_download() as info:
+        v.get_by_role("button",name="Экспорт JSON",exact=True).click()
+    with open(info.value.path(),encoding="utf-8") as f:
+        exported=json.load(f)
+    assert exported["master_audio"]["file_name"]=="second.wav"
+    assert exported["master_audio"]["duration_sec"]==23.4
+    print("CI323_AUDIO_RACE_BROWSER_PASS")
+    sec_context.close()
     main_context.close()
     browser.close()
     print("BROWSER_UI_ISOLATION_PASS")
