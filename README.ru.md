@@ -14,14 +14,14 @@
 Студия видеопродакшна с ИИ для Histoviva и The Whisker Trio: сценарии, озвучка, визуальные ресурсы, обложки, монтаж, Ambient, SEO и Shorts. V9 находится в разработке.
 
 [![Version](https://img.shields.io/badge/Development-V9.0-9747FF?style=for-the-badge)](#)
-[![Deploy](https://github.com/ZermeXX/aethercombine-studio/actions/workflows/deploy.yml/badge.svg)](https://github.com/ZermeXX/aethercombine-studio/actions/workflows/deploy.yml)
-[![Live](https://img.shields.io/badge/Live-GitHub%20Pages-2ea44f?logo=githubpages&logoColor=white)](https://zermexx.github.io/aethercombine-studio/)
+[![Deploy](https://github.com/ZermeXX/story-nexus-studio/actions/workflows/deploy.yml/badge.svg)](https://github.com/ZermeXX/story-nexus-studio/actions/workflows/deploy.yml)
+[![Live](https://img.shields.io/badge/Live-GitHub%20Pages-2ea44f?logo=githubpages&logoColor=white)](https://zermexx.github.io/story-nexus-studio/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-96%25-3178C6?logo=typescript&logoColor=white)](#)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](#)
 [![Vite](https://img.shields.io/badge/Vite-Bun-646CFF?logo=vite&logoColor=white)](#)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-[**🌐 Открыть студию**](https://zermexx.github.io/aethercombine-studio/) · [**⚙️ Репозиторий раннера**](https://github.com/ZermeXX/aetherflow-render) · [**📋 Задачи для агента**](tasks/)
+[**🌐 Открыть студию**](https://zermexx.github.io/story-nexus-studio/) · [**⚙️ Репозиторий раннера**](https://github.com/ZermeXX/aetherflow-render) · [**📋 Задачи для агента**](tasks/)
 
 </div>
 
@@ -99,7 +99,7 @@ flowchart LR
 
 | Репозиторий | Роль | Что внутри |
 |---|---|---|
-| **`aethercombine-studio`** *(этот)* | UI + деплой Pages | React/TS, `deploy.yml`, `ai-fix-web.yml` |
+| **`story-nexus-studio`** *(этот)* | UI + деплой Pages | React/TS, `deploy.yml`, `ai-fix-web.yml` |
 | **`aetherflow-render`** | Исполняемый раннер | `build_timeline.py`, `assemble_scenes.py`, `shorts_factory.py`, `render_loop.yml`, `render_scenes.yml` |
 
 > Python-файлы в этом репозитории — **legacy-зеркала**, раннер их не исполняет. Правки пайплайна вносятся только в `aetherflow-render`.
@@ -126,8 +126,8 @@ flowchart LR
 ## 🚀 Быстрый старт
 
 ```bash
-git clone https://github.com/ZermeXX/aethercombine-studio.git
-cd aethercombine-studio
+git clone https://github.com/ZermeXX/story-nexus-studio.git
+cd story-nexus-studio
 
 bun install          # или npm install
 bun run dev          # → http://localhost:5173
@@ -202,7 +202,7 @@ Object.entries(localStorage).filter(([k, v]) =>
 ## 📁 Структура
 
 ```
-aethercombine-studio/
+story-nexus-studio/
 ├── .github/workflows/
 │   ├── deploy.yml           # сборка + деплой на GitHub Pages
 │   └── ai-fix-web.yml       # Gemini-агент → автоматический PR
