@@ -2197,7 +2197,7 @@ with sync_playwright() as p:
     def scenario_bytes(title,order=("alpha","beta")):
         return json.dumps({"project_name":title,"scenes":[{"scene_id":i,"scene_index":n+1,"file_name":i+".mp4","text_overlay":hostile if i=="alpha" else "Second scene","duration":8,"start_time":n*8,"transition":{"type":"fade","duration_sec":0.5}} for n,i in enumerate(order)]},ensure_ascii=False).encode()
     def import_security(v,title,order=("alpha","beta")):
-        v.locator('input[type=file][accept=".json,application/json"]').set_input_files({"name":"security.json","mimeType":"application/json","buffer":scenario_bytes(title,order)})
+        v.locator('input[type=file][accept=".json,application/json"]:not([aria-label])').set_input_files({"name":"security.json","mimeType":"application/json","buffer":scenario_bytes(title,order)})
         expect(v.get_by_placeholder("Narrative Movie 4K")).to_have_value(title)
     documents={}
     def export_storyboard(v,alias):
@@ -2309,7 +2309,7 @@ with sync_playwright() as p:
         return window.__ci323OriginalText.call(this);
       };
     }""")
-    json_input=v.locator('input[type=file][accept=".json,application/json"]')
+    json_input=v.locator('input[type=file][accept=".json,application/json"]:not([aria-label])')
     json_input.set_input_files({"name":"held-old.json","mimeType":"application/json","buffer":b"{}"})
     sec.wait_for_function("typeof window.__ci323Held['held-old.json']==='function'")
     import_security(v,"Newest JSON")
