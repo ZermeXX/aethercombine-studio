@@ -16,3 +16,27 @@ test('invalid timeline transition and mastering values are rejected',()=>{
  expect(()=>projectPayload({...fixture,production:{...production,timeline_slots:[{...slot,slot_transition_out:{type:'invalid',duration_sec:1}}]}})).toThrow();
  expect(()=>projectPayload({...fixture,production:{...production,audio_mastering:{...audio,lra:NaN}}})).toThrow();
 });
+
+test('CI322 Badge Studio Pro settings survive scoped payload projection without unknown fields',()=>{
+ const style={fill:'#f59e0b',text:'#ffffff',border:'#22ff00',opacity:73,borderWidth:4,iconId:'fingerprint',iconColor:'#00ffff',iconScalePct:125,label:'История',font:'serif',fontScale:110,radius:18,gradient:true,gradientEnd:'#123456',iconSide:'right'};
+ const extra={id:'extra_fixture-a',label:'EXTRA A',position:'right',enabled:true};
+ const A={badgeFillColor:'#f59e0b',badgeTextColor:'#0a0e18',badgeFillOpacityPct:80,badgeAppearances:{history:style,custom:{iconId:'none'},[extra.id]:{label:'Custom text',iconId:'atom'}},extraBadges:[extra]};
+ const B={badgeFillColor:'#991b1b',badgeFillOpacityPct:30,badgeAppearances:{history:{label:'B',iconId:'crown'}},extraBadges:[]};
+ const C={badgeFillColor:'#1d4ed8',badgeAppearances:{history:{font:'mono',iconSide:'left'}}};
+ const p=projectPayload({...fixture,legacyExtras:{thumbnails:{A:{...A,badgeAppearances:{...A.badgeAppearances,history:{...style,token:'secret'},unknown:{label:'unapproved'}},extraBadges:[{...extra,apiKey:'secret'}]},B,C}}});
+ expect(p.legacyExtras?.thumbnails).toEqual({A,B,C});
+ expect(projectPayload(JSON.parse(JSON.stringify(p)))).toEqual(p);
+ expect(JSON.stringify(p)).not.toContain('secret');
+ expect(JSON.stringify(p)).not.toContain('unapproved');
+});
+test('CI322 rejects malformed badge settings and duplicate extra IDs',()=>{
+ const check=(A:unknown)=>projectPayload({...fixture,legacyExtras:{thumbnails:{A}}});
+ for(const style of [{iconId:'invalid'},{font:'invalid'},{iconSide:'invalid'},{fill:'url(example)'},{opacity:101},{radius:22},{iconScalePct:49},{fontScale:151},{borderWidth:-1},{label:'a'.repeat(81)}]){
+  expect(()=>check({badgeAppearances:{history:style}})).toThrow();
+ }
+ const extra={id:'extra_same',label:'A',position:'left',enabled:true};
+ expect(()=>check({extraBadges:[extra,extra]})).toThrow();
+ expect(()=>check({extraBadges:Array.from({length:13},(_,i)=>({...extra,id:'extra_'+i}))})).toThrow();
+ expect(()=>check({badgeFillOpacityPct:101})).toThrow();
+ expect(()=>check({badgeFillColor:'red'})).toThrow();
+});
