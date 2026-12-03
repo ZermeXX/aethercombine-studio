@@ -2090,7 +2090,7 @@ with sync_playwright() as p:
         sub.get_by_role("button",name="Open native Montage Combine").click()
         view=sub.get_by_role("group",name="Native Montage Combine")
         expect(view).to_be_visible()
-        return view,view.locator('textarea[placeholder="Содержимое .SRT файла титров..."]'),view.locator('input[type=file][accept=".srt"]'),view.locator('select').filter(has=view.locator('option[value="original"]'))
+        return view,view.locator('textarea[placeholder="Содержимое .SRT файла титров..."]'),view.locator('input[type=file][accept=".srt"]'),view.locator('select').filter(has=sub.locator('option[value="original"]'))
     def import_subtitle(view,upload,name,raw):
         upload.set_input_files({"name":name,"mimeType":"application/x-subrip","buffer":raw})
         expect(sub.get_by_text("SRT загружен без изменения текста и таймкодов. Перевод не выполнялся.",exact=True)).to_be_visible()
@@ -2120,7 +2120,7 @@ with sync_playwright() as p:
         language.select_option(lang)
         expect(editor).to_have_value(first_text.replace("\r\n","\n"))
     language.select_option("fr-FR")
-    # Reject malformed timing and invalid UTF-8 without overwriting the valid track.
+    # Reject malformed timing without overwriting the valid track.
     upload.set_input_files({"name":"invalid.srt","mimeType":"application/x-subrip","buffer":b"1\n00:00:04,000 --> 00:00:02,000\nbad"})
     expect(sub.get_by_text("Invalid SRT cue timing",exact=True)).to_be_visible()
     expect(editor).to_have_value(first_text.replace("\r\n","\n"))
