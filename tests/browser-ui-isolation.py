@@ -2384,6 +2384,11 @@ with sync_playwright() as p:
         expect(view).to_be_visible()
         view.locator('input[type=file][accept=".json,application/json"]:not([aria-label])').set_input_files({"name":"cloud.json","mimeType":"application/json","buffer":json.dumps({"project_name":"CloudFixture","scenes":[{"scene_id":"one","file_name":"one.mp4","text_overlay":"Fixture","duration":8,"start_time":0,"transition":{"type":"cut","duration_sec":0}}]}).encode()})
         expect(view.get_by_placeholder("Narrative Movie 4K")).to_have_value("CloudFixture")
+        # Persist the imported draft before dispatch: opening a module saves dirty drafts and advances revision.
+        cloud.get_by_role("button",name="Save project",exact=True).click()
+        expect(view).to_have_count(0)
+        cloud.get_by_role("button",name="Open native Montage Combine").click()
+        expect(view.get_by_placeholder("Narrative Movie 4K")).to_have_value("CloudFixture")
         return view.get_by_role("region",name="Nexus Cloud preflight")
     calls=[]
     ids=[]
@@ -2440,8 +2445,10 @@ with sync_playwright() as p:
     submit(panel)
     expect(panel.get_by_role("link",name="Run 101")).to_be_visible()
     rid=panel.get_by_label("Narrative request ID").inner_text()
-    # Re-mount the same unsaved revision; only identity is recovered.
-    cloud.get_by_role("button",name="Close native module").click()
+    # Reload the saved revision; only identity is recovered, never credentials.
+    cloud.reload()
+    cloud.get_by_role("button",name="Open isolated project editor").click()
+    expect(cloud.locator(".nexus-project-card").filter(has_text="Cloud A").locator(":scope > button")).to_have_attribute("aria-pressed","true")
     cloud.get_by_role("button",name="Open native Montage Combine").click()
     panel=cloud.get_by_role("region",name="Nexus Cloud preflight")
     expect(panel.get_by_label("Narrative request ID")).to_have_text(rid)
@@ -2459,19 +2466,20 @@ with sync_playwright() as p:
     assert not any("/999/cancel" in url for _,url in calls)
     assert "ci323-fixture-token" not in cloud.evaluate("JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)])")
     print("CI323_CLOUD_EXACT_CANCEL_BROWSER_PASS")
-    cloud.get_by_role("button",name="Save project",exact=True).click()
+    cloud.get_by_role("button",name="Close native module").click()
     expect(cloud.get_by_role("group",name="Native Montage Combine")).to_have_count(0)
     panel=cloud_project("Cloud B")
     expect(panel.get_by_label("Narrative task")).to_have_count(0)
     submit(panel)
     expect(panel.get_by_role("link",name="Run 102")).to_be_visible()
     assert len(set(ids))==2
-    cloud.get_by_role("button",name="Save project",exact=True).click()
+    cloud.get_by_role("button",name="Close native module").click()
     expect(cloud.get_by_role("group",name="Native Montage Combine")).to_have_count(0)
     cloud.locator(".nexus-project-card").filter(has_text="Cloud A").locator(":scope > button").click()
     cloud.get_by_role("button",name="Open native Montage Combine").click()
     panel=cloud.get_by_role("region",name="Nexus Cloud preflight")
-    expect(panel.get_by_label("Narrative task")).to_have_count(0)
+    expect(panel.get_by_label("Narrative request ID")).to_have_text(ids[0])
+    expect(panel.get_by_label("Narrative task state")).to_have_text("Reauthorize to recover exact run")
     expect(panel.get_by_label("Narrative session token")).to_have_value("")
     expect(panel.get_by_role("button",name="Cancel exact run")).to_be_disabled()
     print("CI323_CLOUD_PROJECT_SCOPE_BROWSER_PASS")
