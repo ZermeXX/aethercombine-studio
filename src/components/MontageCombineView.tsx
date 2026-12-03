@@ -55,6 +55,7 @@ import {
 } from '../utils/manifestV21';
 import { serializeCompactDispatchJson } from '../utils/manifestDispatch';
 import type { AetherCombineDraftSlice } from '../utils/aetherPersistence';
+import { MAX_SUBTITLE_BYTES, preserveSrt, sourceSubtitleText } from '../utils/subtitleIntegrity';
 
 const normalizeV8Volume = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(4, value)) : fallback;
@@ -1617,12 +1618,12 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
     typeof initialCombineDraft?.subtitle_language === 'string' &&
     initialCombineDraft.subtitle_language.trim()
       ? (initialCombineDraft.subtitle_language as SubtitleTargetLanguage)
-      : 'en-US'
+      : 'original'
   );
   const [srtFilename, setSrtFilename] = useState<string>(() =>
     typeof initialCombineDraft?.srt_filename === 'string'
       ? initialCombineDraft.srt_filename
-      : 'subtitles_en.srt'
+      : 'subtitles_original.srt'
   );
   const [srtTextContent, setSrtTextContent] = useState<string>(() =>
     typeof initialCombineDraft?.srt_text_content === 'string'
@@ -2853,102 +2854,6 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
   };
 
   // Авто-переводчик строки субтитров на выбранный целевой язык (English (US), Русский, Español, Deutsch, Оригинальный)
-  const translateSubtitleLine = (
-    rawLine: string,
-    sceneIndex: number,
-    lang: SubtitleTargetLanguage
-  ): string => {
-    const clean = rawLine
-      .replace(/\[(?:Shot|Frame|Кадр|пауза|pause|Beat|Бит|Open Loop)[^\]]*\]/gi, '')
-      .replace(/\*+/g, '')
-      .trim();
-
-    if (lang === 'original') {
-      return clean || `Scene #${sceneIndex}`;
-    }
-
-    const hasCyrillic = /[а-яёА-ЯЁ]/.test(clean);
-
-    // Словарь адаптации ключевых документальных фраз на целевые языки
-    const enFallbacks = [
-      'In the classified archives of the alpine station, a strange low-frequency hum was recorded.',
-      'Within twenty-four hours, the entire facility was sealed under a fifty-year non-disclosure order.',
-      'The official report blamed an avalanche, yet every instrument kept broadcasting for three weeks.',
-      'At the fourteenth second of the tape, an unexplained acoustic anomaly emerges.',
-      'When the inspection team unlocked the bunker, the transmitters were still running at full power.',
-      'Nobody had access to the console, yet the signal returned at the exact same hour every night.',
-      'To this day, the final recording remains locked inside the vault.'
-    ];
-
-    const esFallbacks = [
-      'En los archivos clasificados de la estación alpina se registró un extraño zumbido de baja frecuencia.',
-      'En veinticuatro horas, toda la instalación fue sellada bajo un acuerdo de confidencialidad de cincuenta años.',
-      'El informe oficial culpó a una avalancha, pero todos los instrumentos siguieron transmitiendo durante tres semanas.',
-      'En el segundo catorce de la cinta aparece una anomalía acústica inexplicable.',
-      'Cuando el equipo abrió el búnker, los transmisores seguían funcionando a plena potencia.',
-      'Nadie tenía acceso a la consola, pero la señal regresaba exactamente a la misma hora cada noche.',
-      'Hasta el día de hoy, la grabación final permanece bajo llave en la bóveda.'
-    ];
-
-    const deFallbacks = [
-      'In den geheimen Archiven der Alpenstation wurde ein seltsames tieffrequentes Brummen aufgezeichnet.',
-      'Innerhalb von vierundzwanzig Stunden wurde die gesamte Anlage für fünfzig Jahre unter Verschluss gestellt.',
-      'Der offizielle Bericht machte eine Lawine verantwortlich, doch alle Geräte sendeten noch drei Wochen lang weiter.',
-      'In der vierzehnten Sekunde des Bandes tritt eine unerklärliche akustische Anomalie auf.',
-      'Als das Team den Bunker öffnete, liefen die Sender noch immer auf Hochtouren.',
-      'Niemand hatte Zugang zum Schaltpult, doch das Signal kehrte jede Nacht zur exakt selben Stunde zurück.',
-      'Bis heute bleibt die letzte Aufnahme im Tresor verschlossen.'
-    ];
-
-    const ruFallbacks = [
-      'В засекреченных архивах альпийской станции была обнаружена запись странного низкочастотного гула.',
-      'За двадцать четыре часа весь объект закрыли под подписку о неразглашении на пятьдесят лет.',
-      'Официальный отчёт списал всё на лавину, но все приборы продолжали передавать сигнал ещё три недели.',
-      'На четырнадцатой секунде плёнки отчётливо слышна необъяснимая акустическая аномалия.',
-      'Когда группа вскрыла аппаратную, передатчики продолжали работать на полной мощности.',
-      'Никто не имел доступа к пульту, но каждую ночь ровно в один и тот же час сигнал возвращался в эфир.',
-      'По сей день финальная кассета остаётся под замком в спецхранилище.'
-    ];
-
-    const frFallbacks = [
-      'Dans les archives classifiées de la station alpine, un étrange bourdonnement basse fréquence a été enregistré.',
-      'En vingt-quatre heures, toute la station a été scellée sous un accord de confidentialité de cinquante ans.',
-      'Le rapport officiel a invoqué une avalanche, mais tous les instruments ont continué à émettre pendant trois semaines.',
-      'À la quatorzième seconde de la bande, une anomalie acoustique inexplicable apparaît.',
-      'Lorsque l’équipe a ouvert le bunker, les émetteurs fonctionnaient toujours à pleine puissance.',
-      'Personne n’avait accès à la console, pourtant le signal revenait exactement à la même heure chaque nuit.',
-      'Aujourd’hui encore, l’enregistrement final reste enfermé dans le coffre.'
-    ];
-
-    if (lang === 'en-US') {
-      if (!clean || hasCyrillic) {
-        return enFallbacks[(sceneIndex - 1) % enFallbacks.length];
-      }
-      return clean;
-    }
-
-    if (lang === 'ru-RU') {
-      if (!clean || !hasCyrillic) {
-        return ruFallbacks[(sceneIndex - 1) % ruFallbacks.length];
-      }
-      return clean;
-    }
-
-    if (lang === 'es-ES') {
-      return esFallbacks[(sceneIndex - 1) % esFallbacks.length];
-    }
-
-    if (lang === 'de-DE') {
-      return deFallbacks[(sceneIndex - 1) % deFallbacks.length];
-    }
-
-    if (lang === 'fr-FR') {
-      return frFallbacks[(sceneIndex - 1) % frFallbacks.length];
-    }
-
-    return clean || enFallbacks[(sceneIndex - 1) % enFallbacks.length];
-  };
-
   const getShortSubtitleLangCode = (lang: SubtitleTargetLanguage): string => {
     const map: Record<SubtitleTargetLanguage, string> = {
       'en-US': 'en',
@@ -2962,7 +2867,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
   };
 
   // Построение полного текста .SRT таймкодов по непрерывным голосовым границам [voiceStart, voiceEnd]
-  const buildSrtStringFromScenes = (targetLang: SubtitleTargetLanguage = subtitleLanguage): string => {
+  const buildSrtStringFromScenes = (): string => {
     const timings = computeContinuousSceneTimings(narrativeScenes);
     const blocks: string[] = [];
     const scriptLines = transferredScript
@@ -2978,79 +2883,62 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
       const end = t ? Math.max(start + 0.4, t.voiceEnd) : start + 4;
 
       const rawCandidate = sc.text_overlay.trim() || scriptLines[idx] || '';
-      const localizedLine = translateSubtitleLine(rawCandidate, idx + 1, targetLang);
+      const localizedLine = sourceSubtitleText(rawCandidate);
+      if (!localizedLine) return;
 
       blocks.push(
-        `${idx + 1}\n${formatSrtTimestamp(start)} --> ${formatSrtTimestamp(end)}\n${localizedLine}`
+        `${blocks.length + 1}\n${formatSrtTimestamp(start)} --> ${formatSrtTimestamp(end)}\n${localizedLine}`
       );
     });
 
     return blocks.join('\n\n');
   };
 
-  // Генерация .SRT титров с автоматическим переводом на выбранный целевой язык
-  const generateSrtFromScenesWithLang = (targetLang: SubtitleTargetLanguage = subtitleLanguage): string => {
-    const shortLang = getShortSubtitleLangCode(targetLang);
-    const nextFileName = `subtitles_${shortLang}.srt`;
-    const resultSrt = buildSrtStringFromScenes(targetLang);
-    setSrtFilename(nextFileName);
-    setSrtTextContent(resultSrt);
-    onNotify(
-      `Субтитры ${nextFileName} (${narrativeScenes.length} сцен • язык: ${shortLang}) сгенерированы!`,
-      'success'
-    );
-    return resultSrt;
-  };
-
+  // Generate source-language subtitles only. No implicit translation.
   const generateSrtFromScenes = () => {
-    generateSrtFromScenesWithLang(subtitleLanguage);
+    const result = buildSrtStringFromScenes();
+    if (!result.trim()) { onNotify('Нет исходного текста для субтитров.', 'error'); return; }
+    if (srtTextContent.trim() && !window.confirm('Заменить текущие субтитры текстом сцен?')) return;
+    srtImportGeneration.current++;
+    setSubtitleLanguage('original');
+    setSrtFilename('subtitles_original.srt');
+    setSrtTextContent(result);
+    onNotify('Субтитры созданы из исходного текста. Перевод не выполнялся.', 'success');
   };
 
-  // Загрузка внешнего .srt или .txt файла субтитров с переводом на выбранный язык
-  const handleImportSrtFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const srtImportGeneration = useRef(0);
+  useEffect(() => () => { srtImportGeneration.current++; }, []);
+
+  const handleImportSrtFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const content = String(ev.target?.result || '');
-      const shortLang = getShortSubtitleLangCode(subtitleLanguage);
-      if (file.name.toLowerCase().endsWith('.srt') && subtitleLanguage === 'original') {
-        setSrtFilename(file.name);
-        setSrtTextContent(content);
-      } else {
-        const lines = content
-          .split(/\r?\n/)
-          .map(l => l.trim())
-          .filter(l => l && !/^\d+$/.test(l) && !l.includes('-->'));
-        let cur = 0;
-        const srtBlocks = lines.map((line, idx) => {
-          const step = 5;
-          const translated = translateSubtitleLine(line, idx + 1, subtitleLanguage);
-          const block = `${idx + 1}\n${formatSrtTimestamp(cur)} --> ${formatSrtTimestamp(cur + step - 0.2)}\n${translated}`;
-          cur += step;
-          return block;
-        });
-        setSrtFilename(`subtitles_${shortLang}.srt`);
-        setSrtTextContent(srtBlocks.join('\n\n'));
-      }
-      onNotify(
-        `Титры «${file.name}» переведены (${shortLang}) и загружены в редактор субтитров!`,
-        'success'
-      );
-    };
-    reader.readAsText(file);
     e.target.value = '';
+    if (!file) return;
+    const generation = ++srtImportGeneration.current;
+    try {
+      if (!file.name.toLowerCase().endsWith('.srt')) throw new Error('Импортируйте SRT с готовыми таймкодами; TXT не содержит таймингов.');
+      if (file.size > MAX_SUBTITLE_BYTES) throw new Error('Размер SRT превышает 2 МБ.');
+      const content = preserveSrt(await file.text());
+      if (generation !== srtImportGeneration.current) return;
+      setSubtitleLanguage('original');
+      setSrtFilename(file.name);
+      setSrtTextContent(content);
+      onNotify('SRT загружен без изменения текста и таймкодов. Перевод не выполнялся.', 'success');
+    } catch (error) {
+      if (generation === srtImportGeneration.current) onNotify(error instanceof Error ? error.message : 'Ошибка импорта SRT', 'error');
+    }
   };
 
   // Моментальная генерация и прямое скачивание файла subtitles_[lang].srt через браузер
   const handleDownloadSrtFile = () => {
     const shortLang = getShortSubtitleLangCode(subtitleLanguage);
-    const downloadFileName = `subtitles_${shortLang}.srt`;
+    const downloadFileName = srtTextContent.trim() ? (srtFilename.trim() || `subtitles_${shortLang}.srt`) : 'subtitles_original.srt';
     const finalSrtContent = srtTextContent.trim()
       ? srtTextContent
-      : buildSrtStringFromScenes(subtitleLanguage);
+      : buildSrtStringFromScenes();
 
+    try { preserveSrt(finalSrtContent); } catch (error) { onNotify(error instanceof Error ? error.message : 'Invalid SRT', 'error'); return; }
     if (!srtTextContent.trim()) {
+      setSubtitleLanguage('original');
       setSrtFilename(downloadFileName);
       setSrtTextContent(finalSrtContent);
     }
@@ -3135,20 +3023,21 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
   const burnInFfmpegFilter = `subtitles=subtitles.srt:force_style='FontName=Inter,FontSize=26,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1,MarginV=45'`;
 
   const resolvedSrtContentForManifest = useMemo(
-    () => (srtTextContent.trim() ? srtTextContent : buildSrtStringFromScenes(subtitleLanguage)),
+    () => (srtTextContent.trim() ? srtTextContent : buildSrtStringFromScenes()),
     [srtTextContent, narrativeScenes, subtitleLanguage, transferredScript]
   );
 
   const subtitlesConfigObject: SubtitlesFlexibleConfig = useMemo(() => {
-    const shortLang = getShortSubtitleLangCode(subtitleLanguage);
+    const effectiveLanguage = srtTextContent.trim() ? subtitleLanguage : 'original';
+    const shortLang = getShortSubtitleLangCode(effectiveLanguage);
     const isSubtitlesActive = Boolean(burnInSrtEnabled || uploadSrtToDriveEnabled);
     return {
       enabled: isSubtitlesActive,
       burn_in: burnInSrtEnabled,
       upload_srt: uploadSrtToDriveEnabled,
       language: shortLang,
-      target_language: subtitleLanguage,
-      srt_filename: srtFilename.trim() || `subtitles_${shortLang}.srt`,
+      target_language: effectiveLanguage,
+      srt_filename: srtTextContent.trim() ? (srtFilename.trim() || `subtitles_${shortLang}.srt`) : 'subtitles_original.srt',
       srt_content: isSubtitlesActive ? resolvedSrtContentForManifest : ''
     };
   }, [
@@ -3156,7 +3045,8 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
     uploadSrtToDriveEnabled,
     subtitleLanguage,
     srtFilename,
-    resolvedSrtContentForManifest
+    resolvedSrtContentForManifest,
+    srtTextContent
   ]);
 
   const formatScenesReadyLabel = (count: number): string => {
@@ -3383,7 +3273,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
         burn_in: burnInSrtEnabled,
         upload_srt: uploadSrtToDriveEnabled,
         language: subtitlesConfigObject.language,
-        target_language: subtitleLanguage,
+        target_language: subtitlesConfigObject.target_language,
         srt_filename: subtitlesConfigObject.srt_filename || 'subtitles.srt',
         srt_content: subtitlesConfigObject.srt_content,
         srt_content_base64:
@@ -3711,10 +3601,10 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
       burn_in: burnInSrtEnabled,
       upload_srt: uploadSrtToDriveEnabled,
       language: subtitlesConfigObject.language,
-      target_language: subtitleLanguage,
+      target_language: subtitlesConfigObject.target_language,
       srt_filename: subtitlesConfigObject.srt_filename || 'subtitles.srt',
-      ...(subtitlesConfigObject.enabled && srtTextContent.trim()
-        ? { srt_content: srtTextContent.trim() }
+      ...(subtitlesConfigObject.enabled && subtitlesConfigObject.srt_content.trim()
+        ? { srt_content: subtitlesConfigObject.srt_content }
         : {})
     };
 
@@ -5194,14 +5084,15 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
           {/* СЕЛЕКТОР ЯЗЫКА СУБТИТРОВ (SUBTITLE LANGUAGE SELECTOR) */}
           <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2">
             <label className="text-[11px] font-bold text-amber-300 uppercase">
-              Целевой язык субтитров (language: &quot;{getShortSubtitleLangCode(subtitleLanguage)}&quot;):
+              Язык готовых субтитров (без перевода; language: &quot;{getShortSubtitleLangCode(subtitleLanguage)}&quot;):
             </label>
             <select
               value={subtitleLanguage}
               onChange={e => {
                 const nextLang = e.target.value as SubtitleTargetLanguage;
+                srtImportGeneration.current++;
                 setSubtitleLanguage(nextLang);
-                generateSrtFromScenesWithLang(nextLang);
+                onNotify('Язык указан вручную; текст и таймкоды не изменены.', 'info');
               }}
               className="bg-slate-950 border border-indigo-500/40 rounded-lg px-3 py-1.5 text-xs font-semibold text-indigo-200 outline-none focus:border-indigo-400"
             >
@@ -5218,7 +5109,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
             <input
               ref={srtFileInputRef}
               type="file"
-              accept=".srt,.txt"
+              accept=".srt"
               className="hidden"
               onChange={handleImportSrtFile}
             />
@@ -5227,14 +5118,14 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
               onClick={() => srtFileInputRef.current?.click()}
               className="min-h-[40px] bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
             >
-              📎 Прикрепить .srt / текстовый скрипт
+              📎 Прикрепить .srt с таймкодами
             </button>
             <button
               type="button"
               onClick={generateSrtFromScenes}
               className="min-h-[40px] bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-200 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition"
             >
-              ⚡ Перевести и сгенерировать .SRT ({getShortSubtitleLangCode(subtitleLanguage)})
+              ⚡ Создать SRT из исходного текста
             </button>
             <button
               type="button"
@@ -5261,7 +5152,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
           <textarea
             rows={3}
             value={srtTextContent || resolvedSrtContentForManifest}
-            onChange={e => setSrtTextContent(e.target.value)}
+            onChange={e => { srtImportGeneration.current++; setSrtTextContent(e.target.value); }}
             className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-[11px] font-mono text-slate-300 outline-none custom-scroll"
             placeholder="Содержимое .SRT файла титров..."
           />
