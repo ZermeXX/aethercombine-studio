@@ -1,21 +1,21 @@
 <div align="center">
 
-# AETHERCOMBINE STUDIO
+# STORY NEXUS STUDIO
 ### V9.0 · Cloud Production Control Center
 **V8.1 Rendering Contract · V9.0 Studio Foundation**
 
 **Облачная студия 4K-продакшна для YouTube — от сценария до готового мастера на Google Drive**
 
 [![Studio](https://img.shields.io/badge/Studio-V9.0%20Foundation-22D3EE?style=for-the-badge)](#)
-[![Regression](https://github.com/ZermeXX/aethercombine-studio/actions/workflows/studio-regression.yml/badge.svg?branch=main)](https://github.com/ZermeXX/aethercombine-studio/actions/workflows/studio-regression.yml)
-[![Deploy](https://github.com/ZermeXX/aethercombine-studio/actions/workflows/deploy.yml/badge.svg)](https://github.com/ZermeXX/aethercombine-studio/actions/workflows/deploy.yml)
-[![Live](https://img.shields.io/badge/Live-GitHub%20Pages-2ea44f?logo=githubpages&logoColor=white)](https://zermexx.github.io/aethercombine-studio/)
+[![Regression](https://github.com/ZermeXX/story-nexus-studio/actions/workflows/studio-regression.yml/badge.svg?branch=main)](https://github.com/ZermeXX/story-nexus-studio/actions/workflows/studio-regression.yml)
+[![Deploy](https://github.com/ZermeXX/story-nexus-studio/actions/workflows/deploy.yml/badge.svg)](https://github.com/ZermeXX/story-nexus-studio/actions/workflows/deploy.yml)
+[![Live](https://img.shields.io/badge/Live-GitHub%20Pages-2ea44f?logo=githubpages&logoColor=white)](https://zermexx.github.io/story-nexus-studio/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](#)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](#)
 [![Vite](https://img.shields.io/badge/Vite-Bun-646CFF?logo=vite&logoColor=white)](#)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](#лицензия)
 
-[**🌐 Открыть студию**](https://zermexx.github.io/aethercombine-studio/) · [**⚙️ Репозиторий раннера**](https://github.com/ZermeXX/aetherflow-render) · [**📋 Задачи для агента**](tasks/)
+[**🌐 Открыть студию**](https://zermexx.github.io/story-nexus-studio/) · [**⚙️ Репозиторий раннера**](https://github.com/ZermeXX/aetherflow-render) · [**📋 Задачи для агента**](tasks/)
 
 </div>
 
@@ -27,8 +27,8 @@
 |---|---|
 | **Studio main** | V9.0 design system, профили каналов, реестр проектов, IndexedDB и safe migration foundation |
 | **Production rendering** | Стабильный контракт Renderer V8.1 |
-| **Workspace isolation** | Экспериментальная интеграция в [Draft PR #3](https://github.com/ZermeXX/aethercombine-studio/pull/3), не выпущена в main |
-| **Контроль CI** | [Main regression #56](https://github.com/ZermeXX/aethercombine-studio/actions/runs/46067164320) · [PR regression #80](https://github.com/ZermeXX/aethercombine-studio/actions/runs/46084511728): 109 тестов, 0 ошибок |
+| **Workspace isolation** | Экспериментальная интеграция в [Draft PR #3](https://github.com/ZermeXX/story-nexus-studio/pull/3), не выпущена в main |
+| **Контроль CI** | [Main regression #56](https://github.com/ZermeXX/story-nexus-studio/actions/runs/46067164320) · [PR regression #80](https://github.com/ZermeXX/story-nexus-studio/actions/runs/46084511728): 109 тестов, 0 ошибок |
 
 ### Два канала — одна производственная платформа
 
@@ -101,7 +101,7 @@ flowchart LR
 
 ## ✨ Что это
 
-**AetherCombine Studio** — браузерный комбайн для производства двух форматов видео для HISTOVIVA и The Whisker Trio:
+**Story Nexus Studio** — браузерный комбайн для производства двух форматов видео для HISTOVIVA и The Whisker Trio:
 
 - 🏛️ **Документальные фильмы** (~8–16 мин, 100–200+ сцен) — покадровый таймлайн, дикторская озвучка, lower-thirds, субтитры.
 - 🌙 **Многочасовые ambience-лупы** (3–10 ч, 4K) — бесшовные петли, кроссфейды актов, асимметричные врезки, loudnorm.
@@ -116,7 +116,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A["🖥️ Браузер<br/>AetherCombine Studio"] -->|"OAuth 2.0<br/>Resumable Upload"| B[("☁️ Google Drive<br/>исходники + мастера")]
+    A["🖥️ Браузер<br/>Story Nexus Studio"] -->|"OAuth 2.0<br/>Resumable Upload"| B[("☁️ Google Drive<br/>исходники + мастера")]
     A -->|"workflow_dispatch<br/>manifest JSON"| C["⚙️ GitHub Actions<br/>aetherflow-render"]
     C -->|"rclone copy"| B
     C -->|"FFmpeg 4K<br/>loop-baker + xfade"| D["🎞️ Мастер + Shorts<br/>+ SRT + Chapters"]
@@ -129,7 +129,7 @@ flowchart LR
 
 | Репозиторий | Роль | Что внутри |
 |---|---|---|
-| **`aethercombine-studio`** *(этот)* | UI + деплой Pages | React/TS, `deploy.yml`, `ai-fix-web.yml` |
+| **`story-nexus-studio`** *(этот)* | UI + деплой Pages | React/TS, `deploy.yml`, `ai-fix-web.yml` |
 | **`aetherflow-render`** | Исполняемый раннер | `build_timeline.py`, `assemble_scenes.py`, `shorts_factory.py`, `render_loop.yml`, `render_scenes.yml` |
 
 > Python-файлы в этом репозитории — **legacy-зеркала**, раннер их не исполняет. Правки пайплайна вносятся только в `aetherflow-render`.
@@ -152,8 +152,8 @@ flowchart LR
 ## 🚀 Быстрый старт
 
 ```bash
-git clone https://github.com/ZermeXX/aethercombine-studio.git
-cd aethercombine-studio
+git clone https://github.com/ZermeXX/story-nexus-studio.git
+cd story-nexus-studio
 
 bun install --frozen-lockfile
 bun run dev:static   # Vite dev server; адрес выводится в терминале
@@ -228,7 +228,7 @@ Object.entries(localStorage)
 ## 📁 Структура
 
 ```
-aethercombine-studio/
+story-nexus-studio/
 ├── .github/workflows/
 │   ├── deploy.yml           # сборка + деплой на GitHub Pages
 │   ├── studio-regression.yml # TypeScript, Bun, build, browser storage
@@ -286,7 +286,7 @@ aethercombine-studio/
 | 010.8 — Global Render Manager | План |
 | 010.9–010.12 — Safety, accessibility, integration, acceptance | План |
 
-Эталонная ветка: [baseline/v8.1](https://github.com/ZermeXX/aethercombine-studio/tree/baseline/v8.1). Не является защищённой веткой автоматически.
+Эталонная ветка: [baseline/v8.1](https://github.com/ZermeXX/story-nexus-studio/tree/baseline/v8.1). Не является защищённой веткой автоматически.
 
 ---
 

@@ -1316,7 +1316,7 @@ export default function App() {
       try {
         const icon = statusType === 'success' ? '✅' : '❌';
         const text =
-          `${icon} *AetherCombine 4K Cloud Render*\n` +
+          `${icon} *Story Nexus 4K Cloud Render*\n` +
           `${messageDetails}\n` +
           `📁 Google Drive Folder: \`${gdriveFolderId || 'not set'}\`\n` +
           (runUrl ? `🔗 [GitHub Actions Run](${runUrl})` : '');
@@ -7146,7 +7146,7 @@ export default function App() {
       </div>
 
       <footer className="relative z-10 border-t border-white/[0.08] bg-[#080c14]/90 backdrop-blur-md py-3.5 px-6 text-center text-xs text-white/55 font-mono">
-        AetherCombine Studio • Cloud 4K Production Pipeline (GitHub Actions FFmpeg + Rclone Google
+        Story Nexus Studio • Cloud 4K Production Pipeline (GitHub Actions FFmpeg + Rclone Google
         Drive)
       </footer>
     </div>
