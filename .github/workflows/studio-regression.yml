@@ -24,6 +24,8 @@ jobs:
           set -o pipefail
           bun test 2>&1 | tee /tmp/ci321-unit.log
       - run: bun run build
+        env:
+          GITHUB_REPOSITORY: ZermeXX/aethercombine-studio
       - name: Cache pinned FFmpeg archive
         uses: actions/cache@v4
         with:
