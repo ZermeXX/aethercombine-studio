@@ -1,3 +1,5 @@
+import {parseTracking,trackingKey,trackingValue,type TrackingRecord} from './narrativeCloudScope';
+import type {ProjectIdentity} from '../lib/connection-hub';
 import { projectPayload, type ProjectPayload } from './projectPayload';
 import { createProject, projectFormat, projectMetadata, type ProjectRecord } from '../design-system/projectRegistry';
 import { isWorkspaceId, type WorkspaceId } from '../design-system/workspaces';
@@ -77,6 +79,28 @@ async function assetDigest(blob:Blob):Promise<string>{
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
 }
 export class ProjectStorage {
+ /** Tracking records live only in project-owned IndexedDB metadata. No credentials. */
+ narrativeTracking(scope:ProjectIdentity,action:'read'|'write'|'clear',record?:TrackingRecord,authorized:()=>boolean=()=>true):Promise<TrackingRecord|null>{
+  return transaction(this.db,['projects','metadata'],action==='read'?'readonly':'readwrite',(tx,done,fail)=>{
+   const p=tx.objectStore('projects').get(scope.projectId);
+   p.onsuccess=()=>{try{
+    const project=projectMetadata(p.result);
+    if(project.workspaceId!==scope.workspaceId||String(project.revision)!==scope.revision||project.archived||!authorized())throw new Error('Tracking scope unavailable');
+    const store=tx.objectStore('metadata'),key=trackingKey(scope),r=store.get(key);
+    r.onsuccess=()=>{try{
+     if(!authorized())throw new Error('Tracking session expired');
+     const old=parseTracking(r.result,scope);
+     if(action==='read'){done(old);return;}
+     if(!record)throw new Error('Tracking record required');
+     if(action==='clear'){if(old?.requestId===record.requestId)store.delete(key);done(null);return;}
+     if(old&&(old.requestId!==record.requestId||(old.runId!==undefined&&old.runId!==record.runId)))throw new Error('Tracking identity conflict');
+     const w=store.put(trackingValue(scope,record));
+     w.onsuccess=()=>{if(!authorized())fail(new Error('Tracking session expired'));else done(record);};
+    }catch(e){fail(e);}};
+   }catch(e){fail(e);}};
+  });
+ }
+
  async saveMasterVoiceover(workspaceId:WorkspaceId,projectId:string,expectedRevision:number,blob:Blob,authorized:()=>boolean,metadata:VoiceAssetMetadata):Promise<void>{
   if(blob.type!=='audio/mpeg'||blob.size<4||blob.size>32*1024*1024)throw new Error('Invalid voice asset');
   const record={projectId,assetId:'master-voiceover',name:'master_voiceover.mp3',blob,voice:voiceMetadata(metadata),sha256:await assetDigest(blob)};

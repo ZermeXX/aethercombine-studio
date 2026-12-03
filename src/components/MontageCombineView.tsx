@@ -53,6 +53,7 @@ import {
   normalizeSceneSubtitlesMap,
   parseV21ManifestObject
 } from '../utils/manifestV21';
+import type {ProjectStorage} from '../utils/projectStorage';
 import { NarrativeCloudPanel } from './NarrativeCloudPanel';
 import { serializeCompactDispatchJson } from '../utils/manifestDispatch';
 import { actualVisualName, validateScenarioInput, narrativeAssetIssues, redactManifestCredentials, validateManifestSubtitles, createRenderRequest } from '../utils/narrativeRenderIntegrity';
@@ -629,6 +630,7 @@ interface MontageCombineViewProps {
   isolatedEditing?: boolean;
   projectScope?: ProjectScope;
   projectRevision?: string;
+  projectStorage?: ProjectStorage;
   ghToken: string;
   ghRepo: string;
   ghBranch: string;
@@ -1225,6 +1227,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
   isolatedEditing = false,
   projectScope,
   projectRevision,
+  projectStorage,
   ghToken,
   ghRepo,
   ghBranch,
@@ -5738,7 +5741,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
         </div>
       </div>
 
-      {isolatedEditing && projectScope && projectRevision && <NarrativeCloudPanel key={projectScope.workspaceId+':'+projectScope.projectId+':'+projectRevision} scope={{...projectScope,revision:projectRevision}} prepare={folder=>{
+      {isolatedEditing && projectScope && projectRevision && projectStorage && <NarrativeCloudPanel storage={projectStorage} key={projectScope.workspaceId+':'+projectScope.projectId+':'+projectRevision} scope={{...projectScope,revision:projectRevision}} prepare={folder=>{
         const manifest=prepareValidatedManifestForOutput();
         const scoped={...manifest,gdrive_folder_id:folder};
         if(narrativeAssetIssues(scoped).length||validateManifestV8(scoped).some(x=>x.severity==='error'))throw new Error('Manifest invalid');

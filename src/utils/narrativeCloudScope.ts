@@ -3,21 +3,17 @@ import {NARRATIVE_RENDER_SHA} from './narrativeRemoteDispatch';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const driveId=/^[A-Za-z0-9_-]{10,200}$/;
 export type TrackingRecord={requestId:string;runId?:number;rendererSha:string};
-const identity=(scope:ProjectIdentity)=>JSON.stringify([scope.workspaceId,scope.projectId,scope.revision]);
-const key=(scope:ProjectIdentity)=>'nexus.narrative.tracking.v1:'+identity(scope);
-export function readTracking(storage:Storage,scope:ProjectIdentity):TrackingRecord|null{
- try{
-  const r=JSON.parse(storage.getItem(key(scope))??'null');
-  if(!r||!uuid.test(r.requestId)||r.rendererSha!==NARRATIVE_RENDER_SHA||r.scope!==identity(scope)||(r.runId!==undefined&&(!Number.isSafeInteger(r.runId)||r.runId<=0)))return null;
-  return {requestId:r.requestId,runId:r.runId,rendererSha:r.rendererSha};
- }catch{return null;}
+export const trackingIdentity=(scope:ProjectIdentity)=>JSON.stringify([scope.workspaceId,scope.projectId,scope.revision]);
+export const trackingKey=(scope:ProjectIdentity)=>'nexus.narrative.tracking.v1:'+trackingIdentity(scope);
+export function parseTracking(value:unknown,scope:ProjectIdentity):TrackingRecord|null{
+ const r=value as (TrackingRecord&{scope:string})|null;
+ if(!r||typeof r.requestId!=='string'||!uuid.test(r.requestId)||r.rendererSha!==NARRATIVE_RENDER_SHA||r.scope!==trackingIdentity(scope)||(r.runId!==undefined&&(!Number.isSafeInteger(r.runId)||r.runId<=0)))return null;
+ return {requestId:r.requestId,runId:r.runId,rendererSha:r.rendererSha};
 }
-export function writeTracking(storage:Storage,scope:ProjectIdentity,record:TrackingRecord){
- if(!uuid.test(record.requestId)||record.rendererSha!==NARRATIVE_RENDER_SHA||(record.runId!==undefined&&(!Number.isSafeInteger(record.runId)||record.runId<=0)))throw new Error('Invalid tracking identity');
- storage.setItem(key(scope),JSON.stringify({scope:identity(scope),requestId:record.requestId,runId:record.runId,rendererSha:record.rendererSha}));
-}
-export function clearTracking(storage:Storage,scope:ProjectIdentity,requestId:string){
- if(readTracking(storage,scope)?.requestId===requestId)storage.removeItem(key(scope));
+export function trackingValue(scope:ProjectIdentity,record:TrackingRecord){
+ const value={key:trackingKey(scope),scope:trackingIdentity(scope),requestId:record.requestId,runId:record.runId,rendererSha:record.rendererSha};
+ if(!parseTracking(value,scope))throw new Error('Invalid tracking identity');
+ return value;
 }
 /** Browser-side metadata evidence only. Server authorization and runner access are separate. */
 export async function verifyNarrativeDriveFolder(scope:ProjectIdentity,folder:string,token:string,signal:AbortSignal,request:typeof fetch=fetch){

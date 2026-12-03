@@ -2417,16 +2417,17 @@ with sync_playwright() as p:
                 runs.append({"id":101+i,"display_title":"Nexus narrative "+rid,"head_sha":sha,"head_branch":branch,"event":"workflow_dispatch","status":statuses[rid],"conclusion":"cancelled" if statuses[rid]=="completed" else None})
             route.fulfill(json={"workflow_runs":runs},headers=cors)
     cloud_context.route("https://api.github.com/repos/ZermeXX/story-nexus-render/**",remote)
+    drive_scope={}
     def drive_metadata(route):
         if route.request.method=="OPTIONS":
             route.fulfill(status=204,headers=cors);return
         assert route.request.headers.get("authorization")=="Bearer ci323-drive-fixture"
-        region=cloud.get_by_role("region",name="Nexus Cloud preflight")
-        route.fulfill(json={"id":"fixture_folder_12345","mimeType":"application/vnd.google-apps.folder","trashed":False,"capabilities":{"canListChildren":True},"appProperties":{"nexusProjectId":region.get_attribute("data-project-id"),"nexusWorkspaceId":region.get_attribute("data-workspace-id")}},headers=cors)
+        route.fulfill(json={"id":"fixture_folder_12345","mimeType":"application/vnd.google-apps.folder","trashed":False,"capabilities":{"canListChildren":True},"appProperties":drive_scope},headers=cors)
     cloud_context.route("https://www.googleapis.com/drive/v3/files/**",drive_metadata)
     panel=cloud_project("Cloud A")
     expect(panel.get_by_role("button",name="Cancel exact run")).to_be_disabled()
     def submit(panel):
+        drive_scope.update(nexusProjectId=panel.get_attribute("data-project-id"),nexusWorkspaceId=panel.get_attribute("data-workspace-id"))
         panel.get_by_label("Narrative session token").fill("ci323-fixture-token")
         panel.get_by_label("Narrative Drive token").fill("ci323-drive-fixture")
         panel.get_by_label("Narrative Drive folder").fill("fixture_folder_12345")
