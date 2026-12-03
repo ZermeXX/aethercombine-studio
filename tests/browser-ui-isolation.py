@@ -2417,10 +2417,18 @@ with sync_playwright() as p:
                 runs.append({"id":101+i,"display_title":"Nexus narrative "+rid,"head_sha":sha,"head_branch":branch,"event":"workflow_dispatch","status":statuses[rid],"conclusion":"cancelled" if statuses[rid]=="completed" else None})
             route.fulfill(json={"workflow_runs":runs},headers=cors)
     cloud_context.route("https://api.github.com/repos/ZermeXX/story-nexus-render/**",remote)
+    def drive_metadata(route):
+        if route.request.method=="OPTIONS":
+            route.fulfill(status=204,headers=cors);return
+        assert route.request.headers.get("authorization")=="Bearer ci323-drive-fixture"
+        region=cloud.get_by_role("region",name="Nexus Cloud preflight")
+        route.fulfill(json={"id":"fixture_folder_12345","mimeType":"application/vnd.google-apps.folder","trashed":False,"capabilities":{"canListChildren":True},"appProperties":{"nexusProjectId":region.get_attribute("data-project-id"),"nexusWorkspaceId":region.get_attribute("data-workspace-id")}},headers=cors)
+    cloud_context.route("https://www.googleapis.com/drive/v3/files/**",drive_metadata)
     panel=cloud_project("Cloud A")
     expect(panel.get_by_role("button",name="Cancel exact run")).to_be_disabled()
     def submit(panel):
         panel.get_by_label("Narrative session token").fill("ci323-fixture-token")
+        panel.get_by_label("Narrative Drive token").fill("ci323-drive-fixture")
         panel.get_by_label("Narrative Drive folder").fill("fixture_folder_12345")
         panel.get_by_role("button",name="Start narrative preflight").click()
         expect(panel.get_by_label("Narrative request ID")).to_be_visible()
@@ -2430,6 +2438,19 @@ with sync_playwright() as p:
         expect(panel.get_by_label("Narrative task state")).to_have_text("Confirmed: in_progress")
     submit(panel)
     expect(panel.get_by_role("link",name="Run 101")).to_be_visible()
+    rid=panel.get_by_label("Narrative request ID").inner_text()
+    # Re-mount the same unsaved revision; only identity is recovered.
+    cloud.get_by_role("button",name="Close native module").click()
+    cloud.get_by_role("button",name="Open native Montage Combine").click()
+    panel=cloud.get_by_role("region",name="Nexus Cloud preflight")
+    expect(panel.get_by_label("Narrative request ID")).to_have_text(rid)
+    expect(panel.get_by_label("Narrative task state")).to_have_text("Reauthorize to recover exact run")
+    expect(panel.get_by_label("Narrative session token")).to_have_value("")
+    panel.get_by_label("Narrative session token").fill("ci323-fixture-token")
+    panel.get_by_role("button",name="Recover exact run").click()
+    expect(panel.get_by_role("link",name="Run 101")).to_be_visible()
+    assert len(ids)==1
+    print("CI323_CLOUD_RECOVERY_BROWSER_PASS")
     panel.get_by_role("button",name="Cancel exact run").click()
     expect(panel.get_by_label("Narrative task state")).to_have_text("Cancellation accepted; awaiting confirmation")
     panel.get_by_role("button",name="Refresh exact run").click()

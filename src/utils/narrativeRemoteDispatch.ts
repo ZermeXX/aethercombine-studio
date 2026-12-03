@@ -17,6 +17,7 @@ export async function dispatchNarrativeCandidate(payload:string,mode:'preview'|'
  const ref=await request(API+'/git/ref/heads/'+encodeURIComponent(NARRATIVE_RENDER_REF),{headers:h,signal,redirect:'error',cache:'no-store'});
  if(!ref.ok||(await ref.json())?.object?.sha!==NARRATIVE_RENDER_SHA)throw new Error('Renderer SHA not confirmed');
  if(!preflightOnly)throw new Error('Candidate production render disabled pending acceptance');
+ signal.throwIfAborted();
  const response=await request(API+'/actions/workflows/render_scenes.yml/dispatches',{method:'POST',headers:h,signal,redirect:'error',cache:'no-store',body:JSON.stringify({ref:NARRATIVE_RENDER_REF,inputs:{request_id:requestId,expected_renderer_sha:NARRATIVE_RENDER_SHA,manifest_payload:payload,render_mode:mode,preflight_only:'true'}})});
  if(response.status!==204)throw new Error('Dispatch not accepted: HTTP '+response.status);
  return {accepted:true as const,requestId,runConfirmed:false as const};
@@ -31,6 +32,7 @@ export async function lookupNarrativeRun(requestId:string,token:string,signal?:A
 export async function cancelExactNarrativeRun(requestId:string,token:string,signal?:AbortSignal,request:typeof fetch=fetch,expectedRunId?:number){
  const run=await lookupNarrativeRun(requestId,token,signal,request);
  if(!run||(expectedRunId!==undefined&&run.id!==expectedRunId)||!['queued','in_progress','waiting','pending','requested'].includes(run.status))throw new Error('No exact cancellable run');
+ signal?.throwIfAborted();
  const result=await request(API+'/actions/runs/'+run.id+'/cancel',{method:'POST',headers:headers(token),signal,redirect:'error',cache:'no-store'});
  if(result.status!==202)throw new Error('Cancellation not accepted: HTTP '+result.status);
  return {accepted:true as const,runId:run.id,cancelled:false as const};
