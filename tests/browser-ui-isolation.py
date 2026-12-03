@@ -2275,7 +2275,10 @@ with sync_playwright() as p:
     read_storyboard(url_c)
     expect(checkbox("alpha")).not_to_be_checked()
     expect(checkbox("beta")).not_to_be_checked()
-    save_security()
+    # Duplicate was only read/exported; no draft mutation, so Save is correctly disabled.
+    expect(sec.get_by_role("button",name="Save project",exact=True)).to_be_disabled()
+    sec.get_by_role("button",name="Close native module").click()
+    expect(sec.get_by_role("group",name="Native Montage Combine")).to_have_count(0)
     sec.locator(".nexus-project-card").filter(has_text=shared).locator(":scope > button").click()
     menu=sec.locator(".nexus-project-card").filter(has_text=shared).locator(".nexus-card-menu")
     menu.locator("summary").click()
