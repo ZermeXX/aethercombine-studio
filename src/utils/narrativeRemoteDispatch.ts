@@ -28,9 +28,9 @@ export async function lookupNarrativeRun(requestId:string,token:string,signal?:A
  const data=await r.json();
  return exactNarrativeRun(Array.isArray(data.workflow_runs)?data.workflow_runs:[],requestId);
 }
-export async function cancelExactNarrativeRun(requestId:string,token:string,signal?:AbortSignal,request:typeof fetch=fetch){
+export async function cancelExactNarrativeRun(requestId:string,token:string,signal?:AbortSignal,request:typeof fetch=fetch,expectedRunId?:number){
  const run=await lookupNarrativeRun(requestId,token,signal,request);
- if(!run||!['queued','in_progress','waiting','pending','requested'].includes(run.status))throw new Error('No exact cancellable run');
+ if(!run||(expectedRunId!==undefined&&run.id!==expectedRunId)||!['queued','in_progress','waiting','pending','requested'].includes(run.status))throw new Error('No exact cancellable run');
  const result=await request(API+'/actions/runs/'+run.id+'/cancel',{method:'POST',headers:headers(token),signal,redirect:'error',cache:'no-store'});
  if(result.status!==202)throw new Error('Cancellation not accepted: HTTP '+result.status);
  return {accepted:true as const,runId:run.id,cancelled:false as const};

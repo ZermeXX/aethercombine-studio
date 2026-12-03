@@ -53,6 +53,7 @@ import {
   normalizeSceneSubtitlesMap,
   parseV21ManifestObject
 } from '../utils/manifestV21';
+import { NarrativeCloudPanel } from './NarrativeCloudPanel';
 import { serializeCompactDispatchJson } from '../utils/manifestDispatch';
 import { actualVisualName, validateScenarioInput, narrativeAssetIssues, redactManifestCredentials, validateManifestSubtitles, createRenderRequest } from '../utils/narrativeRenderIntegrity';
 import type { AetherCombineDraftSlice } from '../utils/aetherPersistence';
@@ -627,6 +628,7 @@ export interface NarrativeMontageManifest {
 interface MontageCombineViewProps {
   isolatedEditing?: boolean;
   projectScope?: ProjectScope;
+  projectRevision?: string;
   ghToken: string;
   ghRepo: string;
   ghBranch: string;
@@ -1222,6 +1224,7 @@ const DraggableSceneRow: React.FC<DraggableSceneRowProps> = ({
 export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
   isolatedEditing = false,
   projectScope,
+  projectRevision,
   ghToken,
   ghRepo,
   ghBranch,
@@ -5735,6 +5738,14 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
         </div>
       </div>
 
+      {isolatedEditing && projectScope && projectRevision && <NarrativeCloudPanel key={projectScope.workspaceId+':'+projectScope.projectId+':'+projectRevision} scope={{...projectScope,revision:projectRevision}} prepare={folder=>{
+        const manifest=prepareValidatedManifestForOutput();
+        const scoped={...manifest,gdrive_folder_id:folder};
+        if(narrativeAssetIssues(scoped).length||validateManifestV8(scoped).some(x=>x.severity==='error'))throw new Error('Manifest invalid');
+        const serialized=serializeCompactDispatchJson(scoped);
+        if(serialized.exceedsLimit)throw new Error('Manifest too large');
+        return serialized.payload;
+      }}/>}
       <RenderQCDashboard />
 
       {/* 5. БЛОК ЗАПУСКА ОБЛАЧНОГО МОНТАЖА И СТУДИЙНЫЙ ПСЕВДОТЕРМИНАЛ В РЕАЛЬНОМ ВРЕМЕНИ */}
@@ -5777,7 +5788,7 @@ export const MontageCombineView: React.FC<MontageCombineViewProps> = ({
             <button
               type="button"
               onClick={startNarrativeScenesRender}
-              disabled={isDispatching || isRunnerBusy}
+              disabled={isolatedEditing || isDispatching || isRunnerBusy}
               className={`min-h-[44px] flex items-center gap-2.5 font-bold px-6 py-3 rounded-xl shadow-lg transition text-xs ${
                 isRunnerBusy || isDispatching
                   ? 'bg-slate-800 border border-amber-500/40 text-amber-300 cursor-not-allowed opacity-85 shadow-none'

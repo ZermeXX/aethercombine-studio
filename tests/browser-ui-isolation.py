@@ -2368,6 +2368,92 @@ with sync_playwright() as p:
     assert exported["master_audio"]["duration_sec"]==23.4
     print("CI323_AUDIO_RACE_BROWSER_PASS")
     sec_context.close()
+    # Cloud candidate UI: isolated, explicit session credentials, exact run correlation.
+    cloud_context=browser.new_context()
+    cloud=cloud_context.new_page()
+    cloud_context.route("https://**/*",lambda route:route.abort())
+    cloud.goto(preview_url)
+    cloud.get_by_role("button",name="Open isolated project editor").click()
+    def cloud_project(name):
+        cloud.get_by_label("New project name").fill(name)
+        cloud.get_by_label("Project format").select_option("shorts")
+        cloud.get_by_role("button",name="Create isolated project").click()
+        expect(cloud.locator(".nexus-project-card").filter(has_text=name).locator(":scope > button")).to_have_attribute("aria-pressed","true")
+        cloud.get_by_role("button",name="Open native Montage Combine").click()
+        view=cloud.get_by_role("group",name="Native Montage Combine")
+        expect(view).to_be_visible()
+        view.locator('input[type=file][accept=".json,application/json"]:not([aria-label])').set_input_files({"name":"cloud.json","mimeType":"application/json","buffer":json.dumps({"project_name":"CloudFixture","scenes":[{"scene_id":"one","file_name":"one.mp4","text_overlay":"Fixture","duration":8,"start_time":0,"transition":{"type":"cut","duration_sec":0}}]}).encode()})
+        expect(view.get_by_placeholder("Narrative Movie 4K")).to_have_value("CloudFixture")
+        return view.get_by_role("region",name="Nexus Cloud preflight")
+    calls=[]
+    ids=[]
+    statuses={}
+    sha="0b62c41f59d7dfc444bda606b567d5db4e9c4972"
+    branch="feature/ci323-narrative-identity"
+    cors={"access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type,accept,x-github-api-version","access-control-allow-methods":"GET,POST,OPTIONS"}
+    def remote(route):
+        request=route.request
+        if request.method=="OPTIONS":
+            route.fulfill(status=204,headers=cors);return
+        assert request.headers.get("authorization")=="Bearer ci323-fixture-token"
+        calls.append((request.method,request.url))
+        if "/git/ref/heads/" in request.url:
+            route.fulfill(json={"object":{"sha":sha}},headers=cors)
+        elif request.url.endswith("/dispatches"):
+            payload=request.post_data_json["inputs"]
+            assert payload["preflight_only"]=="true" and payload["expected_renderer_sha"]==sha
+            manifest=json.loads(payload["manifest_payload"])
+            assert manifest["gdrive_folder_id"]=="fixture_folder_12345"
+            assert "ci323-fixture-token" not in payload["manifest_payload"]
+            ids.append(payload["request_id"]);statuses[ids[-1]]="in_progress"
+            route.fulfill(status=204,headers=cors)
+        elif request.url.endswith("/cancel"):
+            assert request.url.endswith("/101/cancel")
+            statuses[ids[0]]="completed"
+            route.fulfill(status=202,headers=cors)
+        else:
+            runs=[{"id":999,"display_title":"Unrelated","head_sha":sha,"head_branch":branch,"event":"workflow_dispatch","status":"in_progress"}]
+            for i,rid in enumerate(ids):
+                runs.append({"id":101+i,"display_title":"Nexus narrative "+rid,"head_sha":sha,"head_branch":branch,"event":"workflow_dispatch","status":statuses[rid],"conclusion":"cancelled" if statuses[rid]=="completed" else None})
+            route.fulfill(json={"workflow_runs":runs},headers=cors)
+    cloud_context.route("https://api.github.com/repos/ZermeXX/story-nexus-render/**",remote)
+    panel=cloud_project("Cloud A")
+    expect(panel.get_by_role("button",name="Cancel exact run")).to_be_disabled()
+    def submit(panel):
+        panel.get_by_label("Narrative session token").fill("ci323-fixture-token")
+        panel.get_by_label("Narrative Drive folder").fill("fixture_folder_12345")
+        panel.get_by_role("button",name="Start narrative preflight").click()
+        expect(panel.get_by_label("Narrative request ID")).to_be_visible()
+        expect(panel.get_by_label("Narrative session token")).to_have_value("")
+        expect(panel.get_by_role("button",name="Refresh exact run")).to_be_enabled()
+        panel.get_by_role("button",name="Refresh exact run").click()
+        expect(panel.get_by_label("Narrative task state")).to_have_text("Confirmed: in_progress")
+    submit(panel)
+    expect(panel.get_by_role("link",name="Run 101")).to_be_visible()
+    panel.get_by_role("button",name="Cancel exact run").click()
+    expect(panel.get_by_label("Narrative task state")).to_have_text("Cancellation accepted; awaiting confirmation")
+    panel.get_by_role("button",name="Refresh exact run").click()
+    expect(panel.get_by_label("Narrative task state")).to_have_text("Completed: cancelled")
+    assert not any("/999/cancel" in url for _,url in calls)
+    assert "ci323-fixture-token" not in cloud.evaluate("JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)])")
+    print("CI323_CLOUD_EXACT_CANCEL_BROWSER_PASS")
+    cloud.get_by_role("button",name="Save project",exact=True).click()
+    expect(cloud.get_by_role("group",name="Native Montage Combine")).to_have_count(0)
+    panel=cloud_project("Cloud B")
+    expect(panel.get_by_label("Narrative task")).to_have_count(0)
+    submit(panel)
+    expect(panel.get_by_role("link",name="Run 102")).to_be_visible()
+    assert len(set(ids))==2
+    cloud.get_by_role("button",name="Save project",exact=True).click()
+    expect(cloud.get_by_role("group",name="Native Montage Combine")).to_have_count(0)
+    cloud.locator(".nexus-project-card").filter(has_text="Cloud A").locator(":scope > button").click()
+    cloud.get_by_role("button",name="Open native Montage Combine").click()
+    panel=cloud.get_by_role("region",name="Nexus Cloud preflight")
+    expect(panel.get_by_label("Narrative task")).to_have_count(0)
+    expect(panel.get_by_label("Narrative session token")).to_have_value("")
+    expect(panel.get_by_role("button",name="Cancel exact run")).to_be_disabled()
+    print("CI323_CLOUD_PROJECT_SCOPE_BROWSER_PASS")
+    cloud_context.close()
     main_context.close()
     browser.close()
     print("BROWSER_UI_ISOLATION_PASS")

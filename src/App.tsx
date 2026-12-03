@@ -1466,7 +1466,6 @@ function LegacyStudio() {
 
     const pollGitHubActions = async () => {
       try {
-        const startTime = dispatchTimeRef.current;
         let latestRun: GhWorkflowRun | undefined;
 
         if (activeRunIdRef.current !== null) {
@@ -1479,38 +1478,7 @@ function LegacyStudio() {
           }
         }
 
-        if (!latestRun) {
-          const runsRes = await fetch(
-            `https://api.github.com/repos/${targetRepo}/actions/runs?event=workflow_dispatch&per_page=5`,
-            { headers }
-          );
-          if (!runsRes.ok || isCancelled) return;
-          const runsData = (await runsRes.json()) as { workflow_runs?: GhWorkflowRun[] };
-          const rawRuns = runsData.workflow_runs || [];
-          if (rawRuns.length === 0 || isCancelled) return;
-          const candidateRuns = rawRuns.filter(run => {
-            if (activeRunIdRef.current !== null && run.id === activeRunIdRef.current) {
-              return true;
-            }
-            const runCreatedTime = new Date(run.created_at).getTime();
-            const isCancelledOrCompleted =
-              run.status === 'cancelled' ||
-              run.status === 'completed' ||
-              run.conclusion === 'cancelled';
-            if (isCancelledOrCompleted && runCreatedTime < startTime) {
-              return false;
-            }
-            if (run.status === 'queued' || run.status === 'in_progress') {
-              return true;
-            }
-            return runCreatedTime >= startTime;
-          });
-          latestRun =
-            activeRunIdRef.current !== null
-              ? candidateRuns.find(r => r.id === activeRunIdRef.current) || candidateRuns[0]
-              : candidateRuns[0];
-        }
-
+        // No run identity means no safe association with a remote job.
         if (!latestRun || isCancelled) return;
         if (activeRunIdRef.current === null) {
           activeRunIdRef.current = latestRun.id;
@@ -1522,6 +1490,7 @@ function LegacyStudio() {
           `https://api.github.com/repos/${targetRepo}/actions/runs/${runId}/jobs`,
           { headers }
         );
+        if (isCancelled || activeRunIdRef.current !== runId) return;
         let activeStepText = 'Шаг: Скачивание клипов из Google Drive...';
         let failedStepName = '';
         let jobId: number | undefined;
